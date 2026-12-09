@@ -1,69 +1,227 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useState } from "react";
+import { billTotal, gramsForRupees, lineAmount, makeLine, matches, qtyLabel, type Bill, type Line, type Product } from "@/lib/bill";
+import { cachedMenu, loadMenu, saveBill } from "@/lib/db";
+import { nameIn, useLang } from "@/lib/i18n";
+import { Receipt, UpiQr, whatsappLink } from "./ui";
 
-export default function Home() {
+const SECTIONS = ["nashta", "farsan", "mithai"] as const;
+const COLORS = { nashta: "bg-amber-100 border-amber-300", farsan: "bg-lime-100 border-lime-300", mithai: "bg-pink-100 border-pink-300" };
+
+export default function Billing() {
+  const { lang, t } = useLang();
+  const [menu, setMenu] = useState<Product[]>([]);
+  const [cart, setCart] = useState<Line[]>([]);
+  const [weighing, setWeighing] = useState<Product | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [done, setDone] = useState<Bill | null>(null);
+
+  useEffect(() => {
+    Promise.resolve(cachedMenu()).then((m) => m.length && setMenu(m));
+    loadMenu().then(setMenu);
+  }, []);
+
+  const [query, setQuery] = useState("");
+  const found = menu.filter((p) => matches(query, p));
+  const total = billTotal(cart);
+  const other = lang === "en" ? "mr" : "en";
+
+  function tap(p: Product) {
+    setQuery(""); // ready for the next item
+    if (p.unit === "250g") return setWeighing(p);
+    const i = cart.findIndex((l) => l.product_id === p.id);
+    if (i < 0) return setCart([...cart, makeLine(p, 1)]);
+    bump(i, 1);
+  }
+  function bump(i: number, by: number) {
+    const l = cart[i];
+    const qty = l.qty + by;
+    if (qty <= 0) return setCart(cart.filter((_, j) => j !== i));
+    setCart(cart.map((x, j) => (j === i ? { ...x, qty, amount: lineAmount(x.unit, x.rate, qty) } : x)));
+  }
+
+  if (done) return <Done bill={done} onNew={() => { setDone(null); setCart([]); }} />;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex-1 flex flex-col md:flex-row min-h-0">
+      {/* Item tiles */}
+      <section className="flex-1 overflow-y-auto p-3 pt-0 space-y-4">
+        <form className="sticky top-0 z-[1] bg-orange-50 pt-3 pb-1" role="search"
+          onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
+          <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
+            onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
+        </form>
+        {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
+        {SECTIONS.filter((cat) => found.some((p) => p.category === cat)).map((cat) => (
+          <div key={cat}>
+            <h2 className="text-xl font-bold mb-2">{t(cat)}</h2>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
+              {found.filter((p) => p.category === cat).map((p) => (
+                <button key={p.id} onClick={() => tap(p)}
+                  className={`min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[cat]}`}>
+                  <div className="text-xl font-bold leading-tight">{nameIn(lang, p)}</div>
+                  <div className="text-xs text-neutral-500">{nameIn(other, p)}</div>
+                  <div className="mt-1 font-bold">₹{p.price}<span className="font-normal text-sm">/{t(p.unit)}</span></div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {menu.length === 0 && <p className="text-lg">{t("emptyMenu")}</p>}
+      </section>
+
+      {/* Cart */}
+      <aside className="md:w-96 bg-white border-l-2 border-orange-200 flex flex-col min-h-0">
+        <ul className="flex-1 overflow-y-auto divide-y">
+          {cart.map((l, i) => (
+            <li key={i} className="flex items-center gap-2 p-2">
+              <div className="flex-1">
+                <div className="text-lg font-bold">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</div>
+                <div className="text-sm text-neutral-500">{qtyLabel(l.unit, l.qty)} · ₹{l.rate}/{t(l.unit)}</div>
+              </div>
+              {l.unit !== "250g" && <>
+                <button className="btn w-12" aria-label={t("less")} onClick={() => bump(i, -1)}>−</button>
+                <span className="w-6 text-center text-lg">{l.qty}</span>
+                <button className="btn w-12" aria-label={t("more")} onClick={() => bump(i, 1)}>+</button>
+              </>}
+              <span className="w-16 text-right text-lg font-bold">₹{l.amount}</span>
+              <button className="btn w-12 text-red-600" aria-label={t("remove")} onClick={() => setCart(cart.filter((_, j) => j !== i))}>✕</button>
+            </li>
+          ))}
+          {cart.length === 0 && <li className="p-6 text-center text-neutral-400">{t("tapItem")}</li>}
+        </ul>
+        <div className="p-3 border-t-2 space-y-2">
+          <div className="flex justify-between items-baseline">
+            <span className="text-xl">{t("total")}</span>
+            <span className="text-5xl font-bold">₹{total}</span>
+          </div>
+          <div className="flex gap-2">
+            <button className="btn flex-1" disabled={!cart.length} onClick={() => setCart([])}>{t("clear")}</button>
+            <button className="btn btn-primary flex-[2] text-2xl" disabled={!cart.length} onClick={() => setPaying(true)}>{t("takePayment")}</button>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </aside>
+
+      {weighing && (
+        <WeightSheet p={weighing} onClose={() => setWeighing(null)}
+          onPick={(g) => { setCart([...cart, makeLine(weighing, g)]); setWeighing(null); }} />
+      )}
+      {paying && (
+        <PaySheet total={total} onClose={() => setPaying(false)}
+          onPaid={async (cash, upi, phone) => {
+            const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, cash, upi, customer_phone: phone, items: cart };
+            bill.bill_no = await saveBill(bill);
+            setPaying(false);
+            setDone(bill);
+          }} />
+      )}
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const { t } = useLang();
+  return (
+    <div className="no-print fixed inset-0 bg-black/50 flex items-center justify-center p-3 z-10" onClick={onClose}>
+      <div role="dialog" aria-label={title} className="bg-white rounded-2xl p-4 w-full max-w-md max-h-full overflow-y-auto space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-between items-center">
+          <h2 className="text-2xl font-bold">{title}</h2>
+          <button className="btn w-12" aria-label={t("close")} onClick={onClose}>✕</button>
         </div>
-      </main>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function WeightSheet({ p, onPick, onClose }: { p: Product; onPick: (grams: number) => void; onClose: () => void }) {
+  const { lang, t } = useLang();
+  const [grams, setGrams] = useState("");
+  const [rupees, setRupees] = useState("");
+  return (
+    <Modal title={`${nameIn(lang, p)} · ₹${p.price}/${t("250g")}`} onClose={onClose}>
+      <div className="grid grid-cols-2 gap-2">
+        {[100, 250, 500, 1000].map((g) => (
+          <button key={g} className="btn h-20 text-2xl" onClick={() => onPick(g)}>
+            {qtyLabel("250g", g)}<span className="block text-base font-normal">₹{lineAmount("250g", p.price, g)}</span>
+          </button>
+        ))}
+      </div>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (+grams > 0) onPick(+grams); }}>
+        <input className="inp" type="number" inputMode="numeric" min={1} placeholder={t("grams")} value={grams} onChange={(e) => setGrams(e.target.value)} />
+        <button className="btn btn-primary">{t("add")}</button>
+      </form>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (+rupees > 0) onPick(gramsForRupees(p.price, +rupees)); }}>
+        <input className="inp" type="number" inputMode="numeric" min={1} placeholder={t("rupeesWorth")} value={rupees} onChange={(e) => setRupees(e.target.value)} />
+        <button className="btn btn-primary">{t("add")}</button>
+      </form>
+      {+rupees > 0 && <p className="text-lg">₹{rupees} = <b>{gramsForRupees(p.price, +rupees)} g</b> {t("weigh")}</p>}
+    </Modal>
+  );
+}
+
+function PaySheet({ total, onPaid, onClose }: { total: number; onPaid: (cash: number, upi: number, phone: string) => Promise<void>; onClose: () => void }) {
+  const { t } = useLang();
+  const [mode, setMode] = useState<"cash" | "upi" | "split">("cash");
+  const [given, setGiven] = useState("");
+  const [splitCash, setSplitCash] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const cash = mode === "cash" ? total : mode === "upi" ? 0 : Math.min(total, +splitCash || 0);
+  const upi = total - cash;
+  const change = (+given || 0) - total;
+
+  return (
+    <Modal title={`₹${total}`} onClose={onClose}>
+      <div className="grid grid-cols-3 gap-2">
+        {([["cash", t("cash")], ["upi", "UPI"], ["split", t("split")]] as const).map(([m, label]) => (
+          <button key={m} className={`btn ${mode === m ? "btn-primary" : ""}`} onClick={() => setMode(m)}>{label}</button>
+        ))}
+      </div>
+
+      {mode === "cash" && <>
+        <input className="inp text-2xl" type="number" inputMode="numeric" placeholder={t("cashGiven")} value={given} onChange={(e) => setGiven(e.target.value)} />
+        <div className="flex gap-2 flex-wrap">
+          {[total, 50, 100, 200, 500, 2000].filter((n, i, a) => n >= total && a.indexOf(n) === i).map((n) => (
+            <button key={n} className="btn" onClick={() => setGiven(String(n))}>₹{n}</button>
+          ))}
+        </div>
+        {+given > 0 && <p className={`text-2xl font-bold ${change < 0 ? "text-red-600" : "text-green-700"}`}>
+          {change < 0 ? `${t("shortBy")} ₹${-change}` : `${t("giveBack")} ₹${change}`}
+        </p>}
+      </>}
+
+      {mode === "split" && (
+        <input className="inp text-2xl" type="number" inputMode="numeric" placeholder={t("cashPart")} value={splitCash} onChange={(e) => setSplitCash(e.target.value)} />
+      )}
+      {upi > 0 && <div className="text-center"><p className="text-lg">UPI ₹{upi} — {t("scanQr")}</p><UpiQr amount={upi} /></div>}
+
+      <input className="inp" type="tel" inputMode="numeric" placeholder={t("phone")} value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <button className="btn btn-primary w-full text-2xl h-16" disabled={busy || (mode === "cash" && +given > 0 && change < 0)}
+        onClick={async () => { setBusy(true); await onPaid(cash, upi, phone); }}>
+        {t("paid")}
+      </button>
+    </Modal>
+  );
+}
+
+function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
+  const { lang, t } = useLang();
+  useEffect(() => {
+    const timer = setTimeout(() => window.print(), 300);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="m-auto text-center space-y-4 p-6">
+      <p className="text-6xl">✅</p>
+      <p className="text-3xl font-bold">₹{bill.total} — {t("bill")} #{bill.bill_no ?? `(${t("syncPending")})`}</p>
+      {!bill.bill_no && <p className="text-yellow-700">{t("savedOffline")}</p>}
+      <div className="flex gap-2 justify-center flex-wrap">
+        <button className="btn" onClick={() => window.print()}>{t("printAgain")}</button>
+        <a className="btn inline-flex items-center" target="_blank" rel="noreferrer" href={whatsappLink(bill, lang, bill.customer_phone)}>WhatsApp</a>
+        <button className="btn btn-primary text-2xl px-8" autoFocus onClick={onNew}>{t("newBill")}</button>
+      </div>
+      <Receipt bill={bill} />
     </div>
   );
 }

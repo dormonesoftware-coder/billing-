@@ -1,0 +1,81 @@
+"use client";
+import { createClient } from "@supabase/supabase-js";
+import type { Bill, Product } from "./bill";
+
+export const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+);
+
+// ---- Offline queue: a finished bill is kept on this device until Supabase confirms it. ----
+const QKEY = "pending-bills";
+const MKEY = "menu-cache";
+
+export const pendingBills = (): Bill[] => JSON.parse(localStorage.getItem(QKEY) ?? "[]");
+const setPending = (b: Bill[]) => localStorage.setItem(QKEY, JSON.stringify(b));
+
+/** Save locally first (never lose a sale), then try to send. Returns bill_no if online. */
+export async function saveBill(bill: Bill): Promise<number | undefined> {
+  setPending([...pendingBills(), bill]);
+  // Never make the queue wait on a slow network: after 2 s show "sync pending" and keep syncing in background.
+  const sent = await Promise.race([flushQueue(), new Promise<Record<string, number>>((r) => setTimeout(() => r({}), 2000))]);
+  return sent[bill.id];
+}
+
+let flushing = false;
+// ponytail: one device, one queue in localStorage; move to IndexedDB if bills pile into thousands offline.
+/** Sends queued bills in order. Returns bill numbers of those sent, by bill id. */
+export async function flushQueue(): Promise<Record<string, number>> {
+  const sent: Record<string, number> = {};
+  if (flushing || !navigator.onLine) return sent;
+  flushing = true;
+  try {
+    for (const b of pendingBills()) {
+      const { data, error } = await supabase.rpc("create_bill", { p: b });
+      if (error) { console.error("bill sync", error.message); break; } // retry later; create_bill is idempotent on id
+      sent[b.id] = data as number;
+      setPending(pendingBills().filter((x) => x.id !== b.id));
+    }
+  } finally {
+    flushing = false;
+  }
+  return sent;
+}
+
+/** Menu from Supabase, falling back to the last copy so billing works offline. */
+export async function loadMenu(includeHidden = false): Promise<Product[]> {
+  let q = supabase.from("products").select("*").order("sort");
+  if (!includeHidden) q = q.eq("active", true);
+  const { data, error } = await q;
+  if (!error && data) {
+    if (!includeHidden) localStorage.setItem(MKEY, JSON.stringify(data));
+    return data as Product[];
+  }
+  return cachedMenu();
+}
+
+/** yyyy-mm-dd in this device's local time (the shop's day). */
+export const localDay = (d: Date | string = new Date()) => new Date(d).toLocaleDateString("en-CA");
+
+/** Bills of this device not yet sent, for one day. Instant, works offline. */
+export const pendingForDay = (day: string): Bill[] =>
+  pendingBills().filter((b) => localDay(b.created_at) === day).map((b) => ({ ...b, status: "pending" as const }));
+
+/** A day's bills: unsent ones from this device plus the server's. `error` = server unreachable. */
+export async function loadDayBills(day: string): Promise<{ bills: Bill[]; error?: string }> {
+  const from = new Date(`${day}T00:00:00`), to = new Date(from.getTime() + 86_400_000);
+  const { data, error } = await supabase.from("bills").select("*, items:bill_items(*)")
+    .gte("created_at", from.toISOString()).lt("created_at", to.toISOString())
+    .order("bill_no", { ascending: false });
+  const server = (data ?? []) as Bill[];
+  const sent = new Set(server.map((b) => b.id)); // a bill may sync while we were loading
+  return { bills: [...pendingForDay(day).filter((b) => !sent.has(b.id)), ...server], error: error?.message };
+}
+
+/** Last menu seen on this device: shown instantly while the network call (and its retries) runs. */
+export const cachedMenu = (): Product[] => JSON.parse(localStorage.getItem(MKEY) ?? "[]");
+
+export const SHOP = {
+  name: process.env.NEXT_PUBLIC_SHOP_NAME ?? "Sweet Shop",
+  upiId: process.env.NEXT_PUBLIC_UPI_ID ?? "",
+};
