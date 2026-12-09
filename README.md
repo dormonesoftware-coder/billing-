@@ -13,6 +13,10 @@ Touch-friendly counter billing for a mithai/farsan shop. Marathi first. Handles 
 5. Run `npm install`, then `npm run dev` (or deploy to Vercel and set the same env vars).
 6. On the counter tablet, open the site in Chrome, use **Add to Home screen**, and log in once.
 
+## Deploy
+The Vercel project is connected to this repository: every push to `main` deploys to production.
+Its environment variables are the same four as `.env.example` (Project → Settings → Environment Variables).
+
 ## Printer
 Any 80 mm thermal printer installed in the OS works through the browser print dialog. Set the margins to "None" once. For 58 mm rolls, change `width: 72mm` to `48mm` in `app/globals.css`. For silent auto-print, start Chrome with `--kiosk-printing`.
 
