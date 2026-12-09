@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { qtyLabel, summarize, type Bill } from "@/lib/bill";
-import { loadDayBills, localDay, pendingForDay } from "@/lib/db";
+import { chargesGst, qtyLabel, rs, summarize, type Bill, type GstRow } from "@/lib/bill";
+import { SHOP, loadDayBills, localDay, pendingForDay } from "@/lib/db";
+
+// Adds paise-exact values: rows are already rounded to 2 decimals.
+const sumGst = (rows: GstRow[]) => {
+  const add = (f: (g: GstRow) => number) => Math.round(rows.reduce((s, g) => s + f(g) * 100, 0)) / 100;
+  return { gross: add((g) => g.gross), taxable: add((g) => g.taxable), cgst: add((g) => g.cgst), sgst: add((g) => g.sgst) };
+};
 import { nameIn, useLang } from "@/lib/i18n";
 
 export default function Report() {
@@ -57,6 +63,22 @@ export default function Report() {
           {r.items.length === 0 && state !== "loading" && <tr><td className="p-4" colSpan={3}>{t("noSales")}</td></tr>}
         </tbody>
       </table>
+      {chargesGst(SHOP) && r.gst.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full bg-white rounded-xl border-2 text-right">
+            <caption className="text-left text-lg font-bold pb-1">{t("gstReport")}</caption>
+            <thead><tr className="border-b-2"><th className="p-2 text-left">GST %</th><th className="p-2">{t("taxable")}</th><th className="p-2">CGST</th><th className="p-2">SGST</th><th className="p-2">{t("total")}</th></tr></thead>
+            <tbody>
+              {[...r.gst, { rate: 0, ...sumGst(r.gst) }].map((g, i) => (
+                <tr key={i} className={i === r.gst.length ? "font-bold border-t-2" : "border-b"}>
+                  <td className="p-2 text-left">{i === r.gst.length ? t("total") : `${g.rate}%`}</td>
+                  <td className="p-2">₹{rs(g.taxable)}</td><td className="p-2">₹{rs(g.cgst)}</td><td className="p-2">₹{rs(g.sgst)}</td><td className="p-2">₹{rs(g.gross)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <p className="text-sm text-neutral-500">{t("reportNote")}</p>
     </div>
   );

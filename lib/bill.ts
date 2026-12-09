@@ -2,8 +2,9 @@ export type Unit = "plate" | "piece" | "250g";
 export type Product = {
   id: number; name_en: string; name_mr: string | null;
   category: "nashta" | "farsan" | "mithai"; unit: Unit; price: number; active: boolean; sort: number;
+  gst_rate: number; // percent, already included in price
 };
-export type Line = { product_id: number; name: string; name_mr?: string | null; unit: Unit; qty: number; rate: number; amount: number };
+export type Line = { product_id: number; name: string; name_mr?: string | null; unit: Unit; qty: number; rate: number; amount: number; gst_rate?: number };
 export type Bill = {
   id: string; created_at: string; total: number; cash: number; upi: number;
   customer_phone?: string; items: Line[]; bill_no?: number;
@@ -21,8 +22,49 @@ export const qtyLabel = (unit: Unit, qty: number) =>
   unit === "250g" ? (qty >= 1000 ? `${qty / 1000} kg` : `${qty} g`) : `× ${qty}`;
 
 export const makeLine = (p: Product, qty: number): Line => ({
-  product_id: p.id, name: p.name_en, name_mr: p.name_mr, unit: p.unit, qty, rate: p.price, amount: lineAmount(p.unit, p.price, qty),
+  product_id: p.id, name: p.name_en, name_mr: p.name_mr, unit: p.unit, qty, rate: p.price, amount: lineAmount(p.unit, p.price, qty), gst_rate: Number(p.gst_rate ?? 0),
 });
+
+/** Shop details printed on bills. Edited on the Menu page. */
+export type Shop = {
+  name: string; address: string; phone: string; upi_id: string; fssai: string;
+  gstin: string; gst_scheme: "regular" | "composition";
+};
+/** GST is charged (and shown) only by a registered, regular-scheme shop. Composition shops issue a "Bill of Supply". */
+export const chargesGst = (s: Shop) => !!s.gstin && s.gst_scheme === "regular";
+export const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+export type GstRow = { rate: number; gross: number; taxable: number; cgst: number; sgst: number };
+/**
+ * Menu prices include GST, so tax is taken out of each rate group: taxable = gross × 100 / (100 + rate),
+ * split equally into CGST and SGST (sale inside the state). Worked in paise; the parts always add up to the gross.
+ */
+export function gstSummary(lines: Line[]): GstRow[] {
+  const byRate = new Map<number, number>();
+  for (const l of lines) {
+    const rate = Number(l.gst_rate ?? 0);
+    if (rate > 0) byRate.set(rate, (byRate.get(rate) ?? 0) + l.amount * 100);
+  }
+  return [...byRate].sort(([a], [b]) => a - b).map(([rate, grossP]) => {
+    const taxableP = Math.round((grossP * 100) / (100 + rate));
+    const cgstP = Math.round((grossP - taxableP) / 2);
+    return { rate, gross: grossP / 100, taxable: taxableP / 100, cgst: cgstP / 100, sgst: (grossP - taxableP - cgstP) / 100 };
+  });
+}
+const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
+  "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+const upTo99 = (n: number) => (n < 20 ? ONES[n] : `${TENS[Math.floor(n / 10)]} ${ONES[n % 10]}`.trim());
+const upTo999 = (n: number) => `${n >= 100 ? `${ONES[Math.floor(n / 100)]} Hundred ` : ""}${upTo99(n % 100)}`.trim();
+/** 150270 -> "Rupees One Lakh Fifty Thousand Two Hundred Seventy Only" (Indian numbering). */
+export function inWords(rupees: number) {
+  const n = Math.round(rupees);
+  const parts: [number, string][] = [[Math.floor(n / 1e7), "Crore"], [Math.floor(n / 1e5) % 100, "Lakh"], [Math.floor(n / 1000) % 100, "Thousand"]];
+  const words = [...parts.filter(([v]) => v).map(([v, w]) => `${upTo999(v)} ${w}`), upTo999(n % 1000)].filter(Boolean).join(" ");
+  return `Rupees ${words || "Zero"} Only`;
+}
+/** 1234.5 -> "1,234.50" */
+export const rs = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const billTotal = (lines: Line[]) => lines.reduce((s, l) => s + l.amount, 0);
 
@@ -49,6 +91,7 @@ export function summarize(bills: Bill[]) {
     bills: paid.length, total: sum((b) => b.total), cash: sum((b) => b.cash), upi: sum((b) => b.upi),
     pending: paid.filter((b) => b.status === "pending").length,
     items: [...items.values()].sort((a, b) => b.amount - a.amount),
+    gst: gstSummary(paid.flatMap((b) => b.items)),
   };
 }
 
@@ -84,6 +127,27 @@ export function selfCheck() {
   eq(r.items[0].name, "Bhel", "report sorted by amount");
   eq(r.items[0].qty, 450, "report merges same item");
   eq(r.items[0].amount, 162, "report merged amount");
+
+  const g = (amount: number, gst_rate: number): Line => ({ ...line("x", "piece", 1, amount), gst_rate });
+  const [five] = gstSummary([g(105, 5)]);
+  eq(five.taxable, 100, "₹105 at 5% taxable");
+  eq(five.cgst, 2.5, "₹105 at 5% CGST");
+  eq(five.sgst, 2.5, "₹105 at 5% SGST");
+  const [odd] = gstSummary([g(90, 5)]);
+  eq(odd.taxable, 85.71, "₹90 at 5% taxable");
+  eq(Math.round((odd.taxable + odd.cgst + odd.sgst) * 100), 9000, "GST parts add up to the price");
+  const mixed = gstSummary([g(50, 5), g(118, 18), g(30, 0), g(55, 5)]);
+  eq(mixed.length, 2, "GST grouped by rate, 0% left out");
+  eq(mixed[0].gross, 105, "5% group gross");
+  eq(mixed[1].taxable, 100, "18% group taxable");
+  eq(inWords(270), "Rupees Two Hundred Seventy Only", "words 270");
+  eq(inWords(2929), "Rupees Two Thousand Nine Hundred Twenty Nine Only", "words 2929");
+  eq(inWords(150000), "Rupees One Lakh Fifty Thousand Only", "words 1.5 lakh");
+  eq(inWords(12345678), "Rupees One Crore Twenty Three Lakh Forty Five Thousand Six Hundred Seventy Eight Only", "words crore");
+  eq(inWords(0), "Rupees Zero Only", "words zero");
+  eq(GSTIN_RE.test("27AAPFU0939F1ZV"), true, "valid GSTIN");
+  eq(GSTIN_RE.test("27AAPFU0939F1V"), false, "short GSTIN");
+  eq(chargesGst({ name: "", address: "", phone: "", upi_id: "", fssai: "", gstin: "27AAPFU0939F1ZV", gst_scheme: "composition" }), false, "composition charges no GST");
   return "ok";
 }
 // @ts-expect-error -- import.meta.main exists in Node 24+; harmless in the browser bundle

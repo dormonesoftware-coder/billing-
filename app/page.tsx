@@ -4,6 +4,7 @@ import { billTotal, gramsForRupees, lineAmount, makeLine, matches, qtyLabel, typ
 import { cachedMenu, loadMenu, saveBill } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { Receipt, UpiQr, whatsappLink } from "./ui";
+import { PdfButton } from "./invoice";
 
 const SECTIONS = ["nashta", "farsan", "mithai"] as const;
 const COLORS = { nashta: "bg-amber-100 border-amber-300", farsan: "bg-lime-100 border-lime-300", mithai: "bg-pink-100 border-pink-300" };
@@ -238,6 +239,7 @@ function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
       {!bill.bill_no && <p className="text-yellow-700">{t("savedOffline")}</p>}
       <div className="flex flex-col sm:flex-row gap-2 justify-center">
         <button className="btn" onClick={() => window.print()}>{t("printAgain")}</button>
+        <PdfButton bill={bill} />
         <a className="btn inline-flex items-center justify-center" target="_blank" rel="noreferrer" href={whatsappLink(bill, lang, bill.customer_phone)}>WhatsApp</a>
         <button className="btn btn-primary text-2xl px-8 order-first sm:order-none" autoFocus onClick={onNew}>{t("newBill")}</button>
       </div>

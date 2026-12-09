@@ -5,6 +5,7 @@ import { qtyLabel, type Bill } from "@/lib/bill";
 import { loadDayBills, localDay, pendingForDay, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { Receipt, whatsappLink } from "../ui";
+import { PdfButton } from "../invoice";
 
 export default function Bills() {
   const { lang, t } = useLang();
@@ -57,8 +58,9 @@ export default function Bills() {
           <ul className="px-3 pb-2">
             {b.items.map((l, i) => <li key={i}>{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })} {qtyLabel(l.unit, l.qty)} — ₹{l.amount}</li>)}
           </ul>
-          <div className="flex gap-2 p-3 pt-0">
+          <div className="flex gap-2 p-3 pt-0 flex-wrap">
             <button className="btn" onClick={() => print(b)}>{t("print")}</button>
+            <PdfButton bill={b} />
             <a className="btn inline-flex items-center" target="_blank" rel="noreferrer" href={whatsappLink(b, lang, b.customer_phone)}>WhatsApp</a>
             {b.status === "paid" && <button className="btn btn-danger ml-auto" onClick={() => voidBill(b)}>{t("cancelBill")}</button>}
           </div>

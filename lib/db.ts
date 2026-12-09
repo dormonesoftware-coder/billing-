@@ -1,6 +1,6 @@
 "use client";
 import { createClient } from "@supabase/supabase-js";
-import type { Bill, Product } from "./bill";
+import type { Bill, Product, Shop } from "./bill";
 
 // NEXT_PUBLIC_ values are baked in at build time, so they must exist when `next build` runs (e.g. on Vercel).
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -87,7 +87,25 @@ export async function loadDayBills(day: string): Promise<{ bills: Bill[]; error?
 /** Last menu seen on this device: shown instantly while the network call (and its retries) runs. */
 export const cachedMenu = (): Product[] => JSON.parse(localStorage.getItem(MKEY) ?? "[]");
 
-export const SHOP = {
-  name: process.env.NEXT_PUBLIC_SHOP_NAME ?? "Sweet Shop",
-  upiId: process.env.NEXT_PUBLIC_UPI_ID ?? "",
+// ---- Shop details (name, address, GSTIN…): the shop table, cached here; env values fill any blanks. ----
+const SKEY = "shop-cache";
+const fromEnv: Shop = {
+  name: process.env.NEXT_PUBLIC_SHOP_NAME ?? "Sweet Shop", upi_id: process.env.NEXT_PUBLIC_UPI_ID ?? "",
+  address: "", phone: "", fssai: "", gstin: "", gst_scheme: "regular",
 };
+const withEnv = (s: Partial<Shop> | null): Shop =>
+  Object.fromEntries(Object.entries(fromEnv).map(([k, v]) => [k, s?.[k as keyof Shop] || v])) as Shop;
+
+/** Read anywhere while rendering. Filled from this device's cache at once, then from Supabase by loadShop(). */
+export const SHOP: Shop = withEnv(typeof localStorage === "undefined" ? null : JSON.parse(localStorage.getItem(SKEY) ?? "null"));
+const keep = (s: Shop) => { localStorage.setItem(SKEY, JSON.stringify(s)); Object.assign(SHOP, withEnv(s)); };
+
+export async function loadShop() {
+  const { data } = await supabase.from("shop").select("name, address, phone, upi_id, fssai, gstin, gst_scheme").single();
+  if (data) keep(data as Shop);
+}
+export async function saveShop(s: Shop): Promise<string | undefined> {
+  const { error } = await supabase.from("shop").update(s).eq("id", 1);
+  if (!error) keep(s);
+  return error?.message;
+}

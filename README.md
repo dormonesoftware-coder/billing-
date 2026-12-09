@@ -17,6 +17,16 @@ Touch-friendly counter billing for a mithai/farsan shop. Marathi first. Handles 
 The Vercel project is connected to this repository: every push to `main` deploys to production.
 Its environment variables are the same four as `.env.example` (Project → Settings → Environment Variables).
 
+## GST
+Run `supabase/migrations/0002_gst.sql` after `0001_init.sql`. Then open **Menu → Shop details & GST**: fill in the address, FSSAI number and GSTIN, and pick the scheme.
+- No GSTIN: bills are a plain *Cash Memo*.
+- GSTIN + Regular: *Tax Invoice*. Menu prices include GST; each bill and the day report split it into taxable value, CGST and SGST by rate.
+- GSTIN + Composition: *Bill of Supply*, no tax shown.
+Set each item's GST % on the Menu page (default 5%). Confirm rates with your CA.
+
+## PDF bill
+**PDF bill** on the finished-bill screen and in History makes a designed A5 PDF: shared (WhatsApp, Drive…) on phones, downloaded on computers.
+
 ## Printer
 Any 80 mm thermal printer installed in the OS works through the browser print dialog. Set the margins to "None" once. For 58 mm rolls, change `width: 72mm` to `48mm` in `app/globals.css`. For silent auto-print, start Chrome with `--kiosk-printing`.
 

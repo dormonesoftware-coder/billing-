@@ -3,8 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { SHOP, flushQueue, pendingBills, recovery, supabase } from "@/lib/db";
-import { qtyLabel, type Bill } from "@/lib/bill";
+import { SHOP, flushQueue, loadShop, pendingBills, recovery, supabase } from "@/lib/db";
+import { chargesGst, gstSummary, qtyLabel, rs, type Bill } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
 import { LangSwitch, Login, SetPassword } from "./login";
 
@@ -12,9 +12,13 @@ import { LangSwitch, Login, SetPassword } from "./login";
 export function Shell({ children }: { children: React.ReactNode }) {
   const { t } = useLang();
   const [state, setState] = useState<"loading" | "out" | "in" | "recovery">("loading");
+  const [, setShopLoads] = useState(0);
   useEffect(() => {
     // Opened from a reset-password email: ask for a new password before showing the app.
-    const apply = (signedIn: boolean) => setState(!signedIn ? "out" : recovery.active ? "recovery" : "in");
+    const apply = (signedIn: boolean) => {
+      setState(!signedIn ? "out" : recovery.active ? "recovery" : "in");
+      if (signedIn) loadShop().then(() => setShopLoads((n) => n + 1)); // re-render the top bar with fresh shop details
+    };
     supabase.auth.getSession().then(({ data }) => apply(!!data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => apply(!!s));
     const sync = () => flushQueue();
@@ -75,13 +79,22 @@ function Nav() {
   );
 }
 
+/** What the bill is called by law: Tax Invoice (regular GST), Bill of Supply (composition), else a plain cash memo. */
+export const docTitle = (): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin ? "billOfSupply" : "cashMemo");
+
 /** Thermal receipt. Hidden on screen; the only thing printed. */
 export function Receipt({ bill }: { bill: Bill }) {
   const { lang, t } = useLang();
   const d = new Date(bill.created_at);
+  const gst = chargesGst(SHOP) ? gstSummary(bill.items) : [];
+  const small = { textAlign: "center", fontSize: "11px" } as const;
   return (
     <div id="receipt">
       <div style={{ textAlign: "center", fontWeight: 700, fontSize: "16px" }}>{SHOP.name}</div>
+      {SHOP.address && <div style={small}>{SHOP.address}</div>}
+      {SHOP.phone && <div style={small}>☎ {SHOP.phone}</div>}
+      {SHOP.gstin && <div style={small}>GSTIN: {SHOP.gstin}</div>}
+      <div style={{ ...small, fontWeight: 700, marginTop: 2 }}>{t(docTitle())}</div>
       <div style={{ display: "flex", justifyContent: "space-between" }}>
         <span>{t("bill")} #{bill.bill_no ?? bill.id.slice(0, 6)}</span>
         <span>{d.toLocaleDateString("en-IN")} {d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
@@ -105,6 +118,19 @@ export function Receipt({ bill }: { bill: Bill }) {
       <div style={{ fontSize: "11px" }}>
         {bill.cash > 0 && `${t("cash")} ₹${bill.cash} `}{bill.upi > 0 && `UPI ₹${bill.upi}`}
       </div>
+      {gst.length > 0 && (
+        <table style={{ width: "100%", fontSize: "10px", marginTop: 4, borderTop: "1px dashed #000" }}>
+          <tbody>
+            <tr><td>GST%</td><td style={{ textAlign: "right" }}>{t("taxable")}</td><td style={{ textAlign: "right" }}>CGST</td><td style={{ textAlign: "right" }}>SGST</td></tr>
+            {gst.map((g) => (
+              <tr key={g.rate}><td>{g.rate}%</td><td style={{ textAlign: "right" }}>{rs(g.taxable)}</td><td style={{ textAlign: "right" }}>{rs(g.cgst)}</td><td style={{ textAlign: "right" }}>{rs(g.sgst)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {gst.length > 0 && <div style={small}>{t("inclGst")}</div>}
+      {chargesGst(SHOP) || !SHOP.gstin ? null : <div style={small}>{t("compositionNote")}</div>}
+      {SHOP.fssai && <div style={small}>FSSAI Lic. No. {SHOP.fssai}</div>}
       <div style={{ textAlign: "center", marginTop: 6 }}>{t("thanks")}</div>
     </div>
   );
@@ -124,11 +150,11 @@ export function UpiQr({ amount }: { amount: number }) {
   const { t } = useLang();
   const [src, setSrc] = useState("");
   useEffect(() => {
-    if (!SHOP.upiId || amount <= 0) return;
-    const url = `upi://pay?pa=${encodeURIComponent(SHOP.upiId)}&pn=${encodeURIComponent(SHOP.name)}&am=${amount}&cu=INR`;
+    if (!SHOP.upi_id || amount <= 0) return;
+    const url = `upi://pay?pa=${encodeURIComponent(SHOP.upi_id)}&pn=${encodeURIComponent(SHOP.name)}&am=${amount}&cu=INR`;
     QRCode.toDataURL(url, { width: 260, margin: 1 }).then(setSrc);
   }, [amount]);
-  if (!SHOP.upiId) return <p className="text-red-600">{t("noUpi")}</p>;
+  if (!SHOP.upi_id) return <p className="text-red-600">{t("noUpi")}</p>;
   // eslint-disable-next-line @next/next/no-img-element
   return src ? <img src={src} alt={`UPI QR ₹${amount}`} width={260} height={260} className="mx-auto" /> : null;
 }
