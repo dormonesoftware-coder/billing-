@@ -3,17 +3,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { SHOP, flushQueue, pendingBills, supabase } from "@/lib/db";
+import { SHOP, flushQueue, pendingBills, recovery, supabase } from "@/lib/db";
 import { qtyLabel, type Bill } from "@/lib/bill";
-import { nameIn, setLang, useLang, type Key, type Lang } from "@/lib/i18n";
+import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
+import { LangSwitch, Login, SetPassword } from "./login";
 
 /** Shows a sign-in form until there is a session, then the nav bar + page. */
 export function Shell({ children }: { children: React.ReactNode }) {
   const { t } = useLang();
-  const [state, setState] = useState<"loading" | "out" | "in">("loading");
+  const [state, setState] = useState<"loading" | "out" | "in" | "recovery">("loading");
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setState(data.session ? "in" : "out"));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setState(s ? "in" : "out"));
+    // Opened from a reset-password email: ask for a new password before showing the app.
+    const apply = (signedIn: boolean) => setState(!signedIn ? "out" : recovery.active ? "recovery" : "in");
+    supabase.auth.getSession().then(({ data }) => apply(!!data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => apply(!!s));
     const sync = () => flushQueue();
     window.addEventListener("online", sync);
     const timer = setInterval(sync, 30_000);
@@ -22,67 +25,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, []);
   if (state === "loading") return <p className="p-8 text-xl">{t("loading")}</p>;
   if (state === "out") return <Login />;
+  if (state === "recovery") return <SetPassword onDone={() => { recovery.active = false; setState("in"); }} />;
   return (
     <>
       <Nav />
       <main className="flex-1 flex flex-col min-h-0">{children}</main>
     </>
-  );
-}
-
-/** Toggle shows the *other* language, written in that language, so either reader can find it. */
-function LangSwitch({ className = "" }: { className?: string }) {
-  const { lang } = useLang();
-  return (
-    <button className={`rounded-lg border-2 px-3 py-1 font-bold ${className}`} onClick={() => setLang(lang === "en" ? "mr" : "en")}>
-      {lang === "en" ? "मराठी" : "English"}
-    </button>
-  );
-}
-
-function Login() {
-  const { t } = useLang();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  // A failed Google sign-in comes back as ?error_description=… (or in the #hash): show it, then clean the URL.
-  const [err, setErr] = useState(() => {
-    const p = new URLSearchParams(location.search + "&" + location.hash.slice(1));
-    const msg = p.get("error_description");
-    return msg ? `${t("googleFailed")} (${msg})` : "";
-  });
-  useEffect(() => {
-    if (/error_description=/.test(location.search + location.hash)) history.replaceState(null, "", location.pathname);
-  }, []);
-  const google = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin } });
-    if (error) setErr(`${t("googleFailed")} (${error.message})`);
-  };
-  return (
-    <form
-      className="m-auto w-full max-w-sm flex flex-col gap-4 p-6"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        setErr(error ? t("wrongLogin") : "");
-      }}
-    >
-      <LangSwitch className="self-end border-neutral-300" />
-      <h1 className="text-3xl font-bold text-center">{SHOP.name}</h1>
-      <input className="inp" type="email" placeholder="Email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <input className="inp" type="password" placeholder="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      {err && <p className="text-red-600" role="alert">{err}</p>}
-      <button className="btn btn-primary">{t("login")}</button>
-      <div className="flex items-center gap-2 text-neutral-400"><hr className="flex-1" />{t("or")}<hr className="flex-1" /></div>
-      <button type="button" className="btn flex items-center justify-center gap-2" onClick={google}>
-        <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
-          <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z" />
-          <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z" />
-          <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z" />
-          <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
-        </svg>
-        {t("google")}
-      </button>
-    </form>
   );
 }
 

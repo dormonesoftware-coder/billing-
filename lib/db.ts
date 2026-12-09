@@ -15,6 +15,9 @@ if (missing.length) {
 }
 export const supabase = createClient(url!, key!);
 
+/** True when the page was opened from a "reset password" email link (read before Supabase clears the #hash). */
+export const recovery = { active: typeof location !== "undefined" && /type=recovery/.test(location.hash) };
+
 // ---- Offline queue: a finished bill is kept on this device until Supabase confirms it. ----
 const QKEY = "pending-bills";
 const MKEY = "menu-cache";
