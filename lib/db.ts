@@ -2,10 +2,18 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Bill, Product } from "./bill";
 
-export const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-);
+// NEXT_PUBLIC_ values are baked in at build time, so they must exist when `next build` runs (e.g. on Vercel).
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const missing = [!url && "NEXT_PUBLIC_SUPABASE_URL", !key && "NEXT_PUBLIC_SUPABASE_ANON_KEY"].filter(Boolean);
+if (missing.length) {
+  throw new Error(
+    `Missing environment variable(s): ${missing.join(", ")}. ` +
+    "Locally: copy .env.example to .env.local and fill it in. " +
+    "On Vercel: Project → Settings → Environment Variables, add them for Production and Preview, then redeploy.",
+  );
+}
+export const supabase = createClient(url!, key!);
 
 // ---- Offline queue: a finished bill is kept on this device until Supabase confirms it. ----
 const QKEY = "pending-bills";
