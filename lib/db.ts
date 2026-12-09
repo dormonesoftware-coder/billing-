@@ -35,9 +35,10 @@ let flushing = false;
 /** Sends queued bills in order. Returns bill numbers of those sent, by bill id. */
 export async function flushQueue(): Promise<Record<string, number>> {
   const sent: Record<string, number> = {};
-  if (flushing || !navigator.onLine) return sent;
+  if (flushing || !navigator.onLine || !pendingBills().length) return sent;
   flushing = true;
   try {
+    if (!(await supabase.auth.getSession()).data.session) return sent; // sends after login
     for (const b of pendingBills()) {
       const { data, error } = await supabase.rpc("create_bill", { p: b });
       if (error) { console.error("bill sync", error.message); break; } // retry later; create_bill is idempotent on id
