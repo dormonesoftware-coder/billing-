@@ -58,6 +58,8 @@ const S = {
   piece: ["pc", "नग"],
   "250g": ["250 g", "पावशेर"],
   emptyMenu: ["Menu is empty. Check the internet or add items on the Menu page.", "मेनू रिकामा आहे. इंटरनेट तपासा किंवा मेनू पानावर पदार्थ जोडा."],
+  viewBill: ["View bill", "बिल पहा"],
+  itemsN: ["items", "पदार्थ"],
   tapItem: ["Tap an item", "पदार्थावर टॅप करा"],
   less: ["Less", "कमी"],
   more: ["More", "जास्त"],

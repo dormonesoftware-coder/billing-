@@ -15,6 +15,7 @@ export default function Billing() {
   const [weighing, setWeighing] = useState<Product | null>(null);
   const [paying, setPaying] = useState(false);
   const [done, setDone] = useState<Bill | null>(null);
+  const [showCart, setShowCart] = useState(false); // phones only: the bill opens as a full-screen sheet
 
   useEffect(() => {
     Promise.resolve(cachedMenu()).then((m) => m.length && setMenu(m));
@@ -24,6 +25,7 @@ export default function Billing() {
   const [query, setQuery] = useState("");
   const found = menu.filter((p) => matches(query, p));
   const total = billTotal(cart);
+  const count = cart.reduce((n, l) => n + (l.unit === "250g" ? 1 : l.qty), 0);
   const other = lang === "en" ? "mr" : "en";
 
   function tap(p: Product) {
@@ -33,19 +35,24 @@ export default function Billing() {
     if (i < 0) return setCart([...cart, makeLine(p, 1)]);
     bump(i, 1);
   }
+  function remove(i: number) {
+    const next = cart.filter((_, j) => j !== i);
+    setCart(next);
+    if (!next.length) setShowCart(false);
+  }
   function bump(i: number, by: number) {
     const l = cart[i];
     const qty = l.qty + by;
-    if (qty <= 0) return setCart(cart.filter((_, j) => j !== i));
+    if (qty <= 0) return remove(i);
     setCart(cart.map((x, j) => (j === i ? { ...x, qty, amount: lineAmount(x.unit, x.rate, qty) } : x)));
   }
 
-  if (done) return <Done bill={done} onNew={() => { setDone(null); setCart([]); }} />;
+  if (done) return <Done bill={done} onNew={() => { setDone(null); setCart([]); setShowCart(false); }} />;
 
   return (
     <div className="flex-1 flex flex-col md:flex-row min-h-0">
       {/* Item tiles */}
-      <section className="flex-1 overflow-y-auto p-3 pt-0 space-y-4">
+      <section className={`flex-1 overflow-y-auto p-3 pt-0 space-y-4 ${cart.length ? "pb-24" : ""} md:pb-3`}>
         <form className="sticky top-0 z-[1] bg-orange-50 pt-3 pb-1" role="search"
           onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
           <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
@@ -55,11 +62,11 @@ export default function Billing() {
         {SECTIONS.filter((cat) => found.some((p) => p.category === cat)).map((cat) => (
           <div key={cat}>
             <h2 className="text-xl font-bold mb-2">{t(cat)}</h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
               {found.filter((p) => p.category === cat).map((p) => (
                 <button key={p.id} onClick={() => tap(p)}
                   className={`min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[cat]}`}>
-                  <div className="text-xl font-bold leading-tight">{nameIn(lang, p)}</div>
+                  <div className="text-lg sm:text-xl font-bold leading-tight">{nameIn(lang, p)}</div>
                   <div className="text-xs text-neutral-500">{nameIn(other, p)}</div>
                   <div className="mt-1 font-bold">₹{p.price}<span className="font-normal text-sm">/{t(p.unit)}</span></div>
                 </button>
@@ -70,13 +77,26 @@ export default function Billing() {
         {menu.length === 0 && <p className="text-lg">{t("emptyMenu")}</p>}
       </section>
 
-      {/* Cart */}
-      <aside className="md:w-96 bg-white border-l-2 border-orange-200 flex flex-col min-h-0">
+      {/* Phones: sticky bar with the running total; tapping it opens the bill. */}
+      {cart.length > 0 && !showCart && (
+        <button onClick={() => setShowCart(true)}
+          className="md:hidden fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[5] flex items-center gap-3 rounded-2xl bg-green-700 text-white px-4 py-3 shadow-lg active:scale-[0.98] transition">
+          <span className="text-left leading-tight"><span className="block text-sm opacity-90">{count} {t("itemsN")}</span><span className="text-2xl font-bold">₹{total}</span></span>
+          <span className="ml-auto text-lg font-bold">{t("viewBill")} →</span>
+        </button>
+      )}
+
+      {/* Cart: side panel on tablets and computers, full-screen sheet on phones */}
+      <aside className={`${showCart ? "fixed inset-0 z-[6] flex" : "hidden"} md:static md:z-auto md:flex md:w-96 bg-white md:border-l-2 border-orange-200 flex-col min-h-0`}>
+        <div className="md:hidden flex items-center justify-between px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] border-b-2">
+          <h2 className="text-2xl font-bold">{t("bill")}</h2>
+          <button className="btn w-12" aria-label={t("close")} onClick={() => setShowCart(false)}>✕</button>
+        </div>
         <ul className="flex-1 overflow-y-auto divide-y">
           {cart.map((l, i) => (
-            <li key={i} className="flex items-center gap-2 p-2">
-              <div className="flex-1">
-                <div className="text-lg font-bold">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</div>
+            <li key={i} className="flex items-center gap-1.5 sm:gap-2 p-2">
+              <div className="flex-1 min-w-0">
+                <div className="text-lg font-bold truncate">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</div>
                 <div className="text-sm text-neutral-500">{qtyLabel(l.unit, l.qty)} · ₹{l.rate}/{t(l.unit)}</div>
               </div>
               {l.unit !== "250g" && <>
@@ -84,20 +104,20 @@ export default function Billing() {
                 <span className="w-6 text-center text-lg">{l.qty}</span>
                 <button className="btn w-12" aria-label={t("more")} onClick={() => bump(i, 1)}>+</button>
               </>}
-              <span className="w-16 text-right text-lg font-bold">₹{l.amount}</span>
-              <button className="btn w-12 text-red-600" aria-label={t("remove")} onClick={() => setCart(cart.filter((_, j) => j !== i))}>✕</button>
+              <span className="w-14 sm:w-16 text-right text-lg font-bold">₹{l.amount}</span>
+              <button className="btn w-12 text-red-600" aria-label={t("remove")} onClick={() => remove(i)}>✕</button>
             </li>
           ))}
           {cart.length === 0 && <li className="p-6 text-center text-neutral-400">{t("tapItem")}</li>}
         </ul>
-        <div className="p-3 border-t-2 space-y-2">
+        <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t-2 space-y-2">
           <div className="flex justify-between items-baseline">
             <span className="text-xl">{t("total")}</span>
             <span className="text-5xl font-bold">₹{total}</span>
           </div>
           <div className="flex gap-2">
-            <button className="btn flex-1" disabled={!cart.length} onClick={() => setCart([])}>{t("clear")}</button>
-            <button className="btn btn-primary flex-[2] text-2xl" disabled={!cart.length} onClick={() => setPaying(true)}>{t("takePayment")}</button>
+            <button className="btn flex-1" disabled={!cart.length} onClick={() => { setCart([]); setShowCart(false); }}>{t("clear")}</button>
+            <button className="btn btn-primary flex-[2] text-xl sm:text-2xl whitespace-nowrap" disabled={!cart.length} onClick={() => setPaying(true)}>{t("takePayment")}</button>
           </div>
         </div>
       </aside>
@@ -122,11 +142,11 @@ export default function Billing() {
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const { t } = useLang();
   return (
-    <div className="no-print fixed inset-0 bg-black/50 flex items-center justify-center p-3 z-10" onClick={onClose}>
-      <div role="dialog" aria-label={title} className="bg-white rounded-2xl p-4 w-full max-w-md max-h-full overflow-y-auto space-y-3" onClick={(e) => e.stopPropagation()}>
+    <div className="no-print fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center sm:p-3 z-10" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="bg-white rounded-t-2xl sm:rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-between items-center">
-          <h2 className="text-2xl font-bold">{title}</h2>
-          <button className="btn w-12" aria-label={t("close")} onClick={onClose}>✕</button>
+          <h2 className="text-2xl font-bold min-w-0">{title}</h2>
+          <button className="btn w-12 shrink-0" aria-label={t("close")} onClick={onClose}>✕</button>
         </div>
         {children}
       </div>
@@ -212,14 +232,14 @@ function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <div className="m-auto text-center space-y-4 p-6">
+    <div className="m-auto w-full max-w-md sm:max-w-none text-center space-y-4 p-6">
       <p className="text-6xl">✅</p>
       <p className="text-3xl font-bold">₹{bill.total} — {t("bill")} #{bill.bill_no ?? `(${t("syncPending")})`}</p>
       {!bill.bill_no && <p className="text-yellow-700">{t("savedOffline")}</p>}
-      <div className="flex gap-2 justify-center flex-wrap">
+      <div className="flex flex-col sm:flex-row gap-2 justify-center">
         <button className="btn" onClick={() => window.print()}>{t("printAgain")}</button>
-        <a className="btn inline-flex items-center" target="_blank" rel="noreferrer" href={whatsappLink(bill, lang, bill.customer_phone)}>WhatsApp</a>
-        <button className="btn btn-primary text-2xl px-8" autoFocus onClick={onNew}>{t("newBill")}</button>
+        <a className="btn inline-flex items-center justify-center" target="_blank" rel="noreferrer" href={whatsappLink(bill, lang, bill.customer_phone)}>WhatsApp</a>
+        <button className="btn btn-primary text-2xl px-8 order-first sm:order-none" autoFocus onClick={onNew}>{t("newBill")}</button>
       </div>
       <Receipt bill={bill} />
     </div>

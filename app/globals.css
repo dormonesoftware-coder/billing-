@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+html { -webkit-tap-highlight-color: transparent; }
+
 @layer components {
   .btn { @apply min-h-14 px-4 rounded-xl text-lg font-bold border-2 border-neutral-300 bg-white active:scale-95 transition disabled:opacity-40; }
   .btn-primary { @apply bg-green-700 border-green-700 text-white; }

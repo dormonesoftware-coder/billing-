@@ -34,8 +34,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const LINKS: [string, Key][] = [["/", "navBilling"], ["/bills", "navHistory"], ["/report", "navReport"], ["/menu", "navMenu"]];
+const LINKS: [string, Key, string][] = [["/", "navBilling", "🧾"], ["/bills", "navHistory", "📜"], ["/report", "navReport", "📊"], ["/menu", "navMenu", "📋"]];
 
+/** Top bar (shop, status, language, logout) + page tabs: a bottom tab bar on phones, a tab strip on wider screens. */
 function Nav() {
   const { t } = useLang();
   const path = usePathname();
@@ -48,21 +49,29 @@ function Nav() {
     return () => clearInterval(timer);
   }, []);
   return (
-    <nav className="no-print flex items-center gap-1 bg-orange-700 text-white px-2 py-1 shrink-0">
-      <span className="font-bold text-lg px-2 hidden md:block">{SHOP.name}</span>
-      {LINKS.map(([href, key]) => (
-        <Link key={href} href={href}
-          className={`px-4 py-2 rounded-lg ${path === href ? "bg-white text-orange-800 font-bold" : "hover:bg-orange-600"}`}>
-          {t(key)}
-        </Link>
-      ))}
-      <span className="ml-auto text-sm px-2 whitespace-nowrap">
-        {!online && <span className="bg-red-600 rounded px-2 py-1 mr-2">{t("offline")}</span>}
-        {pending > 0 && <span className="bg-yellow-400 text-black rounded px-2 py-1">{pending} {t("notSynced")}</span>}
-      </span>
-      <LangSwitch className="border-white/70" />
-      <button className="text-sm underline px-2" onClick={() => supabase.auth.signOut()}>{t("logout")}</button>
-    </nav>
+    <>
+      <header className="no-print flex items-center gap-2 bg-orange-700 text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
+        <span className="font-bold text-lg truncate">{SHOP.name}</span>
+        <span className="ml-auto flex gap-1 text-sm whitespace-nowrap">
+          {!online && <span className="bg-red-600 rounded px-2 py-1">{t("offline")}</span>}
+          {pending > 0 && <span className="bg-yellow-400 text-black rounded px-2 py-1">{pending} {t("notSynced")}</span>}
+        </span>
+        <LangSwitch className="border-white/70 shrink-0" />
+        <button className="text-sm underline px-1 shrink-0" onClick={() => supabase.auth.signOut()}>{t("logout")}</button>
+      </header>
+      <nav className="no-print order-last md:order-none shrink-0 grid grid-cols-4 bg-white border-t-2 md:border-t-0 md:border-b-2 border-orange-200 pb-[env(safe-area-inset-bottom)] md:flex md:gap-1 md:px-2">
+        {LINKS.map(([href, key, icon]) => {
+          const on = path === href;
+          return (
+            <Link key={href} href={href} aria-current={on ? "page" : undefined}
+              className={`flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 py-2 md:px-4 text-xs md:text-base ${on ? "text-orange-700 font-bold md:border-b-4 md:border-orange-700" : "text-neutral-600"}`}>
+              <span className="text-2xl md:text-lg leading-none" aria-hidden>{icon}</span>
+              {t(key)}
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
 }
 

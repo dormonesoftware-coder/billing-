@@ -35,7 +35,7 @@ export default function Menu() {
 
   return (
     <div className="p-3 overflow-y-auto max-w-5xl w-full mx-auto space-y-2">
-      <div className="flex gap-2 items-center">
+      <div className="flex gap-2 items-center flex-wrap">
         <button className="btn btn-primary shrink-0" onClick={() => setRows([{ ...blank }, ...rows])}>{t("newItem")}</button>
         <input className="inp max-w-md" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
           onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
