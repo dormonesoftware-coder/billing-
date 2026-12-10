@@ -40,7 +40,7 @@ export default function Billing() {
   const [query, setQuery] = useState("");
   const found = menu.filter((p) => matches(query, p));
   const cats = SECTIONS.filter((cat) => found.some((p) => p.category === cat)); // sections that have items to show
-  const money = billMoney(cart, chargesGst(SHOP)); // GST added on top when the shop charges it
+  const money = billMoney(cart, chargesGst(SHOP)); // prices include GST; shown when the shop charges it
   const total = money.total;
   const q = qtyByUnit(cart);
   const count = cart.reduce((n, l) => n + (l.unit === "250g" ? 1 : l.qty), 0);
@@ -190,9 +190,7 @@ export default function Billing() {
           )}
           {money.tax > 0 && (
             <div className="text-lg leading-snug">
-              <div className="flex justify-between"><span>{t("subtotal")}</span><span>₹{money.sub}</span></div>
-              {money.rows.map((g) => <div key={g.rate} className="flex justify-between"><span>GST {g.rate}% (CGST + SGST)</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
-              {money.roundOff !== 0 && <div className="flex justify-between text-neutral-500"><span>{t("roundOff")}</span><span>{money.roundOff > 0 ? "+" : "−"}₹{rs(Math.abs(money.roundOff))}</span></div>}
+              {money.rows.map((g) => <div key={g.rate} className="flex justify-between text-neutral-600"><span>{t("inclGst")} {g.rate}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
             </div>
           )}
           <div className="flex justify-between items-baseline">

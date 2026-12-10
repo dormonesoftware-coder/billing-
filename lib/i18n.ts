@@ -153,7 +153,7 @@ const S = {
   cashMemo: ["Cash Memo", "कॅश मेमो"],
   taxable: ["Taxable value", "करपात्र रक्कम"],
   totalTax: ["Total tax", "एकूण कर"],
-  subtotal: ["Subtotal", "एकूण (GST आधी)"],
+  inclGst: ["Includes GST", "यात GST समाविष्ट"],
   roundOff: ["Round off", "पूर्णांक"],
   compositionNote: ["Composition taxable person, not eligible to collect tax on supplies", "कंपोझिशन करदाता, पुरवठ्यावर कर आकारण्यास पात्र नाही"],
   computerBill: ["Computer-generated bill", "संगणकीय बिल"],
@@ -191,7 +191,7 @@ const S = {
   regularScheme: ["Regular: bills show CGST + SGST", "नियमित: बिलावर CGST + SGST"],
   compositionScheme: ["Composition: Bill of Supply, no tax shown", "कंपोझिशन: पुरवठा बिल, कर दाखवत नाही"],
   badGstin: ["GSTIN must be 15 characters, like 27ABCDE1234F1Z5", "GSTIN 15 अक्षरी हवा, उदा. 27ABCDE1234F1Z5"],
-  gstHelp: ["Menu prices are before GST: with GST on, each item's GST % below is added to the bill. Ask your CA if unsure.", "मेनूचे दर GST आधीचे आहेत: GST चालू असताना खालील प्रत्येक पदार्थाचा GST % बिलात जोडला जातो. शंका असल्यास CA ला विचारा."],
+  gstHelp: ["Menu prices include GST (₹20 stays ₹20). With GST on, the bill shows the GST inside each price at the item's GST % below. Ask your CA if unsure.", "मेनूच्या दरांमध्ये GST समाविष्ट आहे (₹20 म्हणजे ₹20). GST चालू असताना बिलावर खालील GST % प्रमाणे दरातील GST दाखवला जातो. शंका असल्यास CA ला विचारा."],
 } as const;
 export type Key = keyof typeof S;
 

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { SHOP, flushQueue, loadShop, pendingBills, recovery, supabase } from "@/lib/db";
-import { billGst, billTotal, chargesGst, qtyLabel, rs, type Bill } from "@/lib/bill";
+import { billGst, chargesGst, qtyLabel, rs, type Bill } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
 import { LangSwitch, Login, SetPassword } from "./login";
 
@@ -92,7 +92,8 @@ export function Receipt({ bill }: { bill: Bill }) {
   const { lang, t } = useLang();
   const d = new Date(bill.created_at);
   const gst = billGst(bill);
-  const sub = billTotal(bill.items);
+  const sub = gst.reduce((s, g) => s + g.taxable, 0); // taxable value
+  const off = Math.round((bill.total - sub - Number(bill.gst)) * 100) / 100; // round off (old added-on-top bills)
   const small = { textAlign: "center", fontSize: "11px" } as const;
   return (
     <div id="receipt">
@@ -120,9 +121,9 @@ export function Receipt({ bill }: { bill: Bill }) {
       </table>
       <hr />
       {gst.length > 0 && <>
-        <div style={{ display: "flex", justifyContent: "space-between" }}><span>{t("subtotal")}</span><span>₹{rs(sub)}</span></div>
+        <div style={{ display: "flex", justifyContent: "space-between" }}><span>{t("taxable")}</span><span>₹{rs(sub)}</span></div>
         {gst.map((g) => <div key={g.rate} style={{ display: "flex", justifyContent: "space-between" }}><span>CGST {g.rate / 2}% + SGST {g.rate / 2}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
-        {bill.total !== sub + Number(bill.gst) && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{t("roundOff")}</span><span>{rs(bill.total - sub - Number(bill.gst))}</span></div>}
+        {off !== 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{t("roundOff")}</span><span>{rs(off)}</span></div>}
       </>}
       <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "16px" }}>
         <span>{t("total")}</span><span>₹{bill.total}</span>

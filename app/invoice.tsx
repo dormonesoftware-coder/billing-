@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { billGst, billTotal, chargesGst, inWords, qtyLabel, rs, type Bill } from "@/lib/bill";
+import { billGst, chargesGst, inWords, qtyLabel, rs, type Bill } from "@/lib/bill";
 import { SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { docTitle } from "./ui";
@@ -18,7 +18,8 @@ function Invoice({ bill }: { bill: Bill }) {
   const gstOn = chargesGst(SHOP);
   const gst = billGst(bill);
   const tax = Number(bill.gst ?? 0);
-  const sub = billTotal(bill.items);
+  const sub = gst.reduce((s, g) => s + g.taxable, 0); // taxable value
+  const off = Math.round((bill.total - sub - tax) * 100) / 100; // round off (old added-on-top bills)
   const d = new Date(bill.created_at);
   const no = bill.bill_no ? `#${bill.bill_no}` : `(${t("syncPending")})`;
 
@@ -83,10 +84,10 @@ function Invoice({ bill }: { bill: Bill }) {
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
           <div style={{ width: 260 }}>
             {gst.length > 0 && <>
-              <Row label={t("subtotal")} value={`₹${rs(sub)}`} />
+              <Row label={t("taxable")} value={`₹${rs(sub)}`} />
               <Row label="CGST" value={`₹${rs(gst.reduce((s, g) => s + g.cgst, 0))}`} />
               <Row label="SGST" value={`₹${rs(gst.reduce((s, g) => s + g.sgst, 0))}`} />
-              {bill.total !== sub + tax && <Row label={t("roundOff")} value={rs(bill.total - sub - tax)} />}
+              {off !== 0 && <Row label={t("roundOff")} value={rs(off)} />}
             </>}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: C.maroon, color: "#fff", borderRadius: 12, padding: "10px 14px", marginTop: 6 }}>
               <span style={{ fontSize: 14 }}>{t("total")}</span>
@@ -125,7 +126,7 @@ function Invoice({ bill }: { bill: Bill }) {
         <div style={{ fontSize: 13, color: C.soft }}>Thank you, visit again!</div>
       </div>
       <div style={{ borderTop: `1px dashed ${C.line}`, margin: "0 26px", padding: "8px 0 16px", fontSize: 10.5, color: C.soft, textAlign: "center" }}>
-        {[SHOP.gstin && !gstOn && t("compositionNote"), SHOP.fssai && `FSSAI Lic. No. ${SHOP.fssai}`, t("computerBill")]
+        {[gst.length > 0 && bill.total === sub + tax && t("inclGst"), SHOP.gstin && !gstOn && t("compositionNote"), SHOP.fssai && `FSSAI Lic. No. ${SHOP.fssai}`, t("computerBill")]
           .filter(Boolean).join("  ·  ")}
       </div>
       <div style={{ height: 8, background: `linear-gradient(90deg, ${C.saffron}, ${C.gold}, ${C.maroon})` }} />

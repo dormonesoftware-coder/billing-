@@ -43,7 +43,7 @@ export const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 export type GstRow = { rate: number; gross: number; taxable: number; cgst: number; sgst: number };
 /**
- * GST is added on top of the menu price, by rate, split equally into CGST and SGST (sale inside the state).
+ * GST added on top of the price (bills made on 10 Dec 2026 only), by rate, split equally into CGST and SGST (sale inside the state).
  * Paise-exact: CGST = SGST = round(taxable × rate / 2) paise. The database's create_bill works it out the same way.
  */
 export function gstOnTop(lines: Line[]): GstRow[] {
@@ -57,15 +57,31 @@ export function gstOnTop(lines: Line[]): GstRow[] {
     return { rate, taxable, cgst: halfP / 100, sgst: halfP / 100, gross: (taxable * 100 + 2 * halfP) / 100 };
   });
 }
-/** GST charged on a saved bill, by rate. Bills from before GST-on-top (gst 0) show none. */
-export const billGst = (b: Bill) => (Number(b.gst ?? 0) > 0 ? gstOnTop(b.items) : []);
-/** A bill's money: items subtotal, GST added when the shop charges it, and the total rounded to the rupee. */
+/**
+ * Menu prices include GST: the GST is taken out of each rate group, taxable = gross × 100 / (100 + rate),
+ * split into CGST and SGST. Paise-exact; the parts always add up to the price. create_bill works it out the same way.
+ */
+export function gstIncluded(lines: Line[]): GstRow[] {
+  const byRate = new Map<number, number>();
+  for (const l of lines) {
+    const rate = Number(l.gst_rate ?? 0);
+    if (rate > 0) byRate.set(rate, (byRate.get(rate) ?? 0) + l.amount * 100);
+  }
+  return [...byRate].sort(([a], [b]) => a - b).map(([rate, grossP]) => {
+    const taxableP = Math.round((grossP * 100) / (100 + rate));
+    const cgstP = Math.round((grossP - taxableP) / 2);
+    return { rate, gross: grossP / 100, taxable: taxableP / 100, cgst: cgstP / 100, sgst: (grossP - taxableP - cgstP) / 100 };
+  });
+}
+/** GST on a saved bill, by rate. A bill whose total equals its items had GST inside the prices; a higher total
+ *  means GST was added on top (bills from 10 Dec 2026, before prices went back to including GST). gst 0 = none. */
+// ponytail: an added-on-top GST under ₹0.50 rounds away and reads as included; only tiny bills, paise apart.
+export const billGst = (b: Bill) =>
+  Number(b.gst ?? 0) > 0 ? (b.total === billTotal(b.items) ? gstIncluded : gstOnTop)(b.items) : [];
+/** A bill's money: prices include GST, so the total is the items' total; tax = the GST inside it. */
 export function billMoney(lines: Line[], withGst: boolean) {
-  const sub = billTotal(lines);
-  const rows = withGst ? gstOnTop(lines) : [];
-  const taxP = rows.reduce((s, g) => s + Math.round(g.cgst * 100) * 2, 0);
-  const total = Math.round((sub * 100 + taxP) / 100);
-  return { sub, rows, tax: taxP / 100, total, roundOff: (total * 100 - sub * 100 - taxP) / 100 };
+  const rows = withGst ? gstIncluded(lines) : [];
+  return { rows, total: billTotal(lines), tax: rows.reduce((s, g) => s + Math.round((g.cgst + g.sgst) * 100), 0) / 100 };
 }
 const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
   "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
@@ -171,13 +187,18 @@ export function selfCheck() {
   eq(mixed.length, 2, "GST grouped by rate, 0% left out");
   eq(mixed[0].taxable, 100, "5% group taxable");
   eq(mixed[1].cgst, 9, "18% group CGST");
-  const m = billMoney([g(600, 5), g(650, 5)], true);
-  eq(`${m.sub}|${m.tax}|${m.total}|${m.roundOff}`, "1250|62.5|1313|0.5", "₹1250 + 5% GST = ₹1312.50, rounded ₹1313");
+  const vp = billMoney([g(20, 5)], true);
+  eq(`${vp.total}|${vp.tax}|${vp.rows[0].taxable}|${vp.rows[0].cgst}|${vp.rows[0].sgst}`, "20|0.95|19.05|0.48|0.47", "Vada Pav ₹20 incl. 5% GST stays ₹20");
+  eq(billMoney([g(90, 5), g(118, 18)], true).tax, 22.29, "mixed 5% + 18% included GST, same as create_bill");
+  const [odd2] = gstIncluded([g(90, 5)]);
+  eq(Math.round((odd2.taxable + odd2.cgst + odd2.sgst) * 100), 9000, "included GST parts add up to the price");
+  eq(billGst({ id: "x", created_at: "", total: 1313, cash: 0, upi: 0, gst: 62.5, items: [g(600, 5), g(650, 5)] })[0].cgst, 31.25, "old added-on-top bill still reads as on top");
+  eq(billGst({ id: "y", created_at: "", total: 20, cash: 0, upi: 0, gst: 0.95, items: [g(20, 5)] })[0].taxable, 19.05, "new bill reads as included");
   const rep = summarize([{ id: "a", created_at: "", total: 1313, cash: 1313, upi: 0, gst: 62.5, items: [g(600, 5), g(650, 5)] },
     { id: "b", created_at: "", total: 1250, cash: 1250, upi: 0, gst: 0, items: [g(1250, 5)] }]).gst;
   eq(rep.length + "|" + rep[0].cgst + "|" + rep[0].taxable, "1|31.25|1250", "report GST: only bills charged GST");
   const none = billMoney([g(600, 5), g(650, 5)], false);
-  eq(`${none.tax}|${none.total}`, "0|1250", "GST off adds nothing");
+  eq(`${none.tax}|${none.total}`, "0|1250", "GST off: no GST");
   eq(inWords(270), "Rupees Two Hundred Seventy Only", "words 270");
   eq(inWords(2929), "Rupees Two Thousand Nine Hundred Twenty Nine Only", "words 2929");
   eq(inWords(150000), "Rupees One Lakh Fifty Thousand Only", "words 1.5 lakh");

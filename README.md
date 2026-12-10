@@ -4,7 +4,7 @@ Touch-friendly counter billing for a mithai/farsan shop. Marathi first. Handles 
 
 ## Setup (once)
 1. Create a project at supabase.com.
-2. In the Supabase **SQL Editor**, paste and run each file in `supabase/migrations/` in order: `0001_init.sql` (tables, security rules, the 30-item menu), then `0002_gst.sql`, `0003_item_sales.sql`, `0004_edit_bill.sql`, `0005_sales_report.sql`, `0006_delete_item.sql`, `0007_gst_switch.sql`, `0008_order_type.sql` and `0009_gst_on_top.sql`.
+2. In the Supabase **SQL Editor**, paste and run each file in `supabase/migrations/` in order: `0001_init.sql` (tables, security rules, the 30-item menu), then `0002_gst.sql`, `0003_item_sales.sql`, `0004_edit_bill.sql`, `0005_sales_report.sql`, `0006_delete_item.sql`, `0007_gst_switch.sql`, `0008_order_type.sql`, `0009_gst_on_top.sql` and `0010_gst_included.sql`.
 3. **Authentication → Users → Add user**: one login for the owner and one for each cashier (email + password).
 4. Copy `.env.example` to `.env.local` and fill in:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project Settings → API)
@@ -20,7 +20,7 @@ Its environment variables are the same four as `.env.example` (Project → Setti
 ## GST
 Run `supabase/migrations/0002_gst.sql` after `0001_init.sql`. Then open **Menu → Shop details & GST**: fill in the address, FSSAI number and GSTIN, and pick the scheme.
 - No GSTIN: bills are a plain *Cash Memo*.
-- GSTIN + Regular: *Tax Invoice*. Menu prices are before GST: with the GST switch on, each item's GST % is added on top (CGST + SGST, total rounded to the rupee), shown on the bill and in the report (`0009_gst_on_top.sql`).
+- GSTIN + Regular: *Tax Invoice*. Menu prices include GST (₹20 stays ₹20). With the GST switch on, the bill and the report show the GST inside the prices as taxable value, CGST and SGST by rate (`0010_gst_included.sql`; bills from `0009` had GST added on top and still read correctly).
 - GSTIN + Composition: *Bill of Supply*, no tax shown.
 Set each item's GST % on the Menu page (default 5%). Confirm rates with your CA.
 
