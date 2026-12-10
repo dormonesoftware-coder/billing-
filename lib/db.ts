@@ -1,6 +1,6 @@
 "use client";
 import { createClient } from "@supabase/supabase-js";
-import { chargesGst, type Bill, type Line, type Product, type Shop } from "./bill";
+import { chargesGst, type Bill, type GstRow, type Line, type Product, type Shop } from "./bill";
 
 // NEXT_PUBLIC_ values are baked in at build time, so they must exist when `next build` runs (e.g. on Vercel).
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -98,7 +98,7 @@ export async function loadDayBills(day: string): Promise<{ bills: Bill[]; error?
 }
 
 export type Period = { period: string; total: number; bills: number };
-type Report = { bills: number; total: number; cash: number; upi: number; items: Line[]; periods: Period[] };
+type Report = { bills: number; total: number; cash: number; upi: number; items: Line[]; periods: Period[]; gst?: Omit<GstRow, "gross">[] };
 
 /** Sales from day `from` to day `to` (yyyy-mm-dd, both included), summed on the server, plus this device's unsent bills.
  *  periods = sales per day or per month, in this device's time zone. */
@@ -116,7 +116,8 @@ export async function loadRange(from: string, to: string, unit: "day" | "month")
     const p = periods.get(k) ?? { period: k, total: 0, bills: 0 };
     p.total += x.total; p.bills++; periods.set(k, p);
   }
-  const server: Bill = { id: "server", created_at: "", total: r.total, cash: r.cash, upi: r.upi, status: "paid", items: r.items, count: r.bills };
+  const server: Bill = { id: "server", created_at: "", total: r.total, cash: r.cash, upi: r.upi, status: "paid", items: r.items, count: r.bills,
+    gstRows: (r.gst ?? []).map((g) => ({ ...g, gross: Math.round((g.taxable + g.cgst + g.sgst) * 100) / 100 })) };
   return { bills: [server, ...pending], periods: [...periods.values()].sort((x, y) => x.period.localeCompare(y.period)), error: error?.message };
 }
 

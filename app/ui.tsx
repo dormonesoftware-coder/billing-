@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { SHOP, flushQueue, loadShop, pendingBills, recovery, supabase } from "@/lib/db";
-import { chargesGst, gstSummary, qtyLabel, rs, type Bill } from "@/lib/bill";
+import { billGst, billTotal, chargesGst, qtyLabel, rs, type Bill } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
 import { LangSwitch, Login, SetPassword } from "./login";
 
@@ -91,7 +91,8 @@ export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin 
 export function Receipt({ bill }: { bill: Bill }) {
   const { lang, t } = useLang();
   const d = new Date(bill.created_at);
-  const gst = chargesGst(SHOP) ? gstSummary(bill.items) : [];
+  const gst = billGst(bill);
+  const sub = billTotal(bill.items);
   const small = { textAlign: "center", fontSize: "11px" } as const;
   return (
     <div id="receipt">
@@ -118,6 +119,11 @@ export function Receipt({ bill }: { bill: Bill }) {
         </tbody>
       </table>
       <hr />
+      {gst.length > 0 && <>
+        <div style={{ display: "flex", justifyContent: "space-between" }}><span>{t("subtotal")}</span><span>₹{rs(sub)}</span></div>
+        {gst.map((g) => <div key={g.rate} style={{ display: "flex", justifyContent: "space-between" }}><span>CGST {g.rate / 2}% + SGST {g.rate / 2}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
+        {bill.total !== sub + Number(bill.gst) && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{t("roundOff")}</span><span>{rs(bill.total - sub - Number(bill.gst))}</span></div>}
+      </>}
       <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "16px" }}>
         <span>{t("total")}</span><span>₹{bill.total}</span>
       </div>
@@ -135,7 +141,6 @@ export function Receipt({ bill }: { bill: Bill }) {
           </tbody>
         </table>
       )}
-      {gst.length > 0 && <div style={small}>{t("inclGst")}</div>}
       {chargesGst(SHOP) || !SHOP.gstin || !SHOP.gst_on ? null : <div style={small}>{t("compositionNote")}</div>}
       {SHOP.fssai && <div style={small}>FSSAI Lic. No. {SHOP.fssai}</div>}
       <div style={{ textAlign: "center", marginTop: 6 }}>{t("thanks")}</div>

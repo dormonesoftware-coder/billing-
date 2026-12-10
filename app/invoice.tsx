@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { chargesGst, gstSummary, inWords, qtyLabel, rs, type Bill } from "@/lib/bill";
+import { billGst, billTotal, chargesGst, inWords, qtyLabel, rs, type Bill } from "@/lib/bill";
 import { SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { docTitle } from "./ui";
@@ -16,8 +16,9 @@ function Invoice({ bill }: { bill: Bill }) {
   const { lang, t } = useLang();
   const other = lang === "en" ? "mr" : "en";
   const gstOn = chargesGst(SHOP);
-  const gst = gstOn ? gstSummary(bill.items) : [];
-  const tax = gst.reduce((s, g) => s + g.cgst + g.sgst, 0);
+  const gst = billGst(bill);
+  const tax = Number(bill.gst ?? 0);
+  const sub = billTotal(bill.items);
   const d = new Date(bill.created_at);
   const no = bill.bill_no ? `#${bill.bill_no}` : `(${t("syncPending")})`;
 
@@ -54,7 +55,7 @@ function Invoice({ bill }: { bill: Bill }) {
               <th style={{ ...cell, textAlign: "left" }}>{t("item")}</th>
               <th style={right}>{t("qty")}</th>
               <th style={right}>{t("rate")}</th>
-              {gstOn && <th style={right}>GST</th>}
+              {gst.length > 0 && <th style={right}>GST</th>}
               <th style={right}>{t("amount")}</th>
             </tr>
           </thead>
@@ -70,7 +71,7 @@ function Invoice({ bill }: { bill: Bill }) {
                   </td>
                   <td style={right}>{qtyLabel(l.unit, Number(l.qty)).replace("× ", "")}</td>
                   <td style={{ ...right, color: C.soft }}>₹{l.rate}/{t(l.unit)}</td>
-                  {gstOn && <td style={{ ...right, color: C.soft }}>{Number(l.gst_rate ?? 0)}%</td>}
+                  {gst.length > 0 && <td style={{ ...right, color: C.soft }}>{Number(l.gst_rate ?? 0)}%</td>}
                   <td style={{ ...right, fontWeight: 700 }}>₹{l.amount}</td>
                 </tr>
               );
@@ -81,10 +82,11 @@ function Invoice({ bill }: { bill: Bill }) {
         {/* Totals */}
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
           <div style={{ width: 260 }}>
-            {gstOn && tax > 0 && <>
-              <Row label={t("taxable")} value={`₹${rs(bill.total - tax)}`} />
+            {gst.length > 0 && <>
+              <Row label={t("subtotal")} value={`₹${rs(sub)}`} />
               <Row label="CGST" value={`₹${rs(gst.reduce((s, g) => s + g.cgst, 0))}`} />
               <Row label="SGST" value={`₹${rs(gst.reduce((s, g) => s + g.sgst, 0))}`} />
+              {bill.total !== sub + tax && <Row label={t("roundOff")} value={rs(bill.total - sub - tax)} />}
             </>}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: C.maroon, color: "#fff", borderRadius: 12, padding: "10px 14px", marginTop: 6 }}>
               <span style={{ fontSize: 14 }}>{t("total")}</span>
@@ -123,7 +125,7 @@ function Invoice({ bill }: { bill: Bill }) {
         <div style={{ fontSize: 13, color: C.soft }}>Thank you, visit again!</div>
       </div>
       <div style={{ borderTop: `1px dashed ${C.line}`, margin: "0 26px", padding: "8px 0 16px", fontSize: 10.5, color: C.soft, textAlign: "center" }}>
-        {[gst.length > 0 && t("inclGst"), SHOP.gstin && !gstOn && t("compositionNote"), SHOP.fssai && `FSSAI Lic. No. ${SHOP.fssai}`, t("computerBill")]
+        {[SHOP.gstin && !gstOn && t("compositionNote"), SHOP.fssai && `FSSAI Lic. No. ${SHOP.fssai}`, t("computerBill")]
           .filter(Boolean).join("  ·  ")}
       </div>
       <div style={{ height: 8, background: `linear-gradient(90deg, ${C.saffron}, ${C.gold}, ${C.maroon})` }} />

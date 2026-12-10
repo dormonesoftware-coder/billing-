@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { billTotal, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
-import { cachedMenu, loadMenu, saveBill } from "@/lib/db";
+import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
+import { cachedMenu, loadMenu, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { COLORS, EDIT_KEY, Modal, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
@@ -40,7 +40,8 @@ export default function Billing() {
   const [query, setQuery] = useState("");
   const found = menu.filter((p) => matches(query, p));
   const cats = SECTIONS.filter((cat) => found.some((p) => p.category === cat)); // sections that have items to show
-  const total = billTotal(cart);
+  const money = billMoney(cart, chargesGst(SHOP)); // GST added on top when the shop charges it
+  const total = money.total;
   const q = qtyByUnit(cart);
   const count = cart.reduce((n, l) => n + (l.unit === "250g" ? 1 : l.qty), 0);
   const other = lang === "en" ? "mr" : "en";
@@ -187,6 +188,13 @@ export default function Billing() {
               <span className="text-right">{t("qtyWord")}: <b>{[q.plate && `${q.plate} ${t("plate")}`, q.piece && `${q.piece} ${t("piece")}`, q["250g"] && qtyLabel("250g", q["250g"])].filter(Boolean).join(" + ")}</b></span>
             </div>
           )}
+          {money.tax > 0 && (
+            <div className="text-lg leading-snug">
+              <div className="flex justify-between"><span>{t("subtotal")}</span><span>₹{money.sub}</span></div>
+              {money.rows.map((g) => <div key={g.rate} className="flex justify-between"><span>GST {g.rate}% (CGST + SGST)</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
+              {money.roundOff !== 0 && <div className="flex justify-between text-neutral-500"><span>{t("roundOff")}</span><span>{money.roundOff > 0 ? "+" : "−"}₹{rs(Math.abs(money.roundOff))}</span></div>}
+            </div>
+          )}
           <div className="flex justify-between items-baseline">
             <span className="text-xl">{t("total")}</span>
             <span className="text-5xl font-bold">₹{total}</span>
@@ -214,7 +222,7 @@ export default function Billing() {
       {paying && (
         <PaySheet total={total} onClose={() => setPaying(false)}
           onPaid={async (cash, upi, phone) => {
-            const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, cash, upi, customer_phone: phone, order_type: orderType, items: cart, ...(editing && { replaces: editing.id }) };
+            const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, gst: money.tax, cash, upi, customer_phone: phone, order_type: orderType, items: cart, ...(editing && { replaces: editing.id }) };
             bill.bill_no = await saveBill(bill);
             setPaying(false);
             setDone(bill);

@@ -12,6 +12,8 @@ export type Bill = {
   status?: "paid" | "void" | "pending"; void_reason?: string; // pending = only on this device so far
   replaces?: string; // edited bill: the server cancels this bill id when it saves the new one
   count?: number; // a server summary standing for this many bills (report only)
+  gst?: number;   // GST added on top, ₹ with paise (0 = none charged)
+  gstRows?: GstRow[]; // server report summary: GST by rate
   order_type?: OrderType | null;
 };
 
@@ -41,20 +43,29 @@ export const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 export type GstRow = { rate: number; gross: number; taxable: number; cgst: number; sgst: number };
 /**
- * Menu prices include GST, so tax is taken out of each rate group: taxable = gross × 100 / (100 + rate),
- * split equally into CGST and SGST (sale inside the state). Worked in paise; the parts always add up to the gross.
+ * GST is added on top of the menu price, by rate, split equally into CGST and SGST (sale inside the state).
+ * Paise-exact: CGST = SGST = round(taxable × rate / 2) paise. The database's create_bill works it out the same way.
  */
-export function gstSummary(lines: Line[]): GstRow[] {
+export function gstOnTop(lines: Line[]): GstRow[] {
   const byRate = new Map<number, number>();
   for (const l of lines) {
     const rate = Number(l.gst_rate ?? 0);
-    if (rate > 0) byRate.set(rate, (byRate.get(rate) ?? 0) + l.amount * 100);
+    if (rate > 0) byRate.set(rate, (byRate.get(rate) ?? 0) + l.amount);
   }
-  return [...byRate].sort(([a], [b]) => a - b).map(([rate, grossP]) => {
-    const taxableP = Math.round((grossP * 100) / (100 + rate));
-    const cgstP = Math.round((grossP - taxableP) / 2);
-    return { rate, gross: grossP / 100, taxable: taxableP / 100, cgst: cgstP / 100, sgst: (grossP - taxableP - cgstP) / 100 };
+  return [...byRate].sort(([a], [b]) => a - b).map(([rate, taxable]) => {
+    const halfP = Math.round((taxable * rate) / 2);
+    return { rate, taxable, cgst: halfP / 100, sgst: halfP / 100, gross: (taxable * 100 + 2 * halfP) / 100 };
   });
+}
+/** GST charged on a saved bill, by rate. Bills from before GST-on-top (gst 0) show none. */
+export const billGst = (b: Bill) => (Number(b.gst ?? 0) > 0 ? gstOnTop(b.items) : []);
+/** A bill's money: items subtotal, GST added when the shop charges it, and the total rounded to the rupee. */
+export function billMoney(lines: Line[], withGst: boolean) {
+  const sub = billTotal(lines);
+  const rows = withGst ? gstOnTop(lines) : [];
+  const taxP = rows.reduce((s, g) => s + Math.round(g.cgst * 100) * 2, 0);
+  const total = Math.round((sub * 100 + taxP) / 100);
+  return { sub, rows, tax: taxP / 100, total, roundOff: (total * 100 - sub * 100 - taxP) / 100 };
 }
 const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
   "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
@@ -99,8 +110,18 @@ export function summarize(bills: Bill[]) {
     bills: sum((b) => b.count ?? 1), total: sum((b) => b.total), cash: sum((b) => b.cash), upi: sum((b) => b.upi),
     pending: paid.filter((b) => b.status === "pending").length,
     items: [...items.values()].sort((a, b) => b.amount - a.amount),
-    gst: gstSummary(paid.flatMap((b) => b.items)),
+    gst: mergeGst(paid.flatMap((b) => b.gstRows ?? billGst(b))),
   };
+}
+
+function mergeGst(rows: GstRow[]): GstRow[] {
+  const m = new Map<number, GstRow>();
+  const add = (a: number, b: number) => Math.round((a + b) * 100) / 100;
+  for (const g of rows) {
+    const s = m.get(g.rate) ?? { rate: g.rate, gross: 0, taxable: 0, cgst: 0, sgst: 0 };
+    m.set(g.rate, { rate: g.rate, gross: add(s.gross, g.gross), taxable: add(s.taxable, g.taxable), cgst: add(s.cgst, g.cgst), sgst: add(s.sgst, g.sgst) });
+  }
+  return [...m.values()].sort((a, b) => a.rate - b.rate);
 }
 
 /** Run: node --experimental-strip-types lib/bill.ts */
@@ -140,17 +161,23 @@ export function selfCheck() {
   eq(summarize([{ id: "server", created_at: "", total: 950, cash: 850, upi: 100, status: "paid", items: [], count: 3 }]).bills, 3, "server summary counts its bills");
 
   const g = (amount: number, gst_rate: number): Line => ({ ...line("x", "piece", 1, amount), gst_rate });
-  const [five] = gstSummary([g(105, 5)]);
-  eq(five.taxable, 100, "₹105 at 5% taxable");
-  eq(five.cgst, 2.5, "₹105 at 5% CGST");
-  eq(five.sgst, 2.5, "₹105 at 5% SGST");
-  const [odd] = gstSummary([g(90, 5)]);
-  eq(odd.taxable, 85.71, "₹90 at 5% taxable");
-  eq(Math.round((odd.taxable + odd.cgst + odd.sgst) * 100), 9000, "GST parts add up to the price");
-  const mixed = gstSummary([g(50, 5), g(118, 18), g(30, 0), g(55, 5)]);
+  const [five] = gstOnTop([g(100, 5)]);
+  eq(five.cgst, 2.5, "₹100 at 5%: CGST added");
+  eq(five.sgst, 2.5, "₹100 at 5%: SGST added");
+  eq(five.gross, 105, "₹100 at 5%: with GST");
+  const [odd] = gstOnTop([g(85, 5)]);
+  eq(odd.cgst, 2.13, "₹85 at 5%: CGST rounded to paise");
+  const mixed = gstOnTop([g(50, 5), g(100, 18), g(30, 0), g(50, 5)]);
   eq(mixed.length, 2, "GST grouped by rate, 0% left out");
-  eq(mixed[0].gross, 105, "5% group gross");
-  eq(mixed[1].taxable, 100, "18% group taxable");
+  eq(mixed[0].taxable, 100, "5% group taxable");
+  eq(mixed[1].cgst, 9, "18% group CGST");
+  const m = billMoney([g(600, 5), g(650, 5)], true);
+  eq(`${m.sub}|${m.tax}|${m.total}|${m.roundOff}`, "1250|62.5|1313|0.5", "₹1250 + 5% GST = ₹1312.50, rounded ₹1313");
+  const rep = summarize([{ id: "a", created_at: "", total: 1313, cash: 1313, upi: 0, gst: 62.5, items: [g(600, 5), g(650, 5)] },
+    { id: "b", created_at: "", total: 1250, cash: 1250, upi: 0, gst: 0, items: [g(1250, 5)] }]).gst;
+  eq(rep.length + "|" + rep[0].cgst + "|" + rep[0].taxable, "1|31.25|1250", "report GST: only bills charged GST");
+  const none = billMoney([g(600, 5), g(650, 5)], false);
+  eq(`${none.tax}|${none.total}`, "0|1250", "GST off adds nothing");
   eq(inWords(270), "Rupees Two Hundred Seventy Only", "words 270");
   eq(inWords(2929), "Rupees Two Thousand Nine Hundred Twenty Nine Only", "words 2929");
   eq(inWords(150000), "Rupees One Lakh Fifty Thousand Only", "words 1.5 lakh");
