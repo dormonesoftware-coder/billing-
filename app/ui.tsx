@@ -85,7 +85,7 @@ export const EDIT_KEY = "edit-bill";
 export const SECTIONS = ["nashta", "farsan", "mithai"] as const;
 export const COLORS = { nashta: "bg-amber-100 border-amber-300", farsan: "bg-lime-100 border-lime-300", mithai: "bg-pink-100 border-pink-300" };
 
-export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin ? "billOfSupply" : "cashMemo");
+export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin && SHOP.gst_on ? "billOfSupply" : "cashMemo");
 
 /** Thermal receipt. Hidden on screen; the only thing printed. */
 export function Receipt({ bill }: { bill: Bill }) {
@@ -134,7 +134,7 @@ export function Receipt({ bill }: { bill: Bill }) {
         </table>
       )}
       {gst.length > 0 && <div style={small}>{t("inclGst")}</div>}
-      {chargesGst(SHOP) || !SHOP.gstin ? null : <div style={small}>{t("compositionNote")}</div>}
+      {chargesGst(SHOP) || !SHOP.gstin || !SHOP.gst_on ? null : <div style={small}>{t("compositionNote")}</div>}
       {SHOP.fssai && <div style={small}>FSSAI Lic. No. {SHOP.fssai}</div>}
       <div style={{ textAlign: "center", marginTop: 6 }}>{t("thanks")}</div>
     </div>

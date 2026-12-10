@@ -31,9 +31,10 @@ export const makeLine = (p: Product, qty: number): Line => ({
 export type Shop = {
   name: string; address: string; phone: string; upi_id: string; fssai: string;
   gstin: string; gst_scheme: "regular" | "composition";
+  gst_on: boolean; // the shop-wide GST switch on the Menu page
 };
-/** GST is charged (and shown) only by a registered, regular-scheme shop. Composition shops issue a "Bill of Supply". */
-export const chargesGst = (s: Shop) => !!s.gstin && s.gst_scheme === "regular";
+/** GST is charged (and shown) only by a registered, regular-scheme shop with the GST switch on. Composition shops issue a "Bill of Supply". */
+export const chargesGst = (s: Shop) => s.gst_on && !!s.gstin && s.gst_scheme === "regular";
 export const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 export type GstRow = { rate: number; gross: number; taxable: number; cgst: number; sgst: number };
@@ -150,7 +151,11 @@ export function selfCheck() {
   eq(inWords(0), "Rupees Zero Only", "words zero");
   eq(GSTIN_RE.test("27AAPFU0939F1ZV"), true, "valid GSTIN");
   eq(GSTIN_RE.test("27AAPFU0939F1V"), false, "short GSTIN");
-  eq(chargesGst({ name: "", address: "", phone: "", upi_id: "", fssai: "", gstin: "27AAPFU0939F1ZV", gst_scheme: "composition" }), false, "composition charges no GST");
+  const shop: Shop = { name: "", address: "", phone: "", upi_id: "", fssai: "", gstin: "27AAPFU0939F1ZV", gst_scheme: "regular", gst_on: true };
+  eq(chargesGst(shop), true, "registered regular shop charges GST");
+  eq(chargesGst({ ...shop, gst_scheme: "composition" }), false, "composition charges no GST");
+  eq(chargesGst({ ...shop, gst_on: false }), false, "GST switch off charges no GST");
+  eq(chargesGst({ ...shop, gstin: "" }), false, "no GSTIN charges no GST");
   return "ok";
 }
 // @ts-expect-error -- import.meta.main exists in Node 24+; harmless in the browser bundle

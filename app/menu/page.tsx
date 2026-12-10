@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { GSTIN_RE, matches, type Product, type Shop } from "@/lib/bill";
+import { GSTIN_RE, chargesGst, matches, type Product, type Shop } from "@/lib/bill";
 import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { COLORS, Modal, SECTIONS } from "../ui";
@@ -34,6 +34,7 @@ export default function Menu() {
       </div>
       <div className="px-3 pb-6 space-y-4 max-w-3xl mx-auto">
         {msg && <p role="status" className="bg-green-100 border-2 border-green-300 rounded-xl p-3 text-lg">{msg}</p>}
+        <GstSwitch />
         <ShopForm />
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
         {SECTIONS.map((cat) => {
@@ -173,6 +174,7 @@ function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void
         </div>
         <div>
           <span className="font-bold">{t("gstPct")}</span>
+          {!chargesGst(SHOP) && <p className="text-sm text-neutral-500">{t("gstShopOff")}</p>}
           <div className="flex gap-2" role="group" aria-label={t("gstPct")}>
             {[0, 5, 12, 18, 28].map((g) => (
               <button key={g} type="button" aria-pressed={r.gst_rate === g} className={`${pick} ${r.gst_rate === g ? on : ""}`} onClick={() => set({ gst_rate: g })}>{g}%</button>
@@ -193,13 +195,40 @@ function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void
   );
 }
 
+/** One switch for the whole shop: GST on bills, or not. Saved at once. */
+function GstSwitch() {
+  const { t } = useLang();
+  const [on, setOn] = useState(SHOP.gst_on);
+  const [err, setErr] = useState("");
+  const canOn = !!SHOP.gstin && SHOP.gst_scheme === "regular";
+  const shown = on && canOn;
+  async function flip(v: boolean) {
+    if (v === on) return;
+    setOn(v); setErr("");
+    const e = await saveShop({ ...SHOP, gst_on: v });
+    if (e) { setOn(!v); setErr(t("notSaved") + (/fetch|network/i.test(e) ? t("noNet") : e)); }
+  }
+  const btn = "flex-1 min-h-14 rounded-xl border-2 text-xl font-bold active:scale-95 transition disabled:opacity-40";
+  return (
+    <section className="bg-white rounded-xl border-2 border-orange-300 p-3 space-y-2">
+      <h2 className="text-lg font-bold">🧾 {t("gstOnBills")}</h2>
+      <div className="flex gap-2" role="group" aria-label={t("gstOnBills")}>
+        <button className={`${btn} ${shown ? "bg-green-700 border-green-700 text-white" : "bg-white"}`} aria-pressed={shown} disabled={!canOn} onClick={() => flip(true)}>{t("gstOn")}</button>
+        <button className={`${btn} ${!shown ? "bg-neutral-700 border-neutral-700 text-white" : "bg-white"}`} aria-pressed={!shown} onClick={() => flip(false)}>{t("gstOff")}</button>
+      </div>
+      <p className="text-neutral-600">{canOn ? t(on ? "gstOnNote" : "gstOffNote") : t("gstNeedsGstin")}</p>
+      {err && <p role="alert" className="bg-red-100 border-2 border-red-300 rounded-xl p-2">{err}</p>}
+    </section>
+  );
+}
+
 /** Name, address, GSTIN… printed on every bill. Folded away once filled in. */
 function ShopForm() {
   const { t } = useLang();
   const [s, setS] = useState<Shop>(() => ({ ...SHOP }));
   const [msg, setMsg] = useState("");
   const set = (patch: Partial<Shop>) => setS({ ...s, ...patch });
-  const field = (k: keyof Shop, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const field = (k: Exclude<keyof Shop, "gst_on">, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className="block">
       <span className="text-sm font-bold">{label}</span>
       <input className="inp" value={s[k]} onChange={(e) => set({ [k]: e.target.value })} {...extra} />
@@ -209,7 +238,7 @@ function ShopForm() {
     e.preventDefault();
     const gstin = s.gstin.trim().toUpperCase();
     if (gstin && !GSTIN_RE.test(gstin)) return setMsg(t("badGstin"));
-    const err = await saveShop({ ...s, gstin, name: s.name.trim() || SHOP.name });
+    const err = await saveShop({ ...s, gstin, name: s.name.trim() || SHOP.name, gst_on: SHOP.gst_on }); // the switch above owns gst_on
     setMsg(err ? t("notSaved") + err : `✓ ${t("saved")}`);
   }
   return (

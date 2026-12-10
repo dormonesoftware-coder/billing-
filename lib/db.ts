@@ -1,6 +1,6 @@
 "use client";
 import { createClient } from "@supabase/supabase-js";
-import type { Bill, Line, Product, Shop } from "./bill";
+import { chargesGst, type Bill, type Line, type Product, type Shop } from "./bill";
 
 // NEXT_PUBLIC_ values are baked in at build time, so they must exist when `next build` runs (e.g. on Vercel).
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -39,6 +39,7 @@ const setPending = (b: Bill[]) => localStorage.setItem(QKEY, JSON.stringify(b));
 
 /** Save locally first (never lose a sale), then try to send. Returns bill_no if online. */
 export async function saveBill(bill: Bill): Promise<number | undefined> {
+  if (!chargesGst(SHOP)) bill = { ...bill, items: bill.items.map((l) => ({ ...l, gst_rate: 0 })) }; // no GST charged = none recorded
   setPending([...pendingBills(), bill]);
   // Never make the queue wait on a slow network: after 2 s show "sync pending" and keep syncing in background.
   const sent = await Promise.race([flushQueue(), new Promise<Record<string, number>>((r) => setTimeout(() => r({}), 2000))]);
@@ -126,17 +127,17 @@ export const cachedMenu = (): Product[] => JSON.parse(localStorage.getItem(MKEY)
 const SKEY = "shop-cache";
 const fromEnv: Shop = {
   name: process.env.NEXT_PUBLIC_SHOP_NAME ?? "Sweet Shop", upi_id: process.env.NEXT_PUBLIC_UPI_ID ?? "",
-  address: "", phone: "", fssai: "", gstin: "", gst_scheme: "regular",
+  address: "", phone: "", fssai: "", gstin: "", gst_scheme: "regular", gst_on: true,
 };
 const withEnv = (s: Partial<Shop> | null): Shop =>
-  Object.fromEntries(Object.entries(fromEnv).map(([k, v]) => [k, s?.[k as keyof Shop] || v])) as Shop;
+  Object.fromEntries(Object.entries(fromEnv).map(([k, v]) => { const x = s?.[k as keyof Shop]; return [k, x === "" || x == null ? v : x]; })) as Shop;
 
 /** Read anywhere while rendering. Filled from this device's cache at once, then from Supabase by loadShop(). */
 export const SHOP: Shop = withEnv(typeof localStorage === "undefined" ? null : JSON.parse(localStorage.getItem(SKEY) ?? "null"));
 const keep = (s: Shop) => { localStorage.setItem(SKEY, JSON.stringify(s)); Object.assign(SHOP, withEnv(s)); };
 
 export async function loadShop() {
-  const { data } = await supabase.from("shop").select("name, address, phone, upi_id, fssai, gstin, gst_scheme").single();
+  const { data } = await supabase.from("shop").select("name, address, phone, upi_id, fssai, gstin, gst_scheme, gst_on").single();
   if (data) keep(data as Shop);
 }
 export async function saveShop(s: Shop): Promise<string | undefined> {
