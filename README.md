@@ -4,7 +4,7 @@ Touch-friendly counter billing for a mithai/farsan shop. Marathi first. Handles 
 
 ## Setup (once)
 1. Create a project at supabase.com.
-2. In the Supabase **SQL Editor**, paste and run `supabase/migrations/0001_init.sql` (creates the tables, security rules and the 30-item menu).
+2. In the Supabase **SQL Editor**, paste and run each file in `supabase/migrations/` in order: `0001_init.sql` (tables, security rules, the 30-item menu), then `0002_gst.sql`, then `0003_item_sales.sql`.
 3. **Authentication → Users → Add user**: one login for the owner and one for each cashier (email + password).
 4. Copy `.env.example` to `.env.local` and fill in:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project Settings → API)
@@ -23,6 +23,9 @@ Run `supabase/migrations/0002_gst.sql` after `0001_init.sql`. Then open **Menu �
 - GSTIN + Regular: *Tax Invoice*. Menu prices include GST; each bill and the day report split it into taxable value, CGST and SGST by rate.
 - GSTIN + Composition: *Bill of Supply*, no tax shown.
 Set each item's GST % on the Menu page (default 5%). Confirm rates with your CA.
+
+## Most sold items
+The Report page ranks the top 10 items by ₹ for today, 7 days or 30 days (ranked by money, since plates, pieces and grams can't be compared). The sums come from the `item_sales` database function in `0003_item_sales.sql`; unsent bills on the device are added in.
 
 ## PDF bill
 **PDF bill** on the finished-bill screen and in History makes a designed A5 PDF: shared (WhatsApp, Drive…) on phones, downloaded on computers.

@@ -129,6 +129,11 @@ const S = {
   pdfFailed: ["Could not make the PDF. Try again.", "PDF बनले नाही. पुन्हा प्रयत्न करा."],
   gstPct: ["GST %", "GST %"],
   gstReport: ["GST (from prices incl. GST)", "GST (GST सह दरांमधून)"],
+  mostSold: ["Most sold items", "सर्वाधिक विकले गेलेले पदार्थ"],
+  today: ["Today", "आज"],
+  days7: ["7 days", "७ दिवस"],
+  days30: ["30 days", "३० दिवस"],
+  noSalesRange: ["No sales yet in this period.", "या काळात अजून विक्री नाही."],
   // Shop details (Menu page)
   shopDetails: ["Shop details & GST", "दुकानाची माहिती आणि GST"],
   shopName: ["Shop name", "दुकानाचे नाव"],

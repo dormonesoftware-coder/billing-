@@ -84,6 +84,17 @@ export async function loadDayBills(day: string): Promise<{ bills: Bill[]; error?
   return { bills: [...pendingForDay(day).filter((b) => !sent.has(b.id)), ...server], error: error?.message };
 }
 
+/** Item totals for the last `days` days (today included): the server's sums plus this device's unsent bills. */
+export async function loadItemSales(days: number): Promise<{ bills: Bill[]; error?: string }> {
+  const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - days + 1);
+  const to = new Date(from); to.setDate(to.getDate() + days);
+  const { data, error } = await supabase.rpc("item_sales", { p_from: from.toISOString(), p_to: to.toISOString() });
+  // Read the queue after the server answers: a bill that synced meanwhile is then missed once, never counted twice.
+  const pending = pendingBills().filter((b) => new Date(b.created_at) >= from).map((b) => ({ ...b, status: "pending" as const }));
+  const server = { id: "server", created_at: "", total: 0, cash: 0, upi: 0, status: "paid", items: data ?? [] } as Bill;
+  return { bills: [server, ...pending], error: error?.message };
+}
+
 /** Last menu seen on this device: shown instantly while the network call (and its retries) runs. */
 export const cachedMenu = (): Product[] => JSON.parse(localStorage.getItem(MKEY) ?? "[]");
 
