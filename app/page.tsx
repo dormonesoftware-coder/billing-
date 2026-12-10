@@ -12,6 +12,7 @@ export default function Billing() {
   const [menu, setMenu] = useState<Product[]>([]);
   const [cart, setCart] = useState<Line[]>([]);
   const [weighing, setWeighing] = useState<Product | null>(null);
+  const [reweigh, setReweigh] = useState<number | null>(null); // bill line whose grams are being changed
   const [adjusting, setAdjusting] = useState<Product | null>(null); // long-pressed tile: change or remove that item
   const [paying, setPaying] = useState(false);
   const [done, setDone] = useState<Bill | null>(null);
@@ -141,18 +142,27 @@ export default function Billing() {
         )}
         <ul className="flex-1 overflow-y-auto divide-y">
           {cart.map((l, i) => (
-            <li key={i} className="flex items-center gap-1.5 sm:gap-2 p-2">
-              <div className="flex-1 min-w-0">
-                <div className="text-lg font-bold truncate">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</div>
-                <div className="text-sm text-neutral-500">{qtyLabel(l.unit, l.qty)} · ₹{l.rate}/{t(l.unit)}</div>
+            <li key={i} className="p-2 space-y-1">
+              <div className="flex items-start gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="text-lg font-bold leading-tight">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</div>
+                  <div className="text-sm text-neutral-500">₹{l.rate}/{t(l.unit)}</div>
+                </div>
+                <span className="text-xl font-bold">₹{l.amount}</span>
               </div>
-              {l.unit !== "250g" && <>
-                <button className="btn w-12" aria-label={t("less")} onClick={() => bump(i, -1)}>−</button>
-                <span className="w-6 text-center text-lg">{l.qty}</span>
-                <button className="btn w-12" aria-label={t("more")} onClick={() => bump(i, 1)}>+</button>
-              </>}
-              <span className="w-14 sm:w-16 text-right text-lg font-bold">₹{l.amount}</span>
-              <button className="btn w-12 text-red-600" aria-label={t("remove")} onClick={() => remove(i)}>✕</button>
+              <div className="flex items-center gap-2">
+                {l.unit === "250g" ? <>
+                  <button className="btn w-12" aria-label={`${t("less")} 50 g`} onClick={() => bump(i, -50)}>−</button>
+                  <button className="min-w-24 h-12 px-2 rounded-lg border-2 border-dashed border-green-700 text-lg font-bold active:scale-95"
+                    aria-label={`${qtyLabel("250g", l.qty)}: ${t("changeWeight")}`} onClick={() => setReweigh(i)}>{qtyLabel("250g", l.qty)} ✎</button>
+                  <button className="btn w-12" aria-label={`${t("more")} 50 g`} onClick={() => bump(i, 50)}>+</button>
+                </> : <>
+                  <button className="btn w-12" aria-label={t("less")} onClick={() => bump(i, -1)}>−</button>
+                  <span className="min-w-10 text-center text-xl font-bold">{l.qty}</span>
+                  <button className="btn w-12" aria-label={t("more")} onClick={() => bump(i, 1)}>+</button>
+                </>}
+                <button className="btn w-12 ml-auto text-red-600" aria-label={t("remove")} onClick={() => remove(i)}>✕</button>
+              </div>
             </li>
           ))}
           {cart.length === 0 && <li className="p-6 text-center text-neutral-400">{t("tapItem")}</li>}
@@ -173,6 +183,12 @@ export default function Billing() {
         <WeightSheet p={weighing} onClose={() => setWeighing(null)}
           onPick={(g) => { setCart([...cart, makeLine(weighing, g)]); setWeighing(null); }} />
       )}
+      {reweigh !== null && cart[reweigh] && (() => {
+        const l = cart[reweigh];
+        const p = { id: l.product_id, name_en: l.name, name_mr: l.name_mr, unit: "250g", price: l.rate } as Product; // the bill's own rate
+        return <WeightSheet p={p} current={l.qty} action={t("setQty")} onClose={() => setReweigh(null)}
+          onPick={(g) => { bump(reweigh, g - l.qty); setReweigh(null); }} />;
+      })()}
       {adjusting && (
         <QtySheet p={adjusting} qty={inCart.get(adjusting.id) ?? 0} rate={cart.find((l) => l.product_id === adjusting.id)?.rate ?? adjusting.price} onSet={(q) => setItemQty(adjusting, q)} onClose={() => setAdjusting(null)} />
       )}
@@ -251,26 +267,28 @@ function QtySheet({ p, qty, rate, onSet, onClose }: { p: Product; qty: number; r
   );
 }
 
-function WeightSheet({ p, onPick, onClose }: { p: Product; onPick: (grams: number) => void; onClose: () => void }) {
+/** Pick a weight: quick buttons, typed grams, or "₹ worth". `current` marks the weight a bill line already has (changing it). */
+function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPick: (grams: number) => void; onClose: () => void; current?: number; action?: string }) {
   const { lang, t } = useLang();
   const [grams, setGrams] = useState("");
   const [rupees, setRupees] = useState("");
   return (
     <Modal title={`${nameIn(lang, p)} · ₹${p.price}/${t("250g")}`} onClose={onClose}>
+      {current !== undefined && <p className="text-lg">{t("inBillNow")}: <b>{qtyLabel("250g", current)}</b> · ₹{lineAmount("250g", p.price, current)}</p>}
       <div className="grid grid-cols-2 gap-2">
         {[100, 250, 500, 1000].map((g) => (
-          <button key={g} className="btn h-20 text-2xl" onClick={() => onPick(g)}>
+          <button key={g} aria-pressed={current === g} className={`btn h-20 text-2xl ${current === g ? "bg-green-700 border-green-700 text-white" : ""}`} onClick={() => onPick(g)}>
             {qtyLabel("250g", g)}<span className="block text-base font-normal">₹{lineAmount("250g", p.price, g)}</span>
           </button>
         ))}
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (+grams > 0) onPick(+grams); }}>
         <input className="inp" type="number" inputMode="numeric" min={1} placeholder={t("grams")} value={grams} onChange={(e) => setGrams(e.target.value)} />
-        <button className="btn btn-primary">{t("add")}</button>
+        <button className="btn btn-primary">{action ?? t("add")}</button>
       </form>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (+rupees > 0) onPick(gramsForRupees(p.price, +rupees)); }}>
         <input className="inp" type="number" inputMode="numeric" min={1} placeholder={t("rupeesWorth")} value={rupees} onChange={(e) => setRupees(e.target.value)} />
-        <button className="btn btn-primary">{t("add")}</button>
+        <button className="btn btn-primary">{action ?? t("add")}</button>
       </form>
       {+rupees > 0 && <p className="text-lg">₹{rupees} = <b>{gramsForRupees(p.price, +rupees)} g</b> {t("weigh")}</p>}
     </Modal>

@@ -64,6 +64,8 @@ const S = {
   holdHint: ["Tip: press and hold an item to change or remove it.", "टीप: पदार्थ बदलायला किंवा काढायला त्यावर दाबून ठेवा."],
   removeFromBill: ["Remove from bill", "बिलातून काढा"],
   done: ["Done", "झाले"],
+  changeWeight: ["change weight", "वजन बदला"],
+  inBillNow: ["In the bill now", "आत्ता बिलात"],
   setQty: ["Set", "ठेवा"],
   notInBill: ["Not in the bill yet", "अजून बिलात नाही"],
   less: ["Less", "कमी"],
