@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
-import { cachedMenu, loadMenu, saveBill, SHOP } from "@/lib/db";
+import { cachedMenu, cachedTopSellers, loadMenu, loadTopSellers, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { COLORS, EDIT_KEY, Modal, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
@@ -19,6 +19,7 @@ export default function Billing() {
   const [showCart, setShowCart] = useState(false); // phones only: the bill opens as a full-screen sheet
   const [editing, setEditing] = useState<Bill | null>(null); // bill opened from History with Edit
   const [orderType, setOrderType] = useState<OrderType>("takeaway");
+  const [top, setTop] = useState<string[]>([]); // best sellers, for the Most sold section
   const pickOrder = (o: OrderType) => { setOrderType(o); localStorage.setItem("order-type", o); }; // the counter's usual choice stays
 
   useEffect(() => {
@@ -26,6 +27,8 @@ export default function Billing() {
     const usual = localStorage.getItem("order-type");
     if (usual === "dine_in" || usual === "takeaway") Promise.resolve().then(() => setOrderType(usual));
     loadMenu().then(setMenu);
+    Promise.resolve(cachedTopSellers()).then(setTop);
+    loadTopSellers().then(setTop);
     const raw = sessionStorage.getItem(EDIT_KEY);
     sessionStorage.removeItem(EDIT_KEY);
     if (raw) {
@@ -80,6 +83,23 @@ export default function Billing() {
 
   if (done) return <Done bill={done} onNew={() => { setDone(null); stopEditing(); }} />;
 
+  // Most sold: the 6 best sellers that are on the menu now; hidden while searching.
+  const best = query ? [] : top.map((n) => menu.find((p) => p.name_en === n)).filter((p): p is Product => !!p).slice(0, 6);
+  const grid = "grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2";
+  const tile = (p: Product) => (
+    <button key={p.id} {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
+      className={`relative select-none min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[p.category]} ${inCart.has(p.id) ? "ring-2 ring-green-700" : ""}`}>
+      {inCart.has(p.id) && (
+        <span className="absolute -top-2 -right-2 min-w-8 h-8 px-2 rounded-full bg-green-700 text-white text-base font-bold flex items-center justify-center shadow">
+          {p.unit === "250g" ? qtyLabel("250g", inCart.get(p.id)!) : inCart.get(p.id)}
+        </span>
+      )}
+      <div className="text-lg sm:text-xl font-bold leading-tight pr-6">{nameIn(lang, p)}</div>
+      <div className="text-xs text-neutral-500">{nameIn(other, p)}</div>
+      <div className="mt-1 font-bold">₹{p.price}<span className="font-normal text-sm">/{t(p.unit)}</span></div>
+    </button>
+  );
+
   return (
     <div className="flex-1 flex flex-col md:flex-row min-h-0">
       {/* Item tiles */}
@@ -102,24 +122,16 @@ export default function Billing() {
         </form>
         {menu.length > 0 && <p className="text-sm text-neutral-500 -mt-2">{t("holdHint")}</p>}
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
+        {best.length > 0 && (
+          <div>
+            <h2 className="text-xl font-bold mb-2">⭐ {t("mostSold")}</h2>
+            <div className={grid}>{best.map(tile)}</div>
+          </div>
+        )}
         {cats.map((cat) => (
           <div key={cat} id={`cat-${cat}`} className="scroll-mt-32">
             <h2 className="text-xl font-bold mb-2">{t(cat)}</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
-              {found.filter((p) => p.category === cat).map((p) => (
-                <button key={p.id} {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
-                  className={`relative select-none min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[cat]} ${inCart.has(p.id) ? "ring-2 ring-green-700" : ""}`}>
-                  {inCart.has(p.id) && (
-                    <span className="absolute -top-2 -right-2 min-w-8 h-8 px-2 rounded-full bg-green-700 text-white text-base font-bold flex items-center justify-center shadow">
-                      {p.unit === "250g" ? qtyLabel("250g", inCart.get(p.id)!) : inCart.get(p.id)}
-                    </span>
-                  )}
-                  <div className="text-lg sm:text-xl font-bold leading-tight pr-6">{nameIn(lang, p)}</div>
-                  <div className="text-xs text-neutral-500">{nameIn(other, p)}</div>
-                  <div className="mt-1 font-bold">₹{p.price}<span className="font-normal text-sm">/{t(p.unit)}</span></div>
-                </button>
-              ))}
-            </div>
+            <div className={grid}>{found.filter((p) => p.category === cat).map(tile)}</div>
           </div>
         ))}
         {menu.length === 0 && <p className="text-lg">{t("emptyMenu")}</p>}

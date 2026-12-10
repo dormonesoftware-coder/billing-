@@ -1,6 +1,6 @@
 "use client";
 import { createClient } from "@supabase/supabase-js";
-import { chargesGst, type Bill, type GstRow, type Line, type Product, type Shop } from "./bill";
+import { chargesGst, summarize, type Bill, type GstRow, type Line, type Product, type Shop } from "./bill";
 
 // NEXT_PUBLIC_ values are baked in at build time, so they must exist when `next build` runs (e.g. on Vercel).
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -119,6 +119,18 @@ export async function loadRange(from: string, to: string, unit: "day" | "month")
   const server: Bill = { id: "server", created_at: "", total: r.total, cash: r.cash, upi: r.upi, status: "paid", items: r.items, count: r.bills,
     gstRows: (r.gst ?? []).map((g) => ({ ...g, gross: Math.round((g.taxable + g.cgst + g.sgst) * 100) / 100 })) };
   return { bills: [server, ...pending], periods: [...periods.values()].sort((x, y) => x.period.localeCompare(y.period)), error: error?.message };
+}
+
+/** Best sellers of the last 30 days (English names, most ₹ sold first), from the same numbers as the report.
+ *  Kept on this device so the section still shows offline. */
+const TKEY = "top-sellers";
+export const cachedTopSellers = (): string[] => JSON.parse(localStorage.getItem(TKEY) ?? "[]");
+export async function loadTopSellers(): Promise<string[]> {
+  const { bills, error } = await loadRange(localDay(new Date(Date.now() - 29 * 864e5)), localDay(), "day");
+  if (error) return cachedTopSellers();
+  const names = summarize(bills).items.map((i) => i.name);
+  localStorage.setItem(TKEY, JSON.stringify(names));
+  return names;
 }
 
 /** Last menu seen on this device: shown instantly while the network call (and its retries) runs. */
