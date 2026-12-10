@@ -3,13 +3,16 @@ import { useEffect, useState } from "react";
 import { GSTIN_RE, matches, type Product, type Shop } from "@/lib/bill";
 import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
+import { COLORS, Modal, SECTIONS } from "../ui";
 
 type Draft = Omit<Product, "id"> & { id?: number };
 const blank: Draft = { name_en: "", name_mr: "", category: "mithai", unit: "250g", price: 0, active: true, sort: 100, gst_rate: 5 };
 
 export default function Menu() {
   const { lang, t } = useLang();
-  const [rows, setRows] = useState<Draft[]>([]);
+  const [rows, setRows] = useState<Product[]>([]);
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<Draft | null>(null);
   const [msg, setMsg] = useState("");
   const reload = () => loadMenu(true).then(setRows);
   useEffect(() => {
@@ -17,53 +20,136 @@ export default function Menu() {
     reload();
   }, []);
 
-  const [query, setQuery] = useState("");
-  // Keep each row's real index for editing; unsaved new rows always stay visible.
-  const shown = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.id || matches(query, r));
-
-  const set = (i: number, patch: Partial<Draft>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-
-  async function save(r: Draft) {
-    if (!r.name_en.trim()) return setMsg(t("enterName"));
-    const row = { ...r, name_mr: r.name_mr?.trim() || null };
-    const { error } = r.id
-      ? await supabase.from("products").update(row).eq("id", r.id)
-      : await supabase.from("products").insert(row);
-    setMsg(error ? t("notSaved") + error.message : `✓ ${nameIn(lang, row)} ${t("saved")}`);
-    if (!error) reload();
-  }
+  const found = rows.filter((r) => matches(query, r));
+  const done = (text: string) => { setEditing(null); setMsg(text); reload(); };
+  const other = lang === "en" ? "mr" : "en";
 
   return (
-    <div className="p-3 overflow-y-auto max-w-5xl w-full mx-auto space-y-2">
-      <div className="flex gap-2 items-center flex-wrap">
-        <button className="btn btn-primary shrink-0" onClick={() => setRows([{ ...blank }, ...rows])}>{t("newItem")}</button>
-        <input className="inp max-w-md" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
+    <div className="overflow-y-auto w-full">
+      <div className="sticky top-0 z-[5] bg-orange-50/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
+        <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
           onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
-        <span role="status" className="text-lg">{msg}</span>
+        <button className="btn btn-primary shrink-0 whitespace-nowrap" onClick={() => setEditing({ ...blank })}>{t("newItem")}</button>
       </div>
-      <ShopForm />
-      <p className="text-sm text-neutral-500">{t("unitNote")} {t("gstHelp")}</p>
-      {query && shown.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
-      {shown.map(({ r, i }) => (
-        <div key={r.id ?? `new${i}`} className={`bg-white rounded-xl border-2 p-2 grid grid-cols-2 md:grid-cols-[2fr_2fr_1fr_1fr_1fr_6rem_5rem_auto_auto] gap-2 items-center ${r.active ? "" : "opacity-50"}`}>
-          <input className="inp" aria-label={t("nameEn")} placeholder={t("nameEn")} required value={r.name_en} onChange={(e) => set(i, { name_en: e.target.value })} />
-          <input className="inp" aria-label={t("nameMr")} placeholder={`${t("nameMr")} (optional)`} value={r.name_mr ?? ""} onChange={(e) => set(i, { name_mr: e.target.value })} />
-          <input className="inp" aria-label={t("price")} type="number" inputMode="numeric" min={0} value={r.price} onChange={(e) => set(i, { price: +e.target.value })} />
-          <select className="inp" aria-label={t("unit")} value={r.unit} onChange={(e) => set(i, { unit: e.target.value as Product["unit"] })}>
-            <option value="plate">{t("plate")}</option><option value="piece">{t("piece")}</option><option value="250g">{t("250g")}</option>
-          </select>
-          <select className="inp" aria-label={t("section")} value={r.category} onChange={(e) => set(i, { category: e.target.value as Product["category"] })}>
-            <option value="nashta">{t("nashta")}</option><option value="farsan">{t("farsan")}</option><option value="mithai">{t("mithai")}</option>
-          </select>
-          <select className="inp" aria-label={t("gstPct")} title={t("gstPct")} value={Number(r.gst_rate ?? 0)} onChange={(e) => set(i, { gst_rate: +e.target.value })}>
-            {[0, 5, 12, 18, 28].map((g) => <option key={g} value={g}>GST {g}%</option>)}
-          </select>
-          <input className="inp" aria-label={t("order")} title={t("order")} type="number" value={r.sort} onChange={(e) => set(i, { sort: +e.target.value })} />
-          <label className="flex items-center gap-1 text-lg"><input type="checkbox" className="w-6 h-6" checked={r.active} onChange={(e) => set(i, { active: e.target.checked })} />{t("active")}</label>
-          <button className="btn btn-primary" onClick={() => save(r)}>{t("save")}</button>
-        </div>
-      ))}
+      <div className="px-3 pb-6 space-y-4 max-w-3xl mx-auto">
+        {msg && <p role="status" className="bg-green-100 border-2 border-green-300 rounded-xl p-3 text-lg">{msg}</p>}
+        <ShopForm />
+        {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
+        {SECTIONS.map((cat) => {
+          const items = found.filter((r) => r.category === cat);
+          return items.length > 0 && (
+            <section key={cat} className="space-y-2">
+              <h2 className={`inline-block px-4 py-1 rounded-full border-2 text-lg font-bold ${COLORS[cat]}`}>{t(cat)} · {items.length}</h2>
+              <ul className="bg-white rounded-xl border-2 divide-y-2">
+                {items.map((r) => (
+                  <li key={r.id}>
+                    <button className={`w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left active:bg-orange-50 ${r.active ? "" : "opacity-60"}`}
+                      onClick={() => setEditing({ ...r, gst_rate: Number(r.gst_rate ?? 0) })}>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-lg font-semibold truncate">{nameIn(lang, r)}</span>
+                        <span className="block text-sm text-neutral-500 truncate">{nameIn(other, r)}</span>
+                      </span>
+                      <span className="text-right shrink-0">
+                        <span className="block text-lg font-bold">₹{r.price}<span className="text-sm font-normal text-neutral-500"> / {t(r.unit)}</span></span>
+                        {!r.active && <span className="inline-block text-xs font-bold px-2 rounded-full bg-neutral-200">{t("hiddenTag")}</span>}
+                      </span>
+                      <span className="text-2xl text-neutral-400" aria-hidden>›</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+      {editing && <ItemSheet item={editing} onClose={() => setEditing(null)} onDone={done} />}
     </div>
+  );
+}
+
+/** Edit, add or delete one menu item: labelled fields and big buttons instead of a crowded row. */
+function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void; onDone: (msg: string) => void }) {
+  const { lang, t } = useLang();
+  const [r, setR] = useState(item);
+  const [err, setErr] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const set = (patch: Partial<Draft>) => setR({ ...r, ...patch });
+  const why = (m: string) => (/fetch|network/i.test(m) ? t("noNet") : m);
+  const pick = "btn flex-1 px-1 min-h-12 text-base";
+  const on = "bg-green-700 border-green-700 text-white";
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!r.name_en.trim()) return setErr(t("enterName"));
+    setBusy(true);
+    const row = { ...r, name_en: r.name_en.trim(), name_mr: r.name_mr?.trim() || null };
+    const { error } = r.id ? await supabase.from("products").update(row).eq("id", r.id) : await supabase.from("products").insert(row);
+    setBusy(false);
+    if (error) setErr(t("notSaved") + why(error.message)); else onDone(`✓ ${nameIn(lang, row)} ${t("saved")}`);
+  }
+  async function remove() {
+    setBusy(true);
+    const { error } = await supabase.from("products").delete().eq("id", r.id!);
+    setBusy(false);
+    if (error) { setAsking(false); setErr(t("notDeleted") + why(error.message)); } else onDone(`🗑 ${nameIn(lang, item)} ${t("deleted")}`);
+  }
+
+  if (asking) return (
+    <Modal title={t("deleteAsk")} onClose={() => setAsking(false)}>
+      <p className="text-2xl font-bold">{nameIn(lang, item)}</p>
+      <p className="text-lg">{t("deleteNote")}</p>
+      <button className="btn btn-danger w-full" disabled={busy} onClick={remove}>{t("yesDelete")}</button>
+      <button className="btn w-full" onClick={() => setAsking(false)}>{t("keepIt")}</button>
+    </Modal>
+  );
+
+  return (
+    <Modal title={item.id ? nameIn(lang, item) : t("newItem")} onClose={onClose}>
+      <form onSubmit={save} className="space-y-4">
+        <label className="block"><span className="font-bold">{t("nameMr")}</span>
+          <input className="inp" lang="mr" value={r.name_mr ?? ""} onChange={(e) => set({ name_mr: e.target.value })} /></label>
+        <label className="block"><span className="font-bold">{t("nameEn")} *</span>
+          <input className="inp" required value={r.name_en} onChange={(e) => set({ name_en: e.target.value })} /></label>
+        <div>
+          <label className="block"><span className="font-bold">{t("price")}</span>
+            <input className="inp text-2xl font-bold" type="number" inputMode="numeric" min={0} required value={r.price || ""}
+              onChange={(e) => set({ price: +e.target.value })} /></label>
+          <div className="flex gap-2 pt-2" role="group" aria-label={t("unit")}>
+            {(["plate", "piece", "250g"] as const).map((u) => (
+              <button key={u} type="button" aria-pressed={r.unit === u} className={`${pick} ${r.unit === u ? on : ""}`} onClick={() => set({ unit: u })}>/ {t(u)}</button>
+            ))}
+          </div>
+          {r.unit === "250g" && <p className="text-sm text-neutral-500 pt-1">{t("unitNote")}</p>}
+        </div>
+        <div>
+          <span className="font-bold">{t("section")}</span>
+          <div className="flex gap-2" role="group" aria-label={t("section")}>
+            {SECTIONS.map((c) => (
+              <button key={c} type="button" aria-pressed={r.category === c} onClick={() => set({ category: c })}
+                className={`${pick} ${COLORS[c]} ${r.category === c ? "ring-4 ring-green-700" : ""}`}>{r.category === c ? "✓ " : ""}{t(c)}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <span className="font-bold">{t("gstPct")}</span>
+          <div className="flex gap-2" role="group" aria-label={t("gstPct")}>
+            {[0, 5, 12, 18, 28].map((g) => (
+              <button key={g} type="button" aria-pressed={r.gst_rate === g} className={`${pick} ${r.gst_rate === g ? on : ""}`} onClick={() => set({ gst_rate: g })}>{g}%</button>
+            ))}
+          </div>
+        </div>
+        <label className="flex items-center gap-3 min-h-14 rounded-xl border-2 px-3 text-lg font-semibold">
+          <input type="checkbox" className="w-7 h-7 accent-green-700" checked={r.active} onChange={(e) => set({ active: e.target.checked })} />
+          {t("showOnBilling")}
+        </label>
+        <label className="block"><span className="font-bold">{t("order")}</span>
+          <input className="inp" type="number" inputMode="numeric" value={r.sort} onChange={(e) => set({ sort: +e.target.value })} /></label>
+        {err && <p role="alert" className="bg-red-100 border-2 border-red-300 rounded-xl p-3">{err}</p>}
+        <button className="btn btn-primary w-full text-xl" disabled={busy}>{t("save")}</button>
+        {item.id && <button type="button" className="btn w-full border-red-300 text-red-700" onClick={() => setAsking(true)}>🗑 {t("deleteItem")}</button>}
+      </form>
+    </Modal>
   );
 }
 

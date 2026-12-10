@@ -3,11 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { billTotal, gramsForRupees, lineAmount, makeLine, matches, qtyLabel, type Bill, type Line, type Product } from "@/lib/bill";
 import { cachedMenu, loadMenu, saveBill } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { EDIT_KEY, Receipt, UpiQr, whatsappLink } from "./ui";
+import { COLORS, EDIT_KEY, Modal, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 
-const SECTIONS = ["nashta", "farsan", "mithai"] as const;
-const COLORS = { nashta: "bg-amber-100 border-amber-300", farsan: "bg-lime-100 border-lime-300", mithai: "bg-pink-100 border-pink-300" };
 
 export default function Billing() {
   const { lang, t } = useLang();
@@ -250,21 +248,6 @@ function QtySheet({ p, qty, rate, onSet, onClose }: { p: Product; qty: number; r
         <button className="btn btn-primary flex-1" onClick={onClose}>{t("done")}</button>
       </div>
     </Modal>
-  );
-}
-
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  const { t } = useLang();
-  return (
-    <div className="no-print fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center sm:p-3 z-10" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="bg-white rounded-t-2xl sm:rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-between items-center">
-          <h2 className="text-2xl font-bold min-w-0">{title}</h2>
-          <button className="btn w-12 shrink-0" aria-label={t("close")} onClick={onClose}>✕</button>
-        </div>
-        {children}
-      </div>
-    </div>
   );
 }
 

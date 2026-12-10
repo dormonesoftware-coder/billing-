@@ -4,7 +4,7 @@ Touch-friendly counter billing for a mithai/farsan shop. Marathi first. Handles 
 
 ## Setup (once)
 1. Create a project at supabase.com.
-2. In the Supabase **SQL Editor**, paste and run each file in `supabase/migrations/` in order: `0001_init.sql` (tables, security rules, the 30-item menu), then `0002_gst.sql`, `0003_item_sales.sql`, `0004_edit_bill.sql` and `0005_sales_report.sql`.
+2. In the Supabase **SQL Editor**, paste and run each file in `supabase/migrations/` in order: `0001_init.sql` (tables, security rules, the 30-item menu), then `0002_gst.sql`, `0003_item_sales.sql`, `0004_edit_bill.sql`, `0005_sales_report.sql` and `0006_delete_item.sql`.
 3. **Authentication → Users → Add user**: one login for the owner and one for each cashier (email + password).
 4. Copy `.env.example` to `.env.local` and fill in:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project Settings → API)

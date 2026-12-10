@@ -82,6 +82,8 @@ function Nav() {
 /** What the bill is called by law: Tax Invoice (regular GST), Bill of Supply (composition), else a plain cash memo. */
 /** History → Billing hand-over of the bill to edit (this tab only). */
 export const EDIT_KEY = "edit-bill";
+export const SECTIONS = ["nashta", "farsan", "mithai"] as const;
+export const COLORS = { nashta: "bg-amber-100 border-amber-300", farsan: "bg-lime-100 border-lime-300", mithai: "bg-pink-100 border-pink-300" };
 
 export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin ? "billOfSupply" : "cashMemo");
 
@@ -160,4 +162,20 @@ export function UpiQr({ amount }: { amount: number }) {
   if (!SHOP.upi_id) return <p className="text-red-600">{t("noUpi")}</p>;
   // eslint-disable-next-line @next/next/no-img-element
   return src ? <img src={src} alt={`UPI QR ₹${amount}`} width={260} height={260} className="mx-auto" /> : null;
+}
+
+/** Bottom sheet on phones, centred dialog on wide screens. */
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const { t } = useLang();
+  return (
+    <div className="no-print fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center sm:p-3 z-10" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="bg-white rounded-t-2xl sm:rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-between items-center">
+          <h2 className="text-2xl font-bold min-w-0">{title}</h2>
+          <button className="btn w-12 shrink-0" aria-label={t("close")} onClick={onClose}>✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
 }
