@@ -13,7 +13,19 @@ if (missing.length) {
     "On Vercel: Project → Settings → Environment Variables, add them for Production and Preview, then redeploy.",
   );
 }
-export const supabase = createClient(url!, key!);
+// The database refusing the login (expired or bad session) is not "offline": sign out so the login screen shows.
+// Unsent bills stay in the queue and go out after the next login.
+export const supabase = createClient(url!, key!, {
+  global: {
+    fetch: async (input, init) => {
+      const r = await fetch(input, init);
+      if (r.status === 401 && String(input instanceof Request ? input.url : input).includes("/rest/v1/")) {
+        supabase.auth.signOut({ scope: "local" });
+      }
+      return r;
+    },
+  },
+});
 
 /** True when the page was opened from a "reset password" email link (read before Supabase clears the #hash). */
 export const recovery = { active: typeof location !== "undefined" && /type=recovery/.test(location.hash) };

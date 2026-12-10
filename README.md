@@ -4,7 +4,7 @@ Touch-friendly counter billing for a mithai/farsan shop. Marathi first. Handles 
 
 ## Setup (once)
 1. Create a project at supabase.com.
-2. In the Supabase **SQL Editor**, paste and run each file in `supabase/migrations/` in order: `0001_init.sql` (tables, security rules, the 30-item menu), then `0002_gst.sql`, then `0003_item_sales.sql`.
+2. In the Supabase **SQL Editor**, paste and run each file in `supabase/migrations/` in order: `0001_init.sql` (tables, security rules, the 30-item menu), then `0002_gst.sql`, `0003_item_sales.sql` and `0004_edit_bill.sql`.
 3. **Authentication → Users → Add user**: one login for the owner and one for each cashier (email + password).
 4. Copy `.env.example` to `.env.local` and fill in:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project Settings → API)
@@ -23,6 +23,9 @@ Run `supabase/migrations/0002_gst.sql` after `0001_init.sql`. Then open **Menu �
 - GSTIN + Regular: *Tax Invoice*. Menu prices include GST; each bill and the day report split it into taxable value, CGST and SGST by rate.
 - GSTIN + Composition: *Bill of Supply*, no tax shown.
 Set each item's GST % on the Menu page (default 5%). Confirm rates with your CA.
+
+## Editing a bill
+**History → ✏️ Edit** opens the bill on the billing screen. Change the items and take payment again: the corrected bill gets a new number and the old one is cancelled ("Edited -> #new") in the same step, so the cash record never silently changes.
 
 ## Most sold items
 The Report page ranks the top 10 items by ₹ for today, 7 days or 30 days (ranked by money, since plates, pieces and grams can't be compared). The sums come from the `item_sales` database function in `0003_item_sales.sql`; unsent bills on the device are added in.

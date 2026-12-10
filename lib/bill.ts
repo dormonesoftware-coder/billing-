@@ -9,6 +9,7 @@ export type Bill = {
   id: string; created_at: string; total: number; cash: number; upi: number;
   customer_phone?: string; items: Line[]; bill_no?: number;
   status?: "paid" | "void" | "pending"; void_reason?: string; // pending = only on this device so far
+  replaces?: string; // edited bill: the server cancels this bill id when it saves the new one
 };
 
 /** qty = plates/pieces, or grams for 250g items. Rounded to whole rupee. */

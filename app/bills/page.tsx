@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { qtyLabel, type Bill } from "@/lib/bill";
 import { loadDayBills, localDay, pendingForDay, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { Receipt, whatsappLink } from "../ui";
+import { EDIT_KEY, Receipt, whatsappLink } from "../ui";
 import { PdfButton } from "../invoice";
 
 export default function Bills() {
   const { lang, t } = useLang();
+  const router = useRouter();
   const [day, setDay] = useState(() => localDay());
   const [rows, setRows] = useState<Bill[]>([]);
   const [offline, setOffline] = useState(false);
@@ -62,6 +64,7 @@ export default function Bills() {
             <button className="btn" onClick={() => print(b)}>{t("print")}</button>
             <PdfButton bill={b} />
             <a className="btn inline-flex items-center" target="_blank" rel="noreferrer" href={whatsappLink(b, lang, b.customer_phone)}>WhatsApp</a>
+            {b.status === "paid" && <button className="btn" onClick={() => { sessionStorage.setItem(EDIT_KEY, JSON.stringify(b)); router.push("/"); }}>✏️ {t("editBill")}</button>}
             {b.status === "paid" && <button className="btn btn-danger ml-auto" onClick={() => voidBill(b)}>{t("cancelBill")}</button>}
           </div>
         </details>

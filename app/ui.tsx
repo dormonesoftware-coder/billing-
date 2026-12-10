@@ -80,7 +80,10 @@ function Nav() {
 }
 
 /** What the bill is called by law: Tax Invoice (regular GST), Bill of Supply (composition), else a plain cash memo. */
-export const docTitle = (): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin ? "billOfSupply" : "cashMemo");
+/** History → Billing hand-over of the bill to edit (this tab only). */
+export const EDIT_KEY = "edit-bill";
+
+export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin ? "billOfSupply" : "cashMemo");
 
 /** Thermal receipt. Hidden on screen; the only thing printed. */
 export function Receipt({ bill }: { bill: Bill }) {

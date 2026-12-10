@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { billTotal, gramsForRupees, lineAmount, makeLine, matches, qtyLabel, type Bill, type Line, type Product } from "@/lib/bill";
 import { cachedMenu, loadMenu, saveBill } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { Receipt, UpiQr, whatsappLink } from "./ui";
+import { EDIT_KEY, Receipt, UpiQr, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 
 const SECTIONS = ["nashta", "farsan", "mithai"] as const;
@@ -17,11 +17,21 @@ export default function Billing() {
   const [paying, setPaying] = useState(false);
   const [done, setDone] = useState<Bill | null>(null);
   const [showCart, setShowCart] = useState(false); // phones only: the bill opens as a full-screen sheet
+  const [editing, setEditing] = useState<Bill | null>(null); // bill opened from History with Edit
 
   useEffect(() => {
     Promise.resolve(cachedMenu()).then((m) => m.length && setMenu(m));
     loadMenu().then(setMenu);
+    const raw = sessionStorage.getItem(EDIT_KEY);
+    sessionStorage.removeItem(EDIT_KEY);
+    if (raw) {
+      const b: Bill = JSON.parse(raw);
+      // Postgres numeric arrives as text: make qty/gst numbers again.
+      const items = b.items.map((l) => ({ ...l, qty: Number(l.qty), gst_rate: Number(l.gst_rate ?? 0) }));
+      Promise.resolve().then(() => { setEditing(b); setCart(items); });
+    }
   }, []);
+  const stopEditing = () => { setEditing(null); setCart([]); setShowCart(false); };
 
   const [query, setQuery] = useState("");
   const found = menu.filter((p) => matches(query, p));
@@ -48,7 +58,7 @@ export default function Billing() {
     setCart(cart.map((x, j) => (j === i ? { ...x, qty, amount: lineAmount(x.unit, x.rate, qty) } : x)));
   }
 
-  if (done) return <Done bill={done} onNew={() => { setDone(null); setCart([]); setShowCart(false); }} />;
+  if (done) return <Done bill={done} onNew={() => { setDone(null); stopEditing(); }} />;
 
   return (
     <div className="flex-1 flex flex-col md:flex-row min-h-0">
@@ -93,6 +103,12 @@ export default function Billing() {
           <h2 className="text-2xl font-bold">{t("bill")}</h2>
           <button className="btn w-12" aria-label={t("close")} onClick={() => setShowCart(false)}>✕</button>
         </div>
+        {editing && (
+          <div className="bg-yellow-100 border-b-2 border-yellow-300 p-2 flex items-center gap-2">
+            <div className="flex-1 leading-tight"><b>✏️ {t("editing")} #{editing.bill_no} (₹{editing.total})</b><div className="text-sm">{t("editNote")}</div></div>
+            <button className="btn text-sm" onClick={stopEditing}>{t("stopEdit")}</button>
+          </div>
+        )}
         <ul className="flex-1 overflow-y-auto divide-y">
           {cart.map((l, i) => (
             <li key={i} className="flex items-center gap-1.5 sm:gap-2 p-2">
@@ -117,7 +133,7 @@ export default function Billing() {
             <span className="text-5xl font-bold">₹{total}</span>
           </div>
           <div className="flex gap-2">
-            <button className="btn flex-1" disabled={!cart.length} onClick={() => { setCart([]); setShowCart(false); }}>{t("clear")}</button>
+            <button className="btn flex-1" disabled={!cart.length} onClick={stopEditing}>{t("clear")}</button>
             <button className="btn btn-primary flex-[2] text-xl sm:text-2xl whitespace-nowrap" disabled={!cart.length} onClick={() => setPaying(true)}>{t("takePayment")}</button>
           </div>
         </div>
@@ -130,7 +146,7 @@ export default function Billing() {
       {paying && (
         <PaySheet total={total} onClose={() => setPaying(false)}
           onPaid={async (cash, upi, phone) => {
-            const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, cash, upi, customer_phone: phone, items: cart };
+            const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, cash, upi, customer_phone: phone, items: cart, ...(editing && { replaces: editing.id }) };
             bill.bill_no = await saveBill(bill);
             setPaying(false);
             setDone(bill);
