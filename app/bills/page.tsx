@@ -52,6 +52,7 @@ export default function Bills() {
         <details key={b.id} className={`bg-white rounded-xl border-2 ${b.status === "void" ? "opacity-50 line-through" : ""}`}>
           <summary className="flex justify-between p-3 cursor-pointer text-lg">
             <span>#{b.bill_no ?? "—"} · {new Date(b.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+              {b.order_type && <span className="ml-2 bg-orange-100 rounded px-2 text-sm">{t(b.order_type)}</span>}
               {b.status === "pending" && <span className="ml-2 bg-yellow-300 rounded px-2 text-sm no-underline">{t("syncPending")}</span>}
               {b.status === "void" && <span className="ml-2 text-sm">{t("cancelled")}: {b.void_reason}</span>}
             </span>

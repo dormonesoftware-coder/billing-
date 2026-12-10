@@ -104,6 +104,7 @@ export function Receipt({ bill }: { bill: Bill }) {
         <span>{t("bill")} #{bill.bill_no ?? bill.id.slice(0, 6)}</span>
         <span>{d.toLocaleDateString("en-IN")} {d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
       </div>
+      {bill.order_type && <div style={{ ...small, fontWeight: 700, fontSize: "13px" }}>{t(bill.order_type)}</div>}
       <hr />
       <table style={{ width: "100%" }}>
         <tbody>
@@ -120,6 +121,7 @@ export function Receipt({ bill }: { bill: Bill }) {
       <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "16px" }}>
         <span>{t("total")}</span><span>₹{bill.total}</span>
       </div>
+      <div style={{ fontSize: "11px" }}>{t("itemsLabel")}: {bill.items.length}</div>
       <div style={{ fontSize: "11px" }}>
         {bill.cash > 0 && `${t("cash")} ₹${bill.cash} `}{bill.upi > 0 && `UPI ₹${bill.upi}`}
       </div>

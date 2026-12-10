@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { billTotal, gramsForRupees, lineAmount, makeLine, matches, qtyLabel, type Bill, type Line, type Product } from "@/lib/bill";
+import { billTotal, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, loadMenu, saveBill } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { COLORS, EDIT_KEY, Modal, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
@@ -18,9 +18,13 @@ export default function Billing() {
   const [done, setDone] = useState<Bill | null>(null);
   const [showCart, setShowCart] = useState(false); // phones only: the bill opens as a full-screen sheet
   const [editing, setEditing] = useState<Bill | null>(null); // bill opened from History with Edit
+  const [orderType, setOrderType] = useState<OrderType>("takeaway");
+  const pickOrder = (o: OrderType) => { setOrderType(o); localStorage.setItem("order-type", o); }; // the counter's usual choice stays
 
   useEffect(() => {
     Promise.resolve(cachedMenu()).then((m) => m.length && setMenu(m));
+    const usual = localStorage.getItem("order-type");
+    if (usual === "dine_in" || usual === "takeaway") Promise.resolve().then(() => setOrderType(usual));
     loadMenu().then(setMenu);
     const raw = sessionStorage.getItem(EDIT_KEY);
     sessionStorage.removeItem(EDIT_KEY);
@@ -28,7 +32,7 @@ export default function Billing() {
       const b: Bill = JSON.parse(raw);
       // Postgres numeric arrives as text: make qty/gst numbers again.
       const items = b.items.map((l) => ({ ...l, qty: Number(l.qty), gst_rate: Number(l.gst_rate ?? 0) }));
-      Promise.resolve().then(() => { setEditing(b); setCart(items); });
+      Promise.resolve().then(() => { setEditing(b); setCart(items); if (b.order_type) setOrderType(b.order_type); });
     }
   }, []);
   const stopEditing = () => { setEditing(null); setCart([]); setShowCart(false); };
@@ -37,6 +41,7 @@ export default function Billing() {
   const found = menu.filter((p) => matches(query, p));
   const cats = SECTIONS.filter((cat) => found.some((p) => p.category === cat)); // sections that have items to show
   const total = billTotal(cart);
+  const q = qtyByUnit(cart);
   const count = cart.reduce((n, l) => n + (l.unit === "250g" ? 1 : l.qty), 0);
   const other = lang === "en" ? "mr" : "en";
   // How much of each item is in the bill: shown as a badge on its tile (pieces/plates, or total grams).
@@ -131,7 +136,7 @@ export default function Billing() {
       {/* Cart: side panel on tablets and computers, full-screen sheet on phones */}
       <aside className={`${showCart ? "fixed inset-0 z-[6] flex" : "hidden"} md:static md:z-auto md:flex md:w-96 bg-white md:border-l-2 border-orange-200 flex-col min-h-0`}>
         <div className="md:hidden flex items-center justify-between px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] border-b-2">
-          <h2 className="text-2xl font-bold">{t("bill")}</h2>
+          <h2 className="text-2xl font-bold">{t("bill")} {cart.length > 0 && <span className="text-neutral-500">({cart.length})</span>}</h2>
           <button className="btn w-12" aria-label={t("close")} onClick={() => setShowCart(false)}>✕</button>
         </div>
         {editing && (
@@ -168,6 +173,20 @@ export default function Billing() {
           {cart.length === 0 && <li className="p-6 text-center text-neutral-400">{t("tapItem")}</li>}
         </ul>
         <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t-2 space-y-2">
+          <div className="flex gap-2" role="group" aria-label={t("orderType")}>
+            {(["dine_in", "takeaway"] as const).map((o) => (
+              <button key={o} aria-pressed={orderType === o} onClick={() => pickOrder(o)}
+                className={`flex-1 min-h-12 rounded-xl border-2 text-lg font-bold active:scale-95 transition ${orderType === o ? "bg-orange-700 border-orange-700 text-white" : "bg-white"}`}>
+                {o === "dine_in" ? "🍽️" : "🛍️"} {t(o)}
+              </button>
+            ))}
+          </div>
+          {cart.length > 0 && (
+            <div className="flex justify-between gap-2 text-lg">
+              <span>{t("itemsLabel")}: <b>{cart.length}</b></span>
+              <span className="text-right">{t("qtyWord")}: <b>{[q.plate && `${q.plate} ${t("plate")}`, q.piece && `${q.piece} ${t("piece")}`, q["250g"] && qtyLabel("250g", q["250g"])].filter(Boolean).join(" + ")}</b></span>
+            </div>
+          )}
           <div className="flex justify-between items-baseline">
             <span className="text-xl">{t("total")}</span>
             <span className="text-5xl font-bold">₹{total}</span>
@@ -195,7 +214,7 @@ export default function Billing() {
       {paying && (
         <PaySheet total={total} onClose={() => setPaying(false)}
           onPaid={async (cash, upi, phone) => {
-            const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, cash, upi, customer_phone: phone, items: cart, ...(editing && { replaces: editing.id }) };
+            const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, cash, upi, customer_phone: phone, order_type: orderType, items: cart, ...(editing && { replaces: editing.id }) };
             bill.bill_no = await saveBill(bill);
             setPaying(false);
             setDone(bill);

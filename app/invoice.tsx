@@ -46,6 +46,7 @@ function Invoice({ bill }: { bill: Bill }) {
       <div style={{ height: 14, background: `linear-gradient(-45deg, transparent 7px, ${C.gold} 0) 0 0 / 14px 14px, linear-gradient(45deg, transparent 7px, ${C.gold} 0) 0 0 / 14px 14px`, backgroundRepeat: "repeat-x" }} />
 
       <div style={{ padding: "14px 26px 0" }}>
+        {bill.order_type && <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{t(bill.order_type)}</div>}
         {bill.customer_phone && <div style={{ fontSize: 12, color: C.soft, marginBottom: 8 }}>{t("customer")}: {bill.customer_phone}</div>}
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>

@@ -5,12 +5,14 @@ export type Product = {
   gst_rate: number; // percent, already included in price
 };
 export type Line = { product_id: number; name: string; name_mr?: string | null; unit: Unit; qty: number; rate: number; amount: number; gst_rate?: number };
+export type OrderType = "dine_in" | "takeaway";
 export type Bill = {
   id: string; created_at: string; total: number; cash: number; upi: number;
   customer_phone?: string; items: Line[]; bill_no?: number;
   status?: "paid" | "void" | "pending"; void_reason?: string; // pending = only on this device so far
   replaces?: string; // edited bill: the server cancels this bill id when it saves the new one
   count?: number; // a server summary standing for this many bills (report only)
+  order_type?: OrderType | null;
 };
 
 /** qty = plates/pieces, or grams for 250g items. Rounded to whole rupee. */
@@ -69,6 +71,9 @@ export function inWords(rupees: number) {
 /** 1234.5 -> "1,234.50" */
 export const rs = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** Quantity in a bill by unit: plates, pieces, and grams of 250 g items. */
+export const qtyByUnit = (lines: Line[]) =>
+  lines.reduce((s, l) => ({ ...s, [l.unit]: s[l.unit] + Number(l.qty) }), { plate: 0, piece: 0, "250g": 0 } as Record<Unit, number>);
 export const billTotal = (lines: Line[]) => lines.reduce((s, l) => s + l.amount, 0);
 
 /** Search box match on either name, any case. Empty query matches everything. */
@@ -130,6 +135,8 @@ export function selfCheck() {
   eq(r.items[0].name, "Bhel", "report sorted by amount");
   eq(r.items[0].qty, 450, "report merges same item");
   eq(r.items[0].amount, 162, "report merged amount");
+  const q = qtyByUnit([line("Misal", "plate", 2, 180), line("Pav", "piece", 3, 30), line("Bhel", "250g", 350, 126), line("Pedha", "250g", 400, 288)]);
+  eq(q.plate + "|" + q.piece + "|" + q["250g"], "2|3|750", "bill quantity by unit");
   eq(summarize([{ id: "server", created_at: "", total: 950, cash: 850, upi: 100, status: "paid", items: [], count: 3 }]).bills, 3, "server summary counts its bills");
 
   const g = (amount: number, gst_rate: number): Line => ({ ...line("x", "piece", 1, amount), gst_rate });
