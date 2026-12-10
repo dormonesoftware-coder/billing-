@@ -117,6 +117,7 @@ const S = {
   order: ["Order (smaller first)", "क्रम (लहान आधी)"],
   active: ["On", "चालू"],
   save: ["Save", "जतन"],
+  autoFilled: ["Filled in automatically. Check it, or tap another spelling.", "आपोआप भरले. तपासा, किंवा दुसरे स्पेलिंग निवडा."],
   showOnBilling: ["Show on billing screen", "बिलिंगवर दाखवा"],
   hiddenTag: ["Hidden", "लपवलेले"],
   deleteItem: ["Delete item", "पदार्थ काढून टाका"],

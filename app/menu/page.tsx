@@ -4,6 +4,7 @@ import { GSTIN_RE, matches, type Product, type Shop } from "@/lib/bill";
 import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { COLORS, Modal, SECTIONS } from "../ui";
+import { toEnglish, toMarathi } from "@/lib/translit";
 
 type Draft = Omit<Product, "id"> & { id?: number };
 const blank: Draft = { name_en: "", name_mr: "", category: "mithai", unit: "250g", price: 0, active: true, sort: 100, gst_rate: 5 };
@@ -75,6 +76,43 @@ function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<Draft>) => setR({ ...r, ...patch });
+
+  // Typing one name fills the other (sound-alike spelling) while that one is empty or still our own guess.
+  const [typed, setTyped] = useState<"en" | "mr" | null>(null); // the name field the user is typing in
+  const [auto, setAuto] = useState<"en" | "mr" | null>(null);   // the name field we filled in
+  const [others, setOthers] = useState<string[]>([]);           // Marathi spellings to pick from
+  const source = typed === "en" ? r.name_en : typed === "mr" ? r.name_mr ?? "" : "";
+  const other = typed === "en" ? "mr" : "en";
+  const free = typed !== null && (!(other === "mr" ? r.name_mr : r.name_en)?.trim() || auto === other);
+  useEffect(() => {
+    if (!free || !source.trim()) return;
+    let live = true;
+    const id = setTimeout(async () => {
+      const list = typed === "en" ? await toMarathi(source) : [await toEnglish(source)];
+      if (!live || !list[0]) return;
+      setR((x) => ({ ...x, [typed === "en" ? "name_mr" : "name_en"]: list[0] }));
+      setAuto(other); setOthers(list);
+    }, 500);
+    return () => { live = false; clearTimeout(id); };
+  }, [free, source, typed, other]);
+  const typeName = (f: "en" | "mr", v: string) => {
+    set(f === "en" ? { name_en: v } : { name_mr: v });
+    setTyped(f);
+    if (auto === f) { setAuto(null); setOthers([]); } // the user took over this field
+  };
+  const autoNote = (f: "en" | "mr") => auto === f && (
+    <div className="pt-1 space-y-1">
+      <p className="text-sm text-green-800">✨ {t("autoFilled")}</p>
+      {others.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {others.map((o) => (
+            <button key={o} type="button" aria-pressed={r.name_mr === o} onClick={() => set({ name_mr: o })}
+              className={`px-3 min-h-10 rounded-full border-2 text-lg active:scale-95 ${r.name_mr === o ? "bg-green-700 border-green-700 text-white" : "bg-white"}`}>{o}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
   const why = (m: string) => (/fetch|network/i.test(m) ? t("noNet") : m);
   const pick = "btn flex-1 px-1 min-h-12 text-base";
   const on = "bg-green-700 border-green-700 text-white";
@@ -108,9 +146,11 @@ function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void
     <Modal title={item.id ? nameIn(lang, item) : t("newItem")} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <label className="block"><span className="font-bold">{t("nameMr")}</span>
-          <input className="inp" lang="mr" value={r.name_mr ?? ""} onChange={(e) => set({ name_mr: e.target.value })} /></label>
+          <input className="inp" lang="mr" value={r.name_mr ?? ""} onChange={(e) => typeName("mr", e.target.value)} /></label>
+        {autoNote("mr")}
         <label className="block"><span className="font-bold">{t("nameEn")} *</span>
-          <input className="inp" required value={r.name_en} onChange={(e) => set({ name_en: e.target.value })} /></label>
+          <input className="inp" required value={r.name_en} onChange={(e) => typeName("en", e.target.value)} /></label>
+        {autoNote("en")}
         <div>
           <label className="block"><span className="font-bold">{t("price")}</span>
             <input className="inp text-2xl font-bold" type="number" inputMode="numeric" min={0} required value={r.price || ""}
