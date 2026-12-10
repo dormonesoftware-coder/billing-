@@ -38,6 +38,9 @@ export default function Billing() {
   const total = billTotal(cart);
   const count = cart.reduce((n, l) => n + (l.unit === "250g" ? 1 : l.qty), 0);
   const other = lang === "en" ? "mr" : "en";
+  // How much of each item is in the bill: shown as a badge on its tile (pieces/plates, or total grams).
+  const inCart = new Map<number, number>();
+  for (const l of cart) inCart.set(l.product_id, (inCart.get(l.product_id) ?? 0) + l.qty);
 
   function tap(p: Product) {
     setQuery(""); // ready for the next item
@@ -76,8 +79,13 @@ export default function Billing() {
             <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
               {found.filter((p) => p.category === cat).map((p) => (
                 <button key={p.id} onClick={() => tap(p)}
-                  className={`min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[cat]}`}>
-                  <div className="text-lg sm:text-xl font-bold leading-tight">{nameIn(lang, p)}</div>
+                  className={`relative min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[cat]} ${inCart.has(p.id) ? "ring-2 ring-green-700" : ""}`}>
+                  {inCart.has(p.id) && (
+                    <span className="absolute -top-2 -right-2 min-w-8 h-8 px-2 rounded-full bg-green-700 text-white text-base font-bold flex items-center justify-center shadow">
+                      {p.unit === "250g" ? qtyLabel("250g", inCart.get(p.id)!) : inCart.get(p.id)}
+                    </span>
+                  )}
+                  <div className="text-lg sm:text-xl font-bold leading-tight pr-6">{nameIn(lang, p)}</div>
                   <div className="text-xs text-neutral-500">{nameIn(other, p)}</div>
                   <div className="mt-1 font-bold">₹{p.price}<span className="font-normal text-sm">/{t(p.unit)}</span></div>
                 </button>
