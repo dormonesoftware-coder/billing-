@@ -36,6 +36,7 @@ export default function Billing() {
 
   const [query, setQuery] = useState("");
   const found = menu.filter((p) => matches(query, p));
+  const cats = SECTIONS.filter((cat) => found.some((p) => p.category === cat)); // sections that have items to show
   const total = billTotal(cart);
   const count = cart.reduce((n, l) => n + (l.unit === "250g" ? 1 : l.qty), 0);
   const other = lang === "en" ? "mr" : "en";
@@ -82,11 +83,22 @@ export default function Billing() {
           onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
           <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
             onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
+          {/* One tap jumps to a section instead of scrolling past every item. */}
+          {cats.length > 1 && (
+            <div className="flex gap-2 pt-2">
+              {cats.map((cat) => (
+                <button key={cat} type="button" className={`flex-1 min-h-11 rounded-full border-2 font-bold active:scale-95 transition ${COLORS[cat]}`}
+                  onClick={() => document.getElementById(`cat-${cat}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                  {t(cat)}
+                </button>
+              ))}
+            </div>
+          )}
         </form>
         {menu.length > 0 && <p className="text-sm text-neutral-500 -mt-2">{t("holdHint")}</p>}
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
-        {SECTIONS.filter((cat) => found.some((p) => p.category === cat)).map((cat) => (
-          <div key={cat}>
+        {cats.map((cat) => (
+          <div key={cat} id={`cat-${cat}`} className="scroll-mt-32">
             <h2 className="text-xl font-bold mb-2">{t(cat)}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
               {found.filter((p) => p.category === cat).map((p) => (
