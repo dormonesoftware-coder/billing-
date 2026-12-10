@@ -369,8 +369,11 @@ function PaySheet({ total, onPaid, onClose }: { total: number; onPaid: (cash: nu
 
 function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
   const { lang, t } = useLang();
+  // Next keeps this screen alive while another page is open and re-runs effects on return: print each bill once only.
+  const printed = useRef(false);
   useEffect(() => {
-    const timer = setTimeout(() => window.print(), 300);
+    if (printed.current) return;
+    const timer = setTimeout(() => { printed.current = true; window.print(); }, 300);
     return () => clearTimeout(timer);
   }, []);
   return (

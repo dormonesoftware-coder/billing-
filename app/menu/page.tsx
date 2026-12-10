@@ -124,7 +124,8 @@ function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void
     e.preventDefault();
     if (!r.name_en.trim()) return setErr(t("enterName"));
     setBusy(true);
-    const row = { ...r, name_en: r.name_en.trim(), name_mr: r.name_mr?.trim() || null };
+    // id: undefined is left out of the request; the database makes ids and never lets them change
+    const row = { ...r, id: undefined, name_en: r.name_en.trim(), name_mr: r.name_mr?.trim() || null };
     const { error } = r.id ? await supabase.from("products").update(row).eq("id", r.id) : await supabase.from("products").insert(row);
     setBusy(false);
     if (error) setErr(t("notSaved") + why(error.message)); else onDone(`✓ ${nameIn(lang, row)} ${t("saved")}`);
