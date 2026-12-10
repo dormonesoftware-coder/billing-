@@ -10,6 +10,7 @@ export type Bill = {
   customer_phone?: string; items: Line[]; bill_no?: number;
   status?: "paid" | "void" | "pending"; void_reason?: string; // pending = only on this device so far
   replaces?: string; // edited bill: the server cancels this bill id when it saves the new one
+  count?: number; // a server summary standing for this many bills (report only)
 };
 
 /** qty = plates/pieces, or grams for 250g items. Rounded to whole rupee. */
@@ -89,7 +90,7 @@ export function summarize(bills: Bill[]) {
   }
   const sum = (f: (b: Bill) => number) => paid.reduce((s, b) => s + f(b), 0);
   return {
-    bills: paid.length, total: sum((b) => b.total), cash: sum((b) => b.cash), upi: sum((b) => b.upi),
+    bills: sum((b) => b.count ?? 1), total: sum((b) => b.total), cash: sum((b) => b.cash), upi: sum((b) => b.upi),
     pending: paid.filter((b) => b.status === "pending").length,
     items: [...items.values()].sort((a, b) => b.amount - a.amount),
     gst: gstSummary(paid.flatMap((b) => b.items)),
@@ -128,6 +129,7 @@ export function selfCheck() {
   eq(r.items[0].name, "Bhel", "report sorted by amount");
   eq(r.items[0].qty, 450, "report merges same item");
   eq(r.items[0].amount, 162, "report merged amount");
+  eq(summarize([{ id: "server", created_at: "", total: 950, cash: 850, upi: 100, status: "paid", items: [], count: 3 }]).bills, 3, "server summary counts its bills");
 
   const g = (amount: number, gst_rate: number): Line => ({ ...line("x", "piece", 1, amount), gst_rate });
   const [five] = gstSummary([g(105, 5)]);

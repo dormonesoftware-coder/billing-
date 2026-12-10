@@ -1,6 +1,6 @@
 "use client";
 import { createClient } from "@supabase/supabase-js";
-import type { Bill, Product, Shop } from "./bill";
+import type { Bill, Line, Product, Shop } from "./bill";
 
 // NEXT_PUBLIC_ values are baked in at build time, so they must exist when `next build` runs (e.g. on Vercel).
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -96,15 +96,27 @@ export async function loadDayBills(day: string): Promise<{ bills: Bill[]; error?
   return { bills: [...pendingForDay(day).filter((b) => !sent.has(b.id)), ...server], error: error?.message };
 }
 
-/** Item totals for the last `days` days (today included): the server's sums plus this device's unsent bills. */
-export async function loadItemSales(days: number): Promise<{ bills: Bill[]; error?: string }> {
-  const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - days + 1);
-  const to = new Date(from); to.setDate(to.getDate() + days);
-  const { data, error } = await supabase.rpc("item_sales", { p_from: from.toISOString(), p_to: to.toISOString() });
+export type Period = { period: string; total: number; bills: number };
+type Report = { bills: number; total: number; cash: number; upi: number; items: Line[]; periods: Period[] };
+
+/** Sales from day `from` to day `to` (yyyy-mm-dd, both included), summed on the server, plus this device's unsent bills.
+ *  periods = sales per day or per month, in this device's time zone. */
+export async function loadRange(from: string, to: string, unit: "day" | "month") {
+  const a = new Date(`${from}T00:00:00`), b = new Date(`${to}T00:00:00`); b.setDate(b.getDate() + 1);
+  const { data, error } = await supabase.rpc("sales_report", {
+    p_from: a.toISOString(), p_to: b.toISOString(), p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone, p_unit: unit });
   // Read the queue after the server answers: a bill that synced meanwhile is then missed once, never counted twice.
-  const pending = pendingBills().filter((b) => new Date(b.created_at) >= from).map((b) => ({ ...b, status: "pending" as const }));
-  const server = { id: "server", created_at: "", total: 0, cash: 0, upi: 0, status: "paid", items: data ?? [] } as Bill;
-  return { bills: [server, ...pending], error: error?.message };
+  const pending = pendingBills().filter((x) => { const d = new Date(x.created_at); return d >= a && d < b; })
+    .map((x) => ({ ...x, status: "pending" as const }));
+  const r: Report = data ?? { bills: 0, total: 0, cash: 0, upi: 0, items: [], periods: [] };
+  const periods = new Map(r.periods.map((p) => [p.period, { ...p }]));
+  for (const x of pending) {
+    const k = localDay(x.created_at).slice(0, unit === "month" ? 7 : 10);
+    const p = periods.get(k) ?? { period: k, total: 0, bills: 0 };
+    p.total += x.total; p.bills++; periods.set(k, p);
+  }
+  const server: Bill = { id: "server", created_at: "", total: r.total, cash: r.cash, upi: r.upi, status: "paid", items: r.items, count: r.bills };
+  return { bills: [server, ...pending], periods: [...periods.values()].sort((x, y) => x.period.localeCompare(y.period)), error: error?.message };
 }
 
 /** Last menu seen on this device: shown instantly while the network call (and its retries) runs. */
