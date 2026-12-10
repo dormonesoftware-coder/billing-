@@ -49,7 +49,7 @@ export default function Bills() {
       {offline && <p role="alert" className="bg-red-100 border-2 border-red-300 rounded-xl p-3">{t("serverDown")}</p>}
       {rows.length === 0 && <p className="text-lg p-4">{t("noBills")}</p>}
       {rows.map((b) => (
-        <details key={b.id} className={`bg-white rounded-xl border-2 ${b.status === "void" ? "opacity-50 line-through" : ""}`}>
+        <details key={b.id} name="bill" className={`bg-white rounded-xl border-2 ${b.status === "void" ? "opacity-50 line-through" : ""}`}>
           <summary className="flex justify-between p-3 cursor-pointer text-lg">
             <span>#{b.bill_no ?? "—"} · {new Date(b.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
               {b.order_type && <span className="ml-2 bg-orange-100 rounded px-2 text-sm">{t(b.order_type)}</span>}
