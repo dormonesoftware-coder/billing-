@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { billTotal, gramsForRupees, lineAmount, makeLine, matches, qtyLabel, type Bill, type Line, type Product } from "@/lib/bill";
 import { cachedMenu, loadMenu, saveBill } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
@@ -14,6 +14,7 @@ export default function Billing() {
   const [menu, setMenu] = useState<Product[]>([]);
   const [cart, setCart] = useState<Line[]>([]);
   const [weighing, setWeighing] = useState<Product | null>(null);
+  const [adjusting, setAdjusting] = useState<Product | null>(null); // long-pressed tile: change or remove that item
   const [paying, setPaying] = useState(false);
   const [done, setDone] = useState<Bill | null>(null);
   const [showCart, setShowCart] = useState(false); // phones only: the bill opens as a full-screen sheet
@@ -49,6 +50,16 @@ export default function Billing() {
     if (i < 0) return setCart([...cart, makeLine(p, 1)]);
     bump(i, 1);
   }
+  /** Sets an item's total in the bill (pieces/plates, or grams). 0 removes it. Keeps its place and its rate in the bill. */
+  function setItemQty(p: Product, qty: number) {
+    const first = cart.findIndex((l) => l.product_id === p.id);
+    const rest = cart.filter((l) => l.product_id !== p.id);
+    if (qty <= 0) { setCart(rest); if (!rest.length) setShowCart(false); return; }
+    const old = cart[first];
+    const line = old ? { ...old, qty, amount: lineAmount(old.unit, old.rate, qty) } : makeLine(p, qty);
+    setCart(first < 0 ? [...cart, line] : [...rest.slice(0, first), line, ...rest.slice(first)]);
+  }
+  const hold = useLongPress(setAdjusting);
   function remove(i: number) {
     const next = cart.filter((_, j) => j !== i);
     setCart(next);
@@ -72,14 +83,15 @@ export default function Billing() {
           <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
             onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
         </form>
+        {menu.length > 0 && <p className="text-sm text-neutral-500 -mt-2">{t("holdHint")}</p>}
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
         {SECTIONS.filter((cat) => found.some((p) => p.category === cat)).map((cat) => (
           <div key={cat}>
             <h2 className="text-xl font-bold mb-2">{t(cat)}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
               {found.filter((p) => p.category === cat).map((p) => (
-                <button key={p.id} onClick={() => tap(p)}
-                  className={`relative min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[cat]} ${inCart.has(p.id) ? "ring-2 ring-green-700" : ""}`}>
+                <button key={p.id} {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
+                  className={`relative select-none min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[cat]} ${inCart.has(p.id) ? "ring-2 ring-green-700" : ""}`}>
                   {inCart.has(p.id) && (
                     <span className="absolute -top-2 -right-2 min-w-8 h-8 px-2 rounded-full bg-green-700 text-white text-base font-bold flex items-center justify-center shadow">
                       {p.unit === "250g" ? qtyLabel("250g", inCart.get(p.id)!) : inCart.get(p.id)}
@@ -151,6 +163,9 @@ export default function Billing() {
         <WeightSheet p={weighing} onClose={() => setWeighing(null)}
           onPick={(g) => { setCart([...cart, makeLine(weighing, g)]); setWeighing(null); }} />
       )}
+      {adjusting && (
+        <QtySheet p={adjusting} qty={inCart.get(adjusting.id) ?? 0} rate={cart.find((l) => l.product_id === adjusting.id)?.rate ?? adjusting.price} onSet={(q) => setItemQty(adjusting, q)} onClose={() => setAdjusting(null)} />
+      )}
       {paying && (
         <PaySheet total={total} onClose={() => setPaying(false)}
           onPaid={async (cash, upi, phone) => {
@@ -161,6 +176,68 @@ export default function Billing() {
           }} />
       )}
     </div>
+  );
+}
+
+/** Press and hold (or right-click) a tile for `onLong`; a plain tap still runs `onTap`.
+ *  Moving the finger (scrolling) cancels the hold; a hold never also counts as a tap. */
+function useLongPress(onLong: (p: Product) => void, ms = 500) {
+  const timer = useRef<number | undefined>(undefined);
+  const start = useRef({ x: 0, y: 0 });
+  const fired = useRef(false);
+  const cancel = () => clearTimeout(timer.current);
+  return (p: Product, onTap: () => void) => {
+    const long = () => { cancel(); fired.current = true; navigator.vibrate?.(30); onLong(p); };
+    return {
+      onPointerDown: (e: React.PointerEvent) => {
+        fired.current = false; start.current = { x: e.clientX, y: e.clientY };
+        cancel(); timer.current = window.setTimeout(long, ms);
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) cancel();
+      },
+      onPointerUp: cancel, onPointerLeave: cancel, onPointerCancel: cancel,
+      onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); if (!fired.current) long(); }, // right-click; Android's own long-press
+      onClick: () => { if (fired.current) { fired.current = false; return; } onTap(); },
+    };
+  };
+}
+
+/** Change or remove one item: big −/+ , quick amounts, exact grams. Every change goes straight into the bill. */
+function QtySheet({ p, qty, rate, onSet, onClose }: { p: Product; qty: number; rate: number; onSet: (qty: number) => void; onClose: () => void }) {
+  const { lang, t } = useLang();
+  const [grams, setGrams] = useState("");
+  const weight = p.unit === "250g";
+  const step = weight ? 50 : 1;
+  const quick = weight ? [100, 250, 500, 1000] : [1, 2, 3, 4, 5, 6, 8, 10];
+  return (
+    <Modal title={`${nameIn(lang, p)} · ₹${rate}/${t(p.unit)}`} onClose={onClose}>
+      <div className="flex items-center justify-center gap-3">
+        <button className="btn h-20 w-20 text-4xl" aria-label={t("less")} disabled={qty <= 0} onClick={() => onSet(Math.max(0, qty - step))}>−</button>
+        <div className="min-w-32 text-center" aria-live="polite">
+          <div className="text-4xl font-bold">{qty ? (weight ? qtyLabel("250g", qty) : qty) : 0}</div>
+          <div className="text-lg text-neutral-500">{qty ? `₹${lineAmount(p.unit, rate, qty)}` : t("notInBill")}</div>
+        </div>
+        <button className="btn h-20 w-20 text-4xl" aria-label={t("more")} onClick={() => onSet(qty + step)}>+</button>
+      </div>
+      <div className="grid grid-cols-4 gap-2">
+        {quick.map((q) => (
+          <button key={q} aria-pressed={qty === q} className={`btn px-1 ${qty === q ? "bg-green-700 border-green-700 text-white" : ""}`} onClick={() => onSet(q)}>
+            {weight ? qtyLabel("250g", q) : q}
+          </button>
+        ))}
+      </div>
+      {weight && (
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (+grams > 0) { onSet(Math.round(+grams)); setGrams(""); } }}>
+          <input className="inp" type="number" inputMode="numeric" min={1} placeholder={t("grams")} value={grams} onChange={(e) => setGrams(e.target.value)} />
+          <button className="btn btn-primary">{t("setQty")}</button>
+        </form>
+      )}
+      <div className="flex gap-2">
+        <button className="btn btn-danger flex-1 leading-tight" disabled={qty <= 0} onClick={() => { onSet(0); onClose(); }}>🗑 {t("removeFromBill")}</button>
+        <button className="btn btn-primary flex-1" onClick={onClose}>{t("done")}</button>
+      </div>
+    </Modal>
   );
 }
 
