@@ -42,7 +42,7 @@ const LINKS: [string, Key, string][] = [["/", "navBilling", "🧾"], ["/bills", 
 
 /** Top bar (shop, status, language, logout) + page tabs: a bottom tab bar on phones, a tab strip on wider screens. */
 function Nav() {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const path = usePathname();
   const router = useRouter();
   const [pending, setPending] = useState(0);
@@ -58,7 +58,8 @@ function Nav() {
       <header className="no-print flex items-center gap-2 bg-linear-to-r from-orange-600 via-orange-700 to-red-800 text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0 shadow-md">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon-192.png" alt="" className="size-9 rounded-xl shadow ring-2 ring-white/40 shrink-0" />
-        <span className="font-bold text-lg truncate tracking-wide">{SHOP.name}</span>
+        <span className="min-w-0 leading-tight"><span className="block font-bold text-lg truncate tracking-wide">{SHOP.name}</span>
+          <span className="block text-xs text-orange-100 truncate">{new Date().toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long" })}</span></span>
         <span className="ml-auto flex gap-1 text-sm whitespace-nowrap">
           {!online && <span className="bg-red-600 rounded px-2 py-1">{t("offline")}</span>}
           {pending > 0 && <span className="bg-yellow-400 text-black rounded px-2 py-1">{pending} {t("notSynced")}</span>}
@@ -87,6 +88,7 @@ function Nav() {
 export const EDIT_KEY = "edit-bill";
 export const SECTIONS = ["nashta", "farsan", "mithai"] as const;
 export const COLORS = { nashta: "bg-amber-100 border-amber-300", farsan: "bg-lime-100 border-lime-300", mithai: "bg-pink-100 border-pink-300" };
+export const STRIPE = { nashta: "bg-amber-400", farsan: "bg-lime-500", mithai: "bg-pink-400" };
 export const EMOJI = { nashta: "🥘", farsan: "🥨", mithai: "🍬" };
 
 export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin && SHOP.gst_on ? "billOfSupply" : "cashMemo");
@@ -180,11 +182,12 @@ export function UpiQr({ amount }: { amount: number }) {
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const { t } = useLang();
   return (
-    <div className="no-print fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center sm:p-3 z-10" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="bg-white rounded-t-2xl sm:rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-between items-center">
+    <div className="no-print fixed inset-0 bg-stone-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-3 z-10" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="rise bg-[#fffdf9] rounded-t-3xl sm:rounded-3xl shadow-2xl p-4 pt-2 sm:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="sm:hidden mx-auto h-1.5 w-12 rounded-full bg-stone-300" aria-hidden />
+        <div className="flex justify-between items-center gap-2">
           <h2 className="text-2xl font-bold min-w-0">{title}</h2>
-          <button className="btn w-12 shrink-0" aria-label={t("close")} onClick={onClose}>✕</button>
+          <button className="size-11 shrink-0 rounded-full bg-stone-100 text-xl active:scale-90 transition" aria-label={t("close")} onClick={onClose}>✕</button>
         </div>
         {children}
       </div>

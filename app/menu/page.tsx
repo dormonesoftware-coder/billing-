@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { GSTIN_RE, chargesGst, matches, type Product, type Shop } from "@/lib/bill";
 import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { COLORS, Modal, SECTIONS } from "../ui";
+import { COLORS, EMOJI, Modal, SECTIONS } from "../ui";
 import { toEnglish, toMarathi } from "@/lib/translit";
 
 type Draft = Omit<Product, "id"> & { id?: number };
@@ -29,13 +29,13 @@ export default function Menu() {
 
   return (
     <div className="overflow-y-auto w-full">
-      <div className="sticky top-0 z-[5] bg-orange-50/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
+      <div className="sticky top-0 z-[5] bg-[#faf6f0]/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
         <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
           onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
-        <button className="btn btn-primary shrink-0 whitespace-nowrap" onClick={() => setEditing({ ...blank })}>{t("newItem")}</button>
+        <button className="btn btn-primary shrink-0 whitespace-nowrap rounded-2xl" onClick={() => setEditing({ ...blank })}>{t("newItem")}</button>
       </div>
       <div className="px-3 pb-6 space-y-4 max-w-3xl mx-auto">
-        {msg && <p role="status" className="bg-green-100 border-2 border-green-300 rounded-xl p-3 text-lg">{msg}</p>}
+        {msg && <p role="status" className="alert bg-green-50 border-green-200 text-green-800 text-lg">{msg}</p>}
         <GstSwitch key={shopRev} onNeedGstin={() => setWantGst(true)} />
         <ShopForm wantGst={wantGst} onSaved={() => { setWantGst(false); setShopRev((n) => n + 1); }} />
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
@@ -43,21 +43,22 @@ export default function Menu() {
           const items = found.filter((r) => r.category === cat);
           return items.length > 0 && (
             <section key={cat} className="space-y-2">
-              <h2 className={`inline-block px-4 py-1 rounded-full border-2 text-lg font-bold ${COLORS[cat]}`}>{t(cat)} · {items.length}</h2>
-              <ul className="bg-white rounded-xl border-2 divide-y-2">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-stone-800">{EMOJI[cat]} {t(cat)} <span className="text-sm rounded-full bg-stone-200 px-2.5">{items.length}</span></h2>
+              <ul className="card divide-y divide-stone-100 overflow-hidden">
                 {items.map((r) => (
                   <li key={r.id}>
-                    <button className={`w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left active:bg-orange-50 ${r.active ? "" : "opacity-60"}`}
+                    <button className={`w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left hover:bg-orange-50/60 active:bg-orange-50 ${r.active ? "" : "opacity-60"}`}
                       onClick={() => setEditing({ ...r, gst_rate: Number(r.gst_rate ?? 0) })}>
+                      <span className={`size-11 shrink-0 rounded-2xl grid place-items-center text-xl border ${COLORS[r.category]} ${r.active ? "" : "grayscale"}`} aria-hidden>{EMOJI[r.category]}</span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-lg font-semibold truncate">{nameIn(lang, r)}</span>
                         <span className="block text-sm text-neutral-500 truncate">{nameIn(other, r)}</span>
                       </span>
                       <span className="text-right shrink-0">
-                        <span className="block text-lg font-bold">₹{r.price}<span className="text-sm font-normal text-neutral-500"> / {t(r.unit)}</span></span>
+                        <span className="inline-block rounded-full bg-orange-50 border border-orange-200 px-2.5 text-lg font-bold">₹{r.price}<span className="text-sm font-normal text-stone-500"> / {t(r.unit)}</span></span>
                         {!r.active && <span className="inline-block text-xs font-bold px-2 rounded-full bg-neutral-200">{t("hiddenTag")}</span>}
                       </span>
-                      <span className="text-2xl text-neutral-400" aria-hidden>›</span>
+                      <span className="text-2xl text-stone-300" aria-hidden>›</span>
                     </button>
                   </li>
                 ))}
@@ -214,7 +215,7 @@ function GstSwitch({ onNeedGstin }: { onNeedGstin: () => void }) {
   }
   const btn = "flex-1 min-h-14 rounded-xl border-2 text-xl font-bold active:scale-95 transition disabled:opacity-40";
   return (
-    <section className="bg-white rounded-xl border-2 border-orange-300 p-3 space-y-2">
+    <section className="card p-4 space-y-2">
       <h2 className="text-lg font-bold">🧾 {t("gstOnBills")}</h2>
       <div className="flex gap-2" role="group" aria-label={t("gstOnBills")}>
         <button className={`${btn} ${shown ? "bg-green-700 border-green-700 text-white" : "bg-white"}`} aria-pressed={shown} onClick={() => flip(true)}>{t("gstOn")}</button>
@@ -256,7 +257,7 @@ function ShopForm({ wantGst, onSaved }: { wantGst: boolean; onSaved: () => void 
     if (!err) onSaved();
   }
   return (
-    <details className="bg-white rounded-xl border-2 border-orange-300" open={open || wantGst}
+    <details className="card overflow-hidden" open={open || wantGst}
       onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen(o); if (o) setS({ ...SHOP }); }}>
       <summary className="p-3 text-lg font-bold cursor-pointer">🏪 {t("shopDetails")}</summary>
       <form onSubmit={save} className="p-3 pt-0 grid sm:grid-cols-2 gap-3">

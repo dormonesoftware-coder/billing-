@@ -34,13 +34,15 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
         <p className="text-sm text-orange-100">© {new Date().getFullYear()} {SHOP.name}</p>
       </aside>
 
-      <section className="flex-1 flex flex-col">
+      <section className="flex-1 flex flex-col bg-[radial-gradient(ellipse_at_top,#fed7aa_0%,#faf6f0_55%)] lg:bg-none">
         <div className="flex justify-between items-center p-4">
-          <span className="lg:invisible text-xl font-bold text-orange-800">{SHOP.name}</span>
+          <span className="lg:invisible flex items-center gap-2 text-xl font-bold text-orange-900">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icon-192.png" alt="" className="size-10 rounded-xl shadow" />{SHOP.name}</span>
           <LangSwitch className="border-neutral-300 bg-white" />
         </div>
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm bg-white rounded-2xl shadow-lg border border-orange-100 p-6 sm:p-8 space-y-5">
+          <div className="rise w-full max-w-sm bg-white rounded-3xl shadow-xl shadow-orange-900/10 border border-orange-100 p-6 sm:p-8 space-y-5">
             <div>
               <h1 className="text-2xl font-bold">{title}</h1>
               <p className="text-neutral-500 mt-1">{subtitle}</p>

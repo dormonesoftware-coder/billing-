@@ -1,10 +1,25 @@
 @import "tailwindcss";
 
 html { -webkit-tap-highlight-color: transparent; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@keyframes pop { 0% { transform: scale(.4); opacity: 0 } 70% { transform: scale(1.1) } 100% { transform: scale(1); opacity: 1 } }
+.pop { animation: pop .45s ease-out both; }
+@keyframes rise { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+.rise { animation: rise .35s ease-out both; }
 
 @layer components {
   .btn { @apply min-h-14 px-4 rounded-2xl text-lg font-bold border-2 border-neutral-200 bg-white shadow-sm active:scale-95 transition disabled:opacity-40 disabled:shadow-none; }
   .btn-primary { @apply bg-linear-to-br from-green-600 to-green-800 border-green-700 text-white shadow-md shadow-green-900/20; }
+  .card { @apply bg-white rounded-2xl border border-stone-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_6px_16px_-6px_rgba(124,45,18,0.10)]; }
+  .seg { @apply flex gap-1 p-1 rounded-2xl bg-stone-200/70; }
+  .seg > button { @apply flex-1 min-h-12 px-1 rounded-xl font-bold text-stone-600 leading-tight transition active:scale-95; }
+  .seg > button[aria-pressed="true"] { @apply bg-white text-orange-700 shadow-md; }
+  .chip { @apply shrink-0 inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full border border-stone-200 bg-white font-bold text-stone-700 shadow-sm active:scale-95 transition whitespace-nowrap; }
+  .chip[aria-pressed="true"] { @apply bg-orange-600 border-orange-600 text-white shadow-md shadow-orange-900/25; }
+  .round { @apply inline-flex items-center justify-center size-12 shrink-0 rounded-full bg-orange-100 text-orange-900 text-2xl font-bold active:scale-90 transition disabled:opacity-30; }
+  .label { @apply text-xs font-bold uppercase tracking-wider text-stone-500; }
+  .alert { @apply rounded-2xl p-3 border; }
   .btn-danger { @apply bg-red-600 border-red-600 text-white; }
   .inp { @apply min-h-12 px-4 rounded-2xl border-2 border-orange-200 bg-white text-lg w-full shadow-sm focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-200; }
 }

@@ -53,22 +53,22 @@ export default function Report() {
   const label = (p: string) => new Date(`${p.length === 7 ? p + "-01" : p}T00:00:00`).toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN",
     p.length === 7 ? { month: "long", year: "numeric" } : { weekday: "short", day: "numeric", month: "short" });
   const years = Array.from({ length: 6 }, (_, i) => String(+today.slice(0, 4) - i));
-  const arrow = "min-w-12 min-h-12 rounded-xl border-2 bg-white text-2xl font-bold active:scale-95 disabled:opacity-30";
+  const arrow = "round";
 
   const r = summarize(bills);
-  const card = (label: string, v: number, money = true) => (
-    <div className="bg-white rounded-xl border-2 p-4">
-      <div className="text-neutral-500">{label}</div>
-      <div className="text-3xl font-bold">{money ? "₹" : ""}{v}</div>
+  const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
+  const card = (icon: string, tint: string, label: string, v: string) => (
+    <div className="card p-3 flex items-center gap-3">
+      <span className={`size-11 shrink-0 rounded-2xl grid place-items-center text-xl ${tint}`} aria-hidden>{icon}</span>
+      <span className="min-w-0"><span className="block label leading-tight">{label}</span><span className="block text-2xl font-bold">{v}</span></span>
     </div>
   );
 
   return (
     <div id="report" className="p-3 overflow-y-auto space-y-4 max-w-3xl w-full mx-auto">
-      <div className="flex gap-1" role="group">
+      <div className="seg" role="group">
         {(["day", "month", "year", "range"] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
-            className={`flex-1 min-h-12 px-1 rounded-xl border-2 font-bold leading-tight ${mode === m ? "bg-orange-700 text-white border-orange-700" : "bg-white"}`}>
+          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}>
             {t(m === "day" ? "modeDay" : m === "month" ? "modeMonth" : m === "year" ? "modeYear" : "modeRange")}
           </button>
         ))}
@@ -91,19 +91,29 @@ export default function Report() {
         </div>
       )}
       {state === "loading" && <p className="text-neutral-500">{t("loading")}</p>}
-      {state === "offline" && <p role="alert" className="bg-red-100 border-2 border-red-300 rounded-xl p-3">{t("serverDown")}</p>}
-      {r.pending > 0 && <p className="bg-yellow-100 border-2 border-yellow-300 rounded-xl p-3">{r.pending} {t("pendingIncluded")}</p>}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        {card(t("sales"), r.total)}
-        {card(t("cashDrawer"), r.cash)}
-        {card("UPI", r.upi)}
-        {card(t("bills"), r.bills, false)}
+      {state === "offline" && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
+      {r.pending > 0 && <p className="alert bg-yellow-50 border-yellow-300">{r.pending} {t("pendingIncluded")}</p>}
+      <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-orange-500 via-orange-600 to-red-700 text-white p-5 shadow-lg shadow-orange-900/20">
+        <span className="absolute -right-8 -top-8 size-32 rounded-full bg-white/10" aria-hidden />
+        <div className="label text-orange-100 relative">📈 {t("sales")}</div>
+        <div className="text-5xl font-bold relative">{inr(r.total)}</div>
+        <div className="mt-3 h-2.5 rounded-full bg-white/25 overflow-hidden flex relative" aria-hidden>
+          <span className="bg-emerald-300" style={{ width: `${r.total ? (r.cash / r.total) * 100 : 0}%` }} />
+          <span className="bg-violet-300" style={{ width: `${r.total ? (r.upi / r.total) * 100 : 0}%` }} />
+        </div>
+        <div className="mt-1 flex justify-between text-sm text-orange-50 relative"><span>💵 {t("cash")} {inr(r.cash)}</span><span>📱 UPI {inr(r.upi)}</span></div>
       </div>
-      <table className="w-full bg-white rounded-xl border-2">
-        <thead><tr className="text-left border-b-2"><th className="p-2">{t("item")}</th><th className="p-2 text-right">{t("qtyWeight")}</th><th className="p-2 text-right">₹</th></tr></thead>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        {card("💵", "bg-emerald-100", t("cash"), inr(r.cash))}
+        {card("📱", "bg-violet-100", "UPI", inr(r.upi))}
+        {card("🧾", "bg-orange-100", t("bills"), String(r.bills))}
+        {card("➗", "bg-sky-100", t("avgBill"), inr(r.bills ? r.total / r.bills : 0))}
+      </div>
+      <table className="card w-full overflow-hidden">
+        <thead className="bg-stone-50"><tr className="text-left border-b border-stone-200"><th className="p-3 label">{t("item")}</th><th className="p-3 label text-right">{t("qtyWeight")}</th><th className="p-3 label text-right">₹</th></tr></thead>
         <tbody>
           {r.items.map((i) => (
-            <tr key={i.name + i.unit} className="border-b">
+            <tr key={i.name + i.unit} className="border-b border-stone-100 last:border-0">
               <td className="p-2">{nameIn(lang, { name_en: i.name, name_mr: i.name_mr })}</td>
               <td className="p-2 text-right">{i.unit === "250g" ? qtyLabel("250g", i.qty) : i.qty}</td>
               <td className="p-2 text-right font-bold">₹{i.amount}</td>
@@ -114,7 +124,7 @@ export default function Report() {
       </table>
       {chargesGst(SHOP) && r.gst.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full bg-white rounded-xl border-2 text-right">
+          <table className="card w-full text-right overflow-hidden">
             <caption className="text-left text-lg font-bold pb-1">{t("gstReport")}</caption>
             <thead><tr className="border-b-2"><th className="p-2 text-left">GST %</th><th className="p-2">{t("taxable")}</th><th className="p-2">CGST</th><th className="p-2">SGST</th><th className="p-2">{t("total")}</th></tr></thead>
             <tbody>
@@ -129,16 +139,16 @@ export default function Report() {
         </div>
       )}
       {periods.length > 1 && (
-        <section className="bg-white rounded-xl border-2 p-3 space-y-2">
+        <section className="card p-4 space-y-2">
           <h2 className="text-lg font-bold">📅 {t(unit === "month" ? "byMonth" : "byDay")}</h2>
           <p className="text-sm text-neutral-500">{t("tapToOpen")}</p>
           {periods.map((p) => (
-            <button key={p.period} onClick={() => open(p.period)} className="block w-full text-left rounded-lg p-2 active:bg-orange-50">
+            <button key={p.period} onClick={() => open(p.period)} className="block w-full text-left rounded-xl p-2 hover:bg-orange-50 active:bg-orange-100">
               <div className="flex justify-between gap-2">
                 <span className="font-semibold">{label(p.period)}</span>
                 <span className="whitespace-nowrap"><span className="text-neutral-500">🧾 {p.bills}</span> · <b>₹{p.total}</b></span>
               </div>
-              <div className="h-2 rounded bg-orange-100"><div className="h-2 rounded bg-orange-600" style={{ width: `${(p.total / Math.max(...periods.map((x) => x.total), 1)) * 100}%` }} /></div>
+              <div className="h-2.5 rounded-full bg-orange-100 mt-1"><div className="h-2.5 rounded-full bg-linear-to-r from-orange-400 to-red-600" style={{ width: `${(p.total / Math.max(...periods.map((x) => x.total), 1)) * 100}%` }} /></div>
             </button>
           ))}
         </section>
@@ -154,7 +164,7 @@ function MostSold({ items }: { items: ItemSale[] }) {
   const { lang, t } = useLang();
   const top = items[0]?.amount || 1;
   return (
-    <section className="bg-white rounded-xl border-2 p-3 space-y-3">
+    <section className="card p-4 space-y-3">
       <h2 className="text-lg font-bold">🏆 {t("mostSold")}</h2>
       {items.length === 0 ? <p>{t("noSalesRange")}</p>
         : <ol className="space-y-2">
@@ -164,7 +174,7 @@ function MostSold({ items }: { items: ItemSale[] }) {
                 <span className="font-semibold">{["🥇", "🥈", "🥉"][n] ?? `${n + 1}.`} {nameIn(lang, { name_en: i.name, name_mr: i.name_mr })}</span>
                 <span className="whitespace-nowrap"><span className="text-neutral-500">{i.unit === "250g" ? qtyLabel("250g", i.qty) : `× ${i.qty}`}</span> · <b>₹{i.amount}</b></span>
               </div>
-              <div className="h-2 rounded bg-orange-100"><div className="h-2 rounded bg-orange-600" style={{ width: `${(i.amount / top) * 100}%` }} /></div>
+              <div className="h-2.5 rounded-full bg-orange-100 mt-1"><div className="h-2.5 rounded-full bg-linear-to-r from-orange-400 to-red-600" style={{ width: `${(i.amount / top) * 100}%` }} /></div>
             </li>
           ))}
         </ol>}
