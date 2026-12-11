@@ -18,7 +18,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .seg > button { @apply flex-1 min-h-11 px-1 rounded-lg font-bold text-stone-600 leading-tight transition active:scale-95; }
   .seg > button[aria-pressed="true"] { @apply bg-white text-stone-900 shadow-sm; }
   .chip { @apply shrink-0 inline-flex items-center gap-1.5 min-h-11 px-5 rounded-full border border-stone-300 bg-white font-semibold text-stone-800 active:scale-95 transition whitespace-nowrap; }
-  .chip[aria-pressed="true"] { @apply bg-stone-900 border-stone-900 text-white; }
+  .chip[aria-pressed="true"] { @apply bg-[#a3330f] border-[#a3330f] text-white shadow-md; }
   .round { @apply inline-flex items-center justify-center size-12 shrink-0 rounded-xl border border-stone-300 bg-white text-stone-800 text-2xl font-bold active:scale-90 transition disabled:opacity-30; }
   .label { @apply text-xs font-bold uppercase tracking-wider text-stone-500; }
   .alert { @apply rounded-xl p-3 border; }

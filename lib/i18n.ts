@@ -179,7 +179,7 @@ const S = {
   revenueGraph: ["Revenue", "कमाई"],
   currentBill: ["Current bill", "सध्याचे बिल"],
   saveAndPrint: ["Save and print bill", "सेव्ह करा आणि प्रिंट करा"],
-  moreOptions: ["Split payment, change or customer phone", "विभागून पेमेंट, सुट्टे पैसे किंवा ग्राहक फोन"],
+  moreOptions: ["Change or customer phone", "सुट्टे पैसे किंवा ग्राहक फोन"],
   mostSold: ["Most sold items", "सर्वाधिक विकले गेलेले पदार्थ"],
   modeDay: ["Day", "दिवस"],
   modeMonth: ["Month", "महिना"],

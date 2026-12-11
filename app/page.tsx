@@ -14,14 +14,14 @@ export default function Billing() {
   const [weighing, setWeighing] = useState<Product | null>(null);
   const [reweigh, setReweigh] = useState<number | null>(null); // bill line whose grams are being changed
   const [adjusting, setAdjusting] = useState<Product | null>(null); // long-pressed tile: change or remove that item
-  const [paying, setPaying] = useState<false | "cash" | "upi">(false);
+  const [paying, setPaying] = useState<false | "cash" | "upi" | "split">(false);
   const [done, setDone] = useState<Bill | null>(null);
   const [showCart, setShowCart] = useState(false); // phones only: the bill opens as a full-screen sheet
   const [editing, setEditing] = useState<Bill | null>(null); // bill opened from History with Edit
   const [orderType, setOrderType] = useState<OrderType>("takeaway");
   const [top, setTop] = useState<string[]>([]); // best sellers, for the Most sold section
   const [active, setActive] = useState(""); // section under the sticky bar
-  const [method, setMethod] = useState<"cash" | "upi">("cash");
+  const [method, setMethod] = useState<"cash" | "upi" | "split">("cash");
   const [saving, setSaving] = useState(false);
   const scroller = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -101,7 +101,7 @@ export default function Billing() {
   }
   /** Cash: saved and printed at once. UPI: show the QR first, then save. */
   async function saveAndPrint() {
-    if (method === "upi") return setPaying("upi");
+    if (method !== "cash") return setPaying(method); // UPI shows the QR; Split asks how much of each
     setSaving(true);
     await finish(total, 0, "");
     setSaving(false);
@@ -251,11 +251,11 @@ export default function Billing() {
             <span className="text-lg">{t("total")}</span>
             <span className="text-5xl font-bold">₹{total}</span>
           </div>
-          <div className="grid grid-cols-2 gap-3" role="group">
-            {(["cash", "upi"] as const).map((m) => (
+          <div className="grid grid-cols-3 gap-2" role="group">
+            {(["cash", "upi", "split"] as const).map((m) => (
               <button key={m} aria-pressed={method === m} onClick={() => setMethod(m)}
                 className={`min-h-13 rounded-xl text-lg font-bold transition active:scale-95 ${method === m ? "border-2 border-green-700 bg-green-50 text-green-800" : "border border-stone-300 bg-white"}`}>
-                {m === "cash" ? t("cash") : "UPI"}{method === m && " ✓"}
+                {m === "cash" ? t("cash") : m === "upi" ? "UPI" : t("split")}{method === m && " ✓"}
               </button>
             ))}
           </div>
@@ -304,12 +304,12 @@ function TodayStrip({ sum, hidden, toggle, wide }: ReturnType<typeof useToday> &
   if (!sum) return null;
   const n = (x: number) => (hidden ? "••••" : `₹${Math.round(x).toLocaleString("en-IN")}`);
   return (
-    <div className={`relative overflow-hidden h-full rounded-2xl bg-linear-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white px-4 py-3 shadow-md flex items-center gap-x-4 gap-y-2 ${wide ? "" : "flex-wrap"}`}>
+    <div className={`relative overflow-hidden h-full rounded-2xl bg-linear-to-br from-emerald-500 via-emerald-500 to-teal-500 text-white px-4 py-3 shadow-md flex items-center gap-x-4 gap-y-2 ${wide ? "" : "flex-wrap"}`}>
       <span className="absolute -right-6 -top-10 size-32 rounded-full bg-white/10" aria-hidden />
       <span className="absolute right-16 -bottom-12 size-24 rounded-full bg-amber-300/15" aria-hidden />
       <span className="relative size-12 shrink-0 rounded-xl bg-white/15 ring-1 ring-white/25 grid place-items-center text-2xl font-bold text-amber-200" aria-hidden>₹</span>
       <div className="relative leading-tight">
-        <div className="text-sm font-semibold text-emerald-100 flex items-center gap-1.5">
+        <div className="text-sm font-semibold text-white/90 flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-amber-300 animate-pulse" aria-hidden />{t("todayIncome")}
         </div>
         <div className="text-3xl font-bold whitespace-nowrap tracking-tight">{n(sum.total)}</div>
@@ -414,7 +414,7 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
   );
 }
 
-function PaySheet({ total, initial, onPaid, onClose }: { total: number; initial: "cash" | "upi"; onPaid: (cash: number, upi: number, phone: string) => Promise<void>; onClose: () => void }) {
+function PaySheet({ total, initial, onPaid, onClose }: { total: number; initial: "cash" | "upi" | "split"; onPaid: (cash: number, upi: number, phone: string) => Promise<void>; onClose: () => void }) {
   const { t } = useLang();
   const [mode, setMode] = useState<"cash" | "upi" | "split">(initial);
   const [given, setGiven] = useState("");
