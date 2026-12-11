@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { SHOP, flushQueue, loadShop, pendingBills, recovery, supabase } from "@/lib/db";
@@ -44,6 +44,7 @@ const LINKS: [string, Key, string][] = [["/", "navBilling", "🧾"], ["/bills", 
 function Nav() {
   const { t } = useLang();
   const path = usePathname();
+  const router = useRouter();
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -61,7 +62,7 @@ function Nav() {
           {pending > 0 && <span className="bg-yellow-400 text-black rounded px-2 py-1">{pending} {t("notSynced")}</span>}
         </span>
         <LangSwitch className="border-white/70 shrink-0" />
-        <button className="text-sm underline px-1 shrink-0" onClick={() => supabase.auth.signOut()}>{t("logout")}</button>
+        <button className="text-sm underline px-1 shrink-0" onClick={() => { router.replace("/"); supabase.auth.signOut(); }}>{t("logout")}</button>
       </header>
       <nav className="no-print order-last md:order-none shrink-0 grid grid-cols-4 bg-white border-t-2 md:border-t-0 md:border-b-2 border-orange-200 pb-[env(safe-area-inset-bottom)] md:flex md:gap-1 md:px-2">
         {LINKS.map(([href, key, icon]) => {
