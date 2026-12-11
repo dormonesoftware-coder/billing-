@@ -209,6 +209,11 @@ function RevenueChart({ data, unit, current, label, onOpen }: {
 }) {
   const { lang, t } = useLang();
   const [pick, setPick] = useState<number | null>(null);
+  const [kind, setKind] = useState<"bar" | "line">(() => (typeof localStorage !== "undefined" && localStorage.getItem("chart-kind") === "line" ? "line" : "bar"));
+  const choose = (k: "bar" | "line") => { setKind(k); localStorage.setItem("chart-kind", k); };
+  const line = kind === "line";
+  const x = (i: number) => ((i + 0.5) / data.length) * 100; // centre of column i, in %
+  const y = (v: number) => 100 - (v / max) * 100;
   const top = Math.max(...data.map((d) => d.total), 1);
   const mag = 10 ** Math.floor(Math.log10(top));
   const max = Math.ceil(top / mag) * mag; // a round number for the top line
@@ -221,9 +226,15 @@ function RevenueChart({ data, unit, current, label, onOpen }: {
     unit === "month" ? { month: "short" } : data.length <= 7 ? { weekday: "short" } : { day: "numeric" });
   return (
     <section className="card p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">📈 {t("revenueGraph")}</h2>
-        <p className="text-stone-600" aria-live="polite">{label(shown.key)}: <b className="text-stone-900">₹{shown.total.toLocaleString("en-IN")}</b> · 🧾 {shown.bills}</p>
+        <div className="seg w-44" role="group">
+          <button aria-pressed={!line} onClick={() => choose("bar")}>▮ {t("chartBars")}</button>
+          <button aria-pressed={line} onClick={() => choose("line")}>〰 {t("chartLine")}</button>
+        </div>
+      </div>
+      <div>
+        <p className="text-stone-600 mt-1" aria-live="polite">{label(shown.key)}: <b className="text-stone-900">₹{shown.total.toLocaleString("en-IN")}</b> · 🧾 {shown.bills}</p>
       </div>
       <div className="relative h-52 mt-4 ml-11">
         {[0, 0.5, 1].map((f) => (
@@ -231,20 +242,33 @@ function RevenueChart({ data, unit, current, label, onOpen }: {
             <span className="absolute -left-11 w-9 -translate-y-1/2 text-right text-xs text-stone-500">₹{short(max * f)}</span>
           </div>
         ))}
-        <div className="absolute inset-0 flex items-end gap-[2px]" onMouseLeave={() => setPick(null)}>
+        {line && (() => {
+          const pts = data.map((d, i) => `${x(i)},${y(d.total)}`).join(" ");
+          const si = data.indexOf(shown);
+          return <>
+            <svg className="absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+              <polygon points={`${x(0)},100 ${pts} ${x(data.length - 1)},100`} fill="#a3330f" fillOpacity={0.1} />
+              <polyline points={pts} fill="none" stroke="#a3330f" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              <line x1={x(si)} x2={x(si)} y1={0} y2={100} stroke="#a3330f" strokeOpacity={0.35} strokeDasharray="3 3" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            </svg>
+            <span className="absolute size-3.5 rounded-full bg-[#a3330f] ring-2 ring-white -translate-x-1/2 translate-y-1/2 pointer-events-none"
+              style={{ left: `${x(si)}%`, bottom: `${100 - y(shown.total)}%` }} />
+          </>;
+        })()}
+        <div className={`absolute inset-0 flex items-end ${line ? "" : "gap-[2px]"}`} onMouseLeave={() => setPick(null)}>
           {data.map((d, i) => {
             const on = d === shown;
             return (
               <button key={d.key} className="flex-1 min-w-0 h-full flex items-end" aria-label={`${label(d.key)}: ₹${d.total}`}
                 onMouseEnter={() => setPick(i)} onFocus={() => setPick(i)} onClick={() => (pick === i || on ? onOpen(d.key) : setPick(i))}>
-                <span className={`w-full rounded-t-[4px] transition-colors ${on ? "bg-[#a3330f]" : "bg-[#dc9b84] hover:bg-[#c2603f]"}`}
-                  style={{ height: `${(d.total / max) * 100}%`, minHeight: d.total ? 3 : 0 }} />
+                {!line && <span className={`w-full max-w-4 mx-auto rounded-t-[4px] transition-colors ${on ? "bg-[#a3330f]" : "bg-[#dc9b84] hover:bg-[#c2603f]"}`}
+                  style={{ height: `${(d.total / max) * 100}%`, minHeight: d.total ? 3 : 0 }} />}
               </button>
             );
           })}
         </div>
       </div>
-      <div className="flex gap-[2px] ml-11 mt-1">
+      <div className={`flex ml-11 mt-1 ${line ? "" : "gap-[2px]"}`}>
         {data.map((d, i) => (
           <span key={d.key} className="flex-1 min-w-0 relative h-4">
             {(i % every === 0 || data.length <= 8) && <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-stone-500">{tick(d.key)}</span>}

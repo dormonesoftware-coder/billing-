@@ -29,7 +29,7 @@ export default function Menu() {
 
   return (
     <div className="overflow-y-auto w-full">
-      <div className="sticky top-0 z-[5] bg-[#f5f4f1]/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
+      <div className="sticky top-0 z-[5] bg-[#F8ECD9]/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
         <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
           onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
         <button className="btn btn-primary shrink-0 whitespace-nowrap" onClick={() => setEditing({ ...blank })}>{t("newItem")}</button>

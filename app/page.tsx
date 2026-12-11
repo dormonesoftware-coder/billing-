@@ -151,7 +151,7 @@ export default function Billing() {
       {/* Items: one long list; the section buttons stay on top and follow the scroll. */}
       <section ref={scroller} onScroll={spy} className={`relative flex-1 overflow-y-auto px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
         <div className="xl:hidden pt-3"><TodayStrip {...today} /></div>
-        <div ref={bar} className="sticky top-0 z-[2] bg-[#f5f4f1] pt-3 md:pt-5 pb-3 space-y-3">
+        <div ref={bar} className="sticky top-0 z-[2] bg-[#F8ECD9] pt-3 md:pt-5 pb-3 space-y-3">
           <div className="flex gap-3 items-stretch">
             <form className="flex-1 min-w-48" role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
               <input ref={search} className="inp h-full" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}

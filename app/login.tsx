@@ -34,7 +34,7 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
         <p className="text-sm text-orange-100">© {new Date().getFullYear()} {SHOP.name}</p>
       </aside>
 
-      <section className="flex-1 flex flex-col bg-[#f5f4f1]">
+      <section className="flex-1 flex flex-col bg-[#F8ECD9]">
         <div className="flex justify-between items-center p-4">
           <span className="lg:invisible flex items-center gap-2 text-xl font-bold text-orange-900">
             {/* eslint-disable-next-line @next/next/no-img-element */}

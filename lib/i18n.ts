@@ -174,6 +174,8 @@ const S = {
   yesterday: ["Yesterday", "काल"],
   todayIncome: ["Today's revenue", "आजची कमाई"],
   tapBar: ["Tap a bar to see its amount; tap it again to open that day.", "पट्टीवर टॅप करा रक्कम दिसेल; पुन्हा टॅप करून तो दिवस उघडा."],
+  chartBars: ["Bars", "पट्ट्या"],
+  chartLine: ["Line", "रेषा"],
   revenueGraph: ["Revenue", "कमाई"],
   currentBill: ["Current bill", "सध्याचे बिल"],
   saveAndPrint: ["Save and print bill", "सेव्ह करा आणि प्रिंट करा"],
