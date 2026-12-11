@@ -3,10 +3,10 @@
 html { -webkit-tap-highlight-color: transparent; }
 
 @layer components {
-  .btn { @apply min-h-14 px-4 rounded-xl text-lg font-bold border-2 border-neutral-300 bg-white active:scale-95 transition disabled:opacity-40; }
-  .btn-primary { @apply bg-green-700 border-green-700 text-white; }
+  .btn { @apply min-h-14 px-4 rounded-2xl text-lg font-bold border-2 border-neutral-200 bg-white shadow-sm active:scale-95 transition disabled:opacity-40 disabled:shadow-none; }
+  .btn-primary { @apply bg-linear-to-br from-green-600 to-green-800 border-green-700 text-white shadow-md shadow-green-900/20; }
   .btn-danger { @apply bg-red-600 border-red-600 text-white; }
-  .inp { @apply min-h-12 px-3 rounded-lg border-2 border-neutral-300 bg-white text-lg w-full; }
+  .inp { @apply min-h-12 px-4 rounded-2xl border-2 border-orange-200 bg-white text-lg w-full shadow-sm focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-200; }
 }
 
 /* Receipt only exists for printing. 80 mm roll; for 58 mm change width to 48mm. */

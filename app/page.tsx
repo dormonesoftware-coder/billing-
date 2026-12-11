@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
-import { cachedMenu, cachedTopSellers, loadMenu, loadTopSellers, saveBill, SHOP } from "@/lib/db";
+import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { COLORS, EDIT_KEY, Modal, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
+import { COLORS, EDIT_KEY, EMOJI, Modal, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 
 
@@ -85,18 +85,19 @@ export default function Billing() {
 
   // Most sold: the 6 best sellers that are on the menu now; hidden while searching.
   const best = query ? [] : top.map((n) => menu.find((p) => p.name_en === n)).filter((p): p is Product => !!p).slice(0, 6);
+  const heading = "flex items-center gap-2 text-xl font-bold mb-2 text-orange-950 after:flex-1 after:h-0.5 after:rounded after:bg-linear-to-r after:from-orange-300 after:to-transparent";
   const grid = "grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2";
   const tile = (p: Product) => (
     <button key={p.id} {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
-      className={`relative select-none min-h-24 rounded-xl border-2 p-2 text-left active:scale-95 transition ${COLORS[p.category]} ${inCart.has(p.id) ? "ring-2 ring-green-700" : ""}`}>
+      className={`relative select-none min-h-24 rounded-2xl border-2 p-2.5 text-left shadow-sm hover:shadow-md active:scale-95 transition ${COLORS[p.category]} ${inCart.has(p.id) ? "ring-4 ring-green-600/70" : ""}`}>
       {inCart.has(p.id) && (
-        <span className="absolute -top-2 -right-2 min-w-8 h-8 px-2 rounded-full bg-green-700 text-white text-base font-bold flex items-center justify-center shadow">
+        <span className="absolute -top-2 -right-2 min-w-8 h-8 px-2 rounded-full bg-linear-to-br from-green-600 to-green-800 ring-2 ring-white text-white text-base font-bold flex items-center justify-center shadow">
           {p.unit === "250g" ? qtyLabel("250g", inCart.get(p.id)!) : inCart.get(p.id)}
         </span>
       )}
       <div className="text-lg sm:text-xl font-bold leading-tight pr-6">{nameIn(lang, p)}</div>
       <div className="text-xs text-neutral-500">{nameIn(other, p)}</div>
-      <div className="mt-1 font-bold">₹{p.price}<span className="font-normal text-sm">/{t(p.unit)}</span></div>
+      <div className="mt-1.5 inline-block rounded-full bg-white/80 px-2 py-0.5 font-bold shadow-sm">₹{p.price}<span className="font-normal text-sm text-neutral-600">/{t(p.unit)}</span></div>
     </button>
   );
 
@@ -104,7 +105,8 @@ export default function Billing() {
     <div className="flex-1 flex flex-col md:flex-row min-h-0">
       {/* Item tiles */}
       <section className={`flex-1 overflow-y-auto p-3 pt-0 space-y-4 ${cart.length ? "pb-24" : ""} md:pb-3`}>
-        <form className="sticky top-0 z-[1] bg-orange-50 pt-3 pb-1" role="search"
+        <Today />
+        <form className="sticky top-0 z-[1] bg-orange-50/90 backdrop-blur -mx-3 px-3 pt-3 pb-1" role="search"
           onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
           <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
             onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
@@ -114,7 +116,7 @@ export default function Billing() {
               {cats.map((cat) => (
                 <button key={cat} type="button" className={`flex-1 min-h-11 rounded-full border-2 font-bold active:scale-95 transition ${COLORS[cat]}`}
                   onClick={() => document.getElementById(`cat-${cat}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-                  {t(cat)}
+                  {EMOJI[cat]} {t(cat)}
                 </button>
               ))}
             </div>
@@ -124,13 +126,13 @@ export default function Billing() {
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
         {best.length > 0 && (
           <div>
-            <h2 className="text-xl font-bold mb-2">⭐ {t("mostSold")}</h2>
+            <h2 className={heading}>⭐ {t("mostSold")}</h2>
             <div className={grid}>{best.map(tile)}</div>
           </div>
         )}
         {cats.map((cat) => (
           <div key={cat} id={`cat-${cat}`} className="scroll-mt-32">
-            <h2 className="text-xl font-bold mb-2">{t(cat)}</h2>
+            <h2 className={heading}>{EMOJI[cat]} {t(cat)}</h2>
             <div className={grid}>{found.filter((p) => p.category === cat).map(tile)}</div>
           </div>
         ))}
@@ -140,7 +142,7 @@ export default function Billing() {
       {/* Phones: sticky bar with the running total; tapping it opens the bill. */}
       {cart.length > 0 && !showCart && (
         <button onClick={() => setShowCart(true)}
-          className="md:hidden fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[5] flex items-center gap-3 rounded-2xl bg-green-700 text-white px-4 py-3 shadow-lg active:scale-[0.98] transition">
+          className="md:hidden fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[5] flex items-center gap-3 rounded-2xl bg-linear-to-r from-green-600 to-green-800 text-white px-4 py-3 shadow-xl shadow-green-900/30 ring-2 ring-white/60 active:scale-[0.98] transition">
           <span className="text-left leading-tight"><span className="block text-sm opacity-90">{count} {t("itemsN")}</span><span className="text-2xl font-bold">₹{total}</span></span>
           <span className="ml-auto text-lg font-bold">{t("viewBill")} →</span>
         </button>
@@ -148,8 +150,8 @@ export default function Billing() {
 
       {/* Cart: side panel on tablets and computers, full-screen sheet on phones */}
       <aside className={`${showCart ? "fixed inset-0 z-[6] flex" : "hidden"} md:static md:z-auto md:flex md:w-96 bg-white md:border-l-2 border-orange-200 flex-col min-h-0`}>
-        <div className="md:hidden flex items-center justify-between px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] border-b-2">
-          <h2 className="text-2xl font-bold">{t("bill")} {cart.length > 0 && <span className="text-neutral-500">({cart.length})</span>}</h2>
+        <div className="md:hidden flex items-center justify-between px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] border-b-2 border-orange-200 bg-linear-to-r from-orange-100 to-amber-50">
+          <h2 className="text-2xl font-bold text-orange-950">🧾 {t("bill")} {cart.length > 0 && <span className="text-neutral-500">({cart.length})</span>}</h2>
           <button className="btn w-12" aria-label={t("close")} onClick={() => setShowCart(false)}>✕</button>
         </div>
         {editing && (
@@ -158,7 +160,7 @@ export default function Billing() {
             <button className="btn text-sm" onClick={stopEditing}>{t("stopEdit")}</button>
           </div>
         )}
-        <ul className="flex-1 overflow-y-auto divide-y">
+        <ul className="flex-1 overflow-y-auto divide-y divide-orange-100">
           {cart.map((l, i) => (
             <li key={i} className="p-2 space-y-1">
               <div className="flex items-start gap-2">
@@ -189,7 +191,7 @@ export default function Billing() {
           <div className="flex gap-2" role="group" aria-label={t("orderType")}>
             {(["dine_in", "takeaway"] as const).map((o) => (
               <button key={o} aria-pressed={orderType === o} onClick={() => pickOrder(o)}
-                className={`flex-1 min-h-12 rounded-xl border-2 text-lg font-bold active:scale-95 transition ${orderType === o ? "bg-orange-700 border-orange-700 text-white" : "bg-white"}`}>
+                className={`flex-1 min-h-12 rounded-xl border-2 text-lg font-bold active:scale-95 transition ${orderType === o ? "bg-linear-to-br from-orange-600 to-orange-800 border-orange-700 text-white shadow-md" : "bg-white"}`}>
                 {o === "dine_in" ? "🍽️" : "🛍️"} {t(o)}
               </button>
             ))}
@@ -205,9 +207,9 @@ export default function Billing() {
               {money.rows.map((g) => <div key={g.rate} className="flex justify-between text-neutral-600"><span>{t("inclGst")} {g.rate}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
             </div>
           )}
-          <div className="flex justify-between items-baseline">
+          <div className="flex justify-between items-baseline rounded-2xl bg-linear-to-r from-orange-100 to-amber-100 px-3 py-1">
             <span className="text-xl">{t("total")}</span>
-            <span className="text-5xl font-bold">₹{total}</span>
+            <span className="text-5xl font-bold text-orange-900">₹{total}</span>
           </div>
           <div className="flex gap-2">
             <button className="btn flex-1" disabled={!cart.length} onClick={stopEditing}>{t("clear")}</button>
@@ -238,6 +240,41 @@ export default function Billing() {
             setDone(bill);
           }} />
       )}
+    </div>
+  );
+}
+
+/** Today's income on this counter's screen: server total plus unsent bills. Tap the eye to hide it from customers. */
+function Today() {
+  const { t } = useLang();
+  const [sum, setSum] = useState<{ total: number; bills: number; cash: number; upi: number } | null>(null);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    Promise.resolve().then(() => setHidden(localStorage.getItem("hide-today") === "1"));
+    const day = localDay();
+    loadRange(day, day, "day").then(({ bills, error }) => {
+      if (error) return; // offline: show nothing rather than a wrong number
+      setSum(bills.reduce((s, b) => ({ total: s.total + b.total, bills: s.bills + (b.count ?? 1), cash: s.cash + b.cash, upi: s.upi + b.upi }),
+        { total: 0, bills: 0, cash: 0, upi: 0 }));
+    });
+  }, []);
+  if (!sum) return null;
+  const n = (x: number) => (hidden ? "••••" : `₹${Math.round(x).toLocaleString("en-IN")}`);
+  const toggle = () => { localStorage.setItem("hide-today", hidden ? "0" : "1"); setHidden(!hidden); };
+  return (
+    <div className="mt-3 rounded-3xl bg-linear-to-br from-emerald-500 via-green-600 to-teal-700 text-white px-4 py-3 shadow-lg shadow-green-900/20 relative overflow-hidden">
+      <span className="absolute -right-6 -top-6 size-28 rounded-full bg-white/10" aria-hidden />
+      <span className="absolute right-10 -bottom-10 size-24 rounded-full bg-white/10" aria-hidden />
+      <div className="flex items-center gap-2 relative">
+        <span className="text-sm font-bold uppercase tracking-wider opacity-90">💰 {t("todayIncome")}</span>
+        <button className="ml-auto rounded-full bg-white/20 px-3 py-1 text-sm font-bold active:scale-95" onClick={toggle}>{hidden ? `👁 ${t("show")}` : `🙈 ${t("hide")}`}</button>
+      </div>
+      <div className="text-4xl font-bold relative">{n(sum.total)}</div>
+      <div className="flex flex-wrap gap-1.5 mt-1.5 text-sm relative">
+        <span className="rounded-full bg-white/20 px-2.5 py-0.5">🧾 {sum.bills} {t("bills")}</span>
+        <span className="rounded-full bg-white/20 px-2.5 py-0.5">💵 {t("cash")} {n(sum.cash)}</span>
+        <span className="rounded-full bg-white/20 px-2.5 py-0.5">📱 UPI {n(sum.upi)}</span>
+      </div>
     </div>
   );
 }

@@ -16,7 +16,7 @@ export const viewport: Viewport = { themeColor: "#c2410c", viewportFit: "cover" 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${font.className} h-dvh antialiased`}>
-      <body className="h-dvh flex flex-col overflow-hidden bg-orange-50 text-neutral-900">
+      <body className="h-dvh flex flex-col overflow-hidden bg-linear-to-b from-orange-50 via-amber-50 to-orange-100 text-neutral-900">
         <Shell>{children}</Shell>
       </body>
     </html>

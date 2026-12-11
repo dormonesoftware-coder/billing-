@@ -166,6 +166,7 @@ const S = {
   pdfFailed: ["Could not make the PDF. Try again.", "PDF बनले नाही. पुन्हा प्रयत्न करा."],
   gstPct: ["GST %", "GST %"],
   gstReport: ["GST collected", "जमा झालेला GST"],
+  todayIncome: ["Today's income", "आजची कमाई"],
   mostSold: ["Most sold items", "सर्वाधिक विकले गेलेले पदार्थ"],
   modeDay: ["Day", "दिवस"],
   modeMonth: ["Month", "महिना"],

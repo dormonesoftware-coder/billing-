@@ -55,8 +55,10 @@ function Nav() {
   }, []);
   return (
     <>
-      <header className="no-print flex items-center gap-2 bg-orange-700 text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
-        <span className="font-bold text-lg truncate">{SHOP.name}</span>
+      <header className="no-print flex items-center gap-2 bg-linear-to-r from-orange-600 via-orange-700 to-red-800 text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0 shadow-md">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icon-192.png" alt="" className="size-9 rounded-xl shadow ring-2 ring-white/40 shrink-0" />
+        <span className="font-bold text-lg truncate tracking-wide">{SHOP.name}</span>
         <span className="ml-auto flex gap-1 text-sm whitespace-nowrap">
           {!online && <span className="bg-red-600 rounded px-2 py-1">{t("offline")}</span>}
           {pending > 0 && <span className="bg-yellow-400 text-black rounded px-2 py-1">{pending} {t("notSynced")}</span>}
@@ -64,13 +66,13 @@ function Nav() {
         <LangSwitch className="border-white/70 shrink-0" />
         <button className="text-sm underline px-1 shrink-0" onClick={() => { router.replace("/"); supabase.auth.signOut(); }}>{t("logout")}</button>
       </header>
-      <nav className="no-print order-last md:order-none shrink-0 grid grid-cols-4 bg-white border-t-2 md:border-t-0 md:border-b-2 border-orange-200 pb-[env(safe-area-inset-bottom)] md:flex md:gap-1 md:px-2">
+      <nav className="no-print order-last md:order-none shrink-0 grid grid-cols-4 bg-white/95 backdrop-blur shadow-[0_-4px_16px_rgba(194,65,12,0.08)] md:shadow-sm border-t md:border-t-0 md:border-b border-orange-200 pb-[env(safe-area-inset-bottom)] md:flex md:gap-1 md:px-2">
         {LINKS.map(([href, key, icon]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
-              className={`flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 py-2 md:px-4 text-xs md:text-base ${on ? "text-orange-700 font-bold md:border-b-4 md:border-orange-700" : "text-neutral-600"}`}>
-              <span className="text-2xl md:text-lg leading-none" aria-hidden>{icon}</span>
+              className={`flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 py-1.5 md:py-2 md:px-4 text-xs md:text-base ${on ? "text-orange-800 font-bold md:border-b-4 md:border-orange-700" : "text-neutral-600"}`}>
+              <span className={`text-2xl md:text-lg leading-none px-5 py-1 md:p-0 rounded-full transition ${on ? "bg-orange-100 md:bg-transparent scale-110" : ""}`} aria-hidden>{icon}</span>
               {t(key)}
             </Link>
           );
@@ -85,6 +87,7 @@ function Nav() {
 export const EDIT_KEY = "edit-bill";
 export const SECTIONS = ["nashta", "farsan", "mithai"] as const;
 export const COLORS = { nashta: "bg-amber-100 border-amber-300", farsan: "bg-lime-100 border-lime-300", mithai: "bg-pink-100 border-pink-300" };
+export const EMOJI = { nashta: "🥘", farsan: "🥨", mithai: "🍬" };
 
 export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin && SHOP.gst_on ? "billOfSupply" : "cashMemo");
 
