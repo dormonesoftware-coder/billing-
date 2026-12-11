@@ -47,6 +47,23 @@ export default function Report() {
     return () => { live = false; };
   }, [a, b, unit]);
 
+  // Graph range: the 7 days up to the chosen day, else the chosen month / year / dates.
+  const [g0, g1] = mode === "day" ? [shift("day", day, -6), day] : [a, b];
+  const [week, setWeek] = useState<Period[]>([]);
+  useEffect(() => {
+    if (mode !== "day") return;
+    let live = true;
+    loadRange(g0, g1, "day").then((r) => live && setWeek(r.periods));
+    return () => { live = false; };
+  }, [mode, g0, g1]);
+  const got = new Map((mode === "day" ? week : periods).map((p) => [p.period, p]));
+  const keys: string[] = [];
+  for (let k = g0.slice(0, unit === "month" ? 7 : 10); k <= g1.slice(0, k.length); ) {
+    keys.push(k);
+    k = unit === "month" ? shift("month", k, 1) : shift("day", k, 1);
+  }
+  const graph = keys.map((k) => ({ key: k, total: got.get(k)?.total ?? 0, bills: got.get(k)?.bills ?? 0 }));
+
   const value = { day, month, year }[mode as "day"];
   const set = { day: setDay, month: setMonth, year: setYear }[mode as "day"];
   const open = (p: string) => { if (p.length === 7) { setMonth(p); setMode("month"); } else { setDay(p); setMode("day"); } document.getElementById("report")?.scrollTo({ top: 0 }); };
@@ -109,6 +126,9 @@ export default function Report() {
         {card("🧾", "bg-orange-100", t("bills"), String(r.bills))}
         {card("➗", "bg-sky-100", t("avgBill"), inr(r.bills ? r.total / r.bills : 0))}
       </div>
+      {state !== "loading" && graph.length > 1 && (
+        <RevenueChart data={graph} unit={unit} current={mode === "day" ? day : ""} label={label} onOpen={open} />
+      )}
       <table className="card w-full overflow-hidden">
         <thead className="bg-stone-50"><tr className="text-left border-b border-stone-200"><th className="p-3 label">{t("item")}</th><th className="p-3 label text-right">{t("qtyWeight")}</th><th className="p-3 label text-right">₹</th></tr></thead>
         <tbody>
@@ -178,6 +198,60 @@ function MostSold({ items }: { items: ItemSale[] }) {
             </li>
           ))}
         </ol>}
+    </section>
+  );
+}
+
+/** Revenue per day (or month) as bars, one colour. Hover or tap a bar to read it; tap again to open that day. */
+function RevenueChart({ data, unit, current, label, onOpen }: {
+  data: { key: string; total: number; bills: number }[]; unit: "day" | "month"; current: string;
+  label: (p: string) => string; onOpen: (p: string) => void;
+}) {
+  const { lang, t } = useLang();
+  const [pick, setPick] = useState<number | null>(null);
+  const top = Math.max(...data.map((d) => d.total), 1);
+  const mag = 10 ** Math.floor(Math.log10(top));
+  const max = Math.ceil(top / mag) * mag; // a round number for the top line
+  const short = (v: number) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)));
+  const lastSale = data.findLastIndex((d) => d.total > 0);
+  const at = data.findIndex((d) => d.key === current);
+  const shown = data[pick ?? (at >= 0 ? at : Math.max(0, lastSale))]; // the chosen day, else the latest day with sales
+  const every = Math.ceil(data.length / 8); // at most ~8 labels under the bars
+  const tick = (k: string) => new Date(`${k.length === 7 ? k + "-01" : k}T00:00:00`).toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN",
+    unit === "month" ? { month: "short" } : data.length <= 7 ? { weekday: "short" } : { day: "numeric" });
+  return (
+    <section className="card p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 className="text-lg font-bold">📈 {t("revenueGraph")}</h2>
+        <p className="text-stone-600" aria-live="polite">{label(shown.key)}: <b className="text-stone-900">₹{shown.total.toLocaleString("en-IN")}</b> · 🧾 {shown.bills}</p>
+      </div>
+      <div className="relative h-52 mt-4 ml-11">
+        {[0, 0.5, 1].map((f) => (
+          <div key={f} className="absolute inset-x-0 border-t border-stone-200" style={{ bottom: `${f * 100}%` }}>
+            <span className="absolute -left-11 w-9 -translate-y-1/2 text-right text-xs text-stone-500">₹{short(max * f)}</span>
+          </div>
+        ))}
+        <div className="absolute inset-0 flex items-end gap-[2px]" onMouseLeave={() => setPick(null)}>
+          {data.map((d, i) => {
+            const on = d === shown;
+            return (
+              <button key={d.key} className="flex-1 min-w-0 h-full flex items-end" aria-label={`${label(d.key)}: ₹${d.total}`}
+                onMouseEnter={() => setPick(i)} onFocus={() => setPick(i)} onClick={() => (pick === i || on ? onOpen(d.key) : setPick(i))}>
+                <span className={`w-full rounded-t-[4px] transition-colors ${on ? "bg-[#a3330f]" : "bg-[#dc9b84] hover:bg-[#c2603f]"}`}
+                  style={{ height: `${(d.total / max) * 100}%`, minHeight: d.total ? 3 : 0 }} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex gap-[2px] ml-11 mt-1">
+        {data.map((d, i) => (
+          <span key={d.key} className="flex-1 min-w-0 relative h-4">
+            {(i % every === 0 || data.length <= 8) && <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-stone-500">{tick(d.key)}</span>}
+          </span>
+        ))}
+      </div>
+      <p className="text-sm text-stone-500 mt-2">{t("tapBar")}</p>
     </section>
   );
 }

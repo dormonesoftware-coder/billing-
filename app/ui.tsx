@@ -107,9 +107,28 @@ function Nav() {
 /** History → Billing hand-over of the bill to edit (this tab only). */
 export const EDIT_KEY = "edit-bill";
 export const SECTIONS = ["nashta", "farsan", "mithai"] as const;
-export const COLORS = { nashta: "bg-amber-100 border-amber-300", farsan: "bg-lime-100 border-lime-300", mithai: "bg-pink-100 border-pink-300" };
-export const STRIPE = { nashta: "bg-amber-400", farsan: "bg-lime-500", mithai: "bg-pink-400" };
-export const EMOJI = { nashta: "🥘", farsan: "🥨", mithai: "🍬" };
+/** Section colours: light shades of the brick-red theme; `on` is the dark shade a picked tile turns. */
+export const TONE = {
+  nashta: { tile: "bg-[#fbe4dc] border-[#f0c2b0]", on: "bg-[#a3330f] border-[#7f270b]", icon: "bg-[#f6cdbd] text-[#a3330f]", ink: "text-[#a3330f]" },
+  farsan: { tile: "bg-[#fdebd0] border-[#f3cd96]", on: "bg-[#b45309] border-[#8a3f06]", icon: "bg-[#f9d9a8] text-[#b45309]", ink: "text-[#b45309]" },
+  mithai: { tile: "bg-[#f8dbe8] border-[#eab3cc]", on: "bg-[#9d174d] border-[#77113a]", icon: "bg-[#f1c0d6] text-[#9d174d]", ink: "text-[#9d174d]" },
+};
+export const COLORS = { nashta: TONE.nashta.tile, farsan: TONE.farsan.tile, mithai: TONE.mithai.tile };
+
+/** Line icons for the sections: a star, a steaming bowl, a chakli spiral, a wrapped sweet. */
+export function SectionIcon({ id, className = "size-5" }: { id: string; className?: string }) {
+  const d = {
+    top: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
+    nashta: "M3 12h18a9 9 0 0 1-18 0zM8 9c0-1.5 1.2-1.5 1.2-3S8 4.5 8 3M12 9c0-1.5 1.2-1.5 1.2-3S12 4.5 12 3M16 9c0-1.5 1.2-1.5 1.2-3S16 4.5 16 3",
+    farsan: "M12 12a1 1 0 0 1 2 0a3 3 0 0 1-6 0a5 5 0 0 1 10 0a7 7 0 0 1-14 0a9 9 0 0 1 9-9",
+    mithai: "M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M8 12L3.5 8.5v7zM16 12l4.5-3.5v7zM10.5 10.5l3 3",
+  }[id] ?? "";
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
 
 export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin && SHOP.gst_on ? "billOfSupply" : "cashMemo");
 

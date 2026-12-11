@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { GSTIN_RE, chargesGst, matches, type Product, type Shop } from "@/lib/bill";
 import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { COLORS, EMOJI, Modal, SECTIONS } from "../ui";
+import { COLORS, Modal, SECTIONS, SectionIcon, TONE } from "../ui";
 import { toEnglish, toMarathi } from "@/lib/translit";
 
 type Draft = Omit<Product, "id"> & { id?: number };
@@ -43,13 +43,13 @@ export default function Menu() {
           const items = found.filter((r) => r.category === cat);
           return items.length > 0 && (
             <section key={cat} className="space-y-2">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-stone-800">{EMOJI[cat]} {t(cat)} <span className="text-sm rounded-full bg-stone-200 px-2.5">{items.length}</span></h2>
+              <h2 className="flex items-center gap-2 text-lg font-bold text-stone-800"><span className={`size-8 rounded-lg grid place-items-center ${TONE[cat].icon}`}><SectionIcon id={cat} /></span>{t(cat)} <span className="text-sm rounded-full bg-stone-200 px-2.5">{items.length}</span></h2>
               <ul className="card divide-y divide-stone-100 overflow-hidden">
                 {items.map((r) => (
                   <li key={r.id}>
                     <button className={`w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left hover:bg-orange-50/60 active:bg-orange-50 ${r.active ? "" : "opacity-60"}`}
                       onClick={() => setEditing({ ...r, gst_rate: Number(r.gst_rate ?? 0) })}>
-                      <span className={`size-11 shrink-0 rounded-xl grid place-items-center text-xl border ${COLORS[r.category]} ${r.active ? "" : "grayscale"}`} aria-hidden>{EMOJI[r.category]}</span>
+                      <span className={`size-11 shrink-0 rounded-xl grid place-items-center ${TONE[r.category].icon} ${r.active ? "" : "grayscale opacity-60"}`} aria-hidden><SectionIcon id={r.category} className="size-6" /></span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-lg font-semibold truncate">{nameIn(lang, r)}</span>
                         <span className="block text-sm text-neutral-500 truncate">{nameIn(other, r)}</span>

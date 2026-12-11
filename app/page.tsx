@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { EDIT_KEY, EMOJI, Modal, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
+import { EDIT_KEY, Modal, SectionIcon, TONE, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 
 
@@ -111,9 +111,9 @@ export default function Billing() {
 
   // Most sold: the 6 best sellers that are on the menu now; hidden while searching.
   const best = query ? [] : top.map((n) => menu.find((p) => p.name_en === n)).filter((p): p is Product => !!p).slice(0, 6);
-  const groups: [string, string, string, Product[]][] = [
-    ...(best.length ? [["top", "⭐", t("mostSold"), best] as [string, string, string, Product[]]] : []),
-    ...cats.map((c) => [c, EMOJI[c], t(c), found.filter((p) => p.category === c)] as [string, string, string, Product[]])];
+  const groups: [string, string, Product[]][] = [
+    ...(best.length ? [["top", t("mostSold"), best] as [string, string, Product[]]] : []),
+    ...cats.map((c) => [c, t(c), found.filter((p) => p.category === c)] as [string, string, Product[]])];
   const shown = groups.some((g) => g[0] === active) ? active : groups[0]?.[0];
   function jump(id: string) {
     const s = document.getElementById(`sec-${id}`);
@@ -130,14 +130,16 @@ export default function Billing() {
   }
   const tile = (p: Product) => {
     const n = inCart.get(p.id);
+    const tone = TONE[p.category];
     return (
       <button key={p.id} {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
-        className={`relative select-none min-h-32 rounded-xl p-4 text-left flex flex-col transition active:scale-95 ${n ? "border-2 border-orange-700 bg-orange-50" : "border border-stone-200 bg-white hover:border-stone-400"}`}>
-        <div className="text-xl font-semibold leading-tight">{nameIn(lang, p)}</div>
-        <div className="text-sm text-stone-500">{nameIn(other, p)}</div>
-        <div className="mt-auto pt-3 flex items-center justify-between gap-1">
-          <span><span className="text-xl font-bold">₹{p.price}</span><span className="text-sm text-stone-500"> / {t(p.unit)}</span></span>
-          {n !== undefined && <span className="rounded-full bg-orange-700 text-white text-sm font-bold px-2.5 py-0.5">× {p.unit === "250g" ? qtyLabel("250g", n) : n}</span>}
+        className={`relative select-none min-h-32 rounded-2xl border p-4 text-left flex flex-col transition active:scale-95 ${n ? `${tone.on} text-white shadow-lg` : `${tone.tile} hover:brightness-[0.97]`}`}>
+        <span className={`absolute top-3 right-3 size-9 rounded-full grid place-items-center ${n ? "bg-white/20 text-white" : tone.icon}`}><SectionIcon id={p.category} /></span>
+        <div className="text-xl font-semibold leading-tight pr-10">{nameIn(lang, p)}</div>
+        <div className={`text-sm ${n ? "text-white/80" : "text-stone-600"}`}>{nameIn(other, p)}</div>
+        <div className="mt-auto pt-3 flex flex-wrap items-center justify-between gap-1">
+          <span className="min-w-0"><span className="text-xl font-bold">₹{p.price}</span><span className={`text-sm whitespace-nowrap ${n ? "text-white/80" : "text-stone-600"}`}> / {t(p.unit)}</span></span>
+          {n !== undefined && <span className={`shrink-0 whitespace-nowrap rounded-full bg-white text-sm font-bold px-2.5 py-0.5 ${tone.ink}`}>{p.unit === "250g" ? qtyLabel("250g", n) : `× ${n}`}</span>}
         </div>
       </button>
     );
@@ -159,9 +161,9 @@ export default function Billing() {
           </div>
           {!query && groups.length > 1 && (
             <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0" role="group" aria-label={t("section")}>
-              {groups.map(([id, icon, label]) => (
-                <button key={id} id={`chip-${id}`} type="button" className="chip" aria-pressed={shown === id} onClick={() => jump(id)}>
-                  <span aria-hidden>{icon}</span>{label}
+              {groups.map(([id, label]) => (
+                <button key={id} id={`chip-${id}`} type="button" className="chip pl-2" aria-pressed={shown === id} onClick={() => jump(id)}>
+                  <span className={`size-8 rounded-full grid place-items-center ${shown === id ? "bg-white/20" : id === "top" ? "bg-yellow-100 text-yellow-700" : TONE[id as keyof typeof TONE].icon}`}><SectionIcon id={id} /></span>{label}
                 </button>
               ))}
             </div>
@@ -169,9 +171,11 @@ export default function Billing() {
         </div>
         {query && found.length === 0 && <p className="text-lg py-4">{t("noMatch")} “{query}”</p>}
         <div className="space-y-6">
-          {groups.map(([id, icon, label, items]) => (
+          {groups.map(([id, label, items]) => (
             <div key={id} id={`sec-${id}`}>
-              <h2 className="label mb-2">{icon} {label}</h2>
+              <h2 className="flex items-center gap-2 text-lg font-bold mb-2 text-stone-800">
+                <span className={`size-8 rounded-lg grid place-items-center ${id === "top" ? "bg-yellow-100 text-yellow-700" : TONE[id as keyof typeof TONE].icon}`}><SectionIcon id={id} /></span>{label}
+              </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3">{items.map(tile)}</div>
             </div>
           ))}
