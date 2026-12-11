@@ -304,17 +304,22 @@ function TodayStrip({ sum, hidden, toggle, wide }: ReturnType<typeof useToday> &
   if (!sum) return null;
   const n = (x: number) => (hidden ? "••••" : `₹${Math.round(x).toLocaleString("en-IN")}`);
   return (
-    <div className={`h-full rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-2 flex items-center gap-x-5 gap-y-1 ${wide ? "" : "flex-wrap"}`}>
-      <div className="leading-tight">
-        <div className="text-sm font-semibold text-emerald-700">{t("todayIncome")}</div>
-        <div className="text-3xl font-bold whitespace-nowrap">{n(sum.total)}</div>
+    <div className={`relative overflow-hidden h-full rounded-2xl bg-linear-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white px-4 py-3 shadow-md flex items-center gap-x-4 gap-y-2 ${wide ? "" : "flex-wrap"}`}>
+      <span className="absolute -right-6 -top-10 size-32 rounded-full bg-white/10" aria-hidden />
+      <span className="absolute right-16 -bottom-12 size-24 rounded-full bg-amber-300/15" aria-hidden />
+      <span className="relative size-12 shrink-0 rounded-xl bg-white/15 ring-1 ring-white/25 grid place-items-center text-2xl font-bold text-amber-200" aria-hidden>₹</span>
+      <div className="relative leading-tight">
+        <div className="text-sm font-semibold text-emerald-100 flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-amber-300 animate-pulse" aria-hidden />{t("todayIncome")}
+        </div>
+        <div className="text-3xl font-bold whitespace-nowrap tracking-tight">{n(sum.total)}</div>
       </div>
-      <div className={`flex gap-x-4 ${wide ? "flex-col text-sm" : "order-last basis-full flex-wrap text-base"}`}>
-        <span className="whitespace-nowrap">🧾 {sum.bills} {t("bills")}</span>
-        <span className="whitespace-nowrap">💵 {t("cash")} {n(sum.cash)}</span>
-        <span className="whitespace-nowrap">📱 UPI {n(sum.upi)}</span>
+      <div className={`relative flex gap-1.5 ${wide ? "flex-col text-sm" : "order-last basis-full flex-wrap text-sm"}`}>
+        <span className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5">🧾 {sum.bills} {t("bills")}</span>
+        <span className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5">💵 {t("cash")} {n(sum.cash)}</span>
+        <span className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5">📱 UPI {n(sum.upi)}</span>
       </div>
-      <button className="ml-auto font-semibold underline underline-offset-4 min-h-11 px-1" onClick={toggle}>{hidden ? t("show") : t("hide")}</button>
+      <button className="relative ml-auto shrink-0 rounded-full bg-white/15 hover:bg-white/25 font-semibold min-h-10 px-3 text-sm" onClick={toggle}>{hidden ? `👁 ${t("show")}` : `🙈 ${t("hide")}`}</button>
     </div>
   );
 }

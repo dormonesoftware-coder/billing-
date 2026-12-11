@@ -41,6 +41,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
 const LINKS: [string, Key, string][] = [["/", "navBilling", "🧾"], ["/bills", "navHistory", "📜"], ["/report", "navReport", "📊"], ["/menu", "navMenu", "📋"]];
 
 /** Computers and tablets: brick-red side menu. Phones: top bar + bottom tabs. */
+/** The shop's mark: a serving cloche on a cream-and-gold seal. */
+export function Logo({ className = "size-10" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+      <circle cx="24" cy="24" r="23" fill="#fdf3e1" />
+      <circle cx="24" cy="24" r="20" fill="none" stroke="#e0a43c" strokeWidth="1.5" />
+      <path d="M12 31a12 12 0 0 1 24 0z" fill="#a3330f" />
+      <path d="M17 27a7.5 7.5 0 0 1 5-5.5" fill="none" stroke="#fdf3e1" strokeWidth="1.6" strokeLinecap="round" opacity=".7" />
+      <circle cx="24" cy="17" r="2.2" fill="#a3330f" />
+      <path d="M9.5 33.5h29" stroke="#e0a43c" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M20 11.5c0-1.3 1-1.3 1-2.6M27 11.5c0-1.3 1-1.3 1-2.6" stroke="#e0a43c" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
 function Nav() {
   const { t } = useLang();
   const path = usePathname();
@@ -64,7 +79,7 @@ function Nav() {
     <>
       {/* Side menu */}
       <aside className="no-print hidden md:flex w-36 shrink-0 flex-col bg-[#a3330f] text-white py-5 px-3 gap-1">
-        <div className="text-xl font-bold leading-tight text-center break-words">{SHOP.name}</div>
+        <div className="flex flex-col items-center gap-2"><Logo className="size-14" /><div className="font-[family-name:var(--font-display)] text-2xl leading-tight text-center break-words tracking-wide">{SHOP.name}</div></div>
         <div className="flex flex-col items-center gap-1 mt-1 mb-4">{status}</div>
         {LINKS.map(([href, key, icon]) => {
           const on = path === href;
@@ -81,10 +96,12 @@ function Nav() {
 
       {/* Phones: top bar */}
       <header className="no-print md:hidden flex items-center gap-2 bg-[#a3330f] text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
-        <span className="min-w-0 text-2xl font-bold truncate">{SHOP.name}</span>
+        <Logo className="size-10 shrink-0" /><span className="min-w-0 font-[family-name:var(--font-display)] text-[1.45rem] leading-none pt-1 truncate">{SHOP.name}</span>
         <span className="ml-auto flex gap-1 whitespace-nowrap">{status}</span>
         <LangSwitch className="border-white/70 shrink-0" />
-        <button className="text-sm underline px-1 shrink-0" onClick={logout}>{t("logout")}</button>
+        <button className="size-10 shrink-0 rounded-full bg-white/15 grid place-items-center" aria-label={t("logout")} title={t("logout")} onClick={logout}>
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" /></svg>
+        </button>
       </header>
       {/* Phones: bottom tabs */}
       <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-4 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
@@ -109,9 +126,9 @@ export const EDIT_KEY = "edit-bill";
 export const SECTIONS = ["nashta", "farsan", "mithai"] as const;
 /** Section colours: light shades of the brick-red theme; `on` is the dark shade a picked tile turns. */
 export const TONE = {
-  nashta: { tile: "bg-[#fbe4dc] border-[#f0c2b0]", on: "bg-[#a3330f] border-[#7f270b]", icon: "bg-[#f6cdbd] text-[#a3330f]", ink: "text-[#a3330f]" },
-  farsan: { tile: "bg-[#fdebd0] border-[#f3cd96]", on: "bg-[#b45309] border-[#8a3f06]", icon: "bg-[#f9d9a8] text-[#b45309]", ink: "text-[#b45309]" },
-  mithai: { tile: "bg-[#f8dbe8] border-[#eab3cc]", on: "bg-[#9d174d] border-[#77113a]", icon: "bg-[#f1c0d6] text-[#9d174d]", ink: "text-[#9d174d]" },
+  nashta: { tile: "bg-[#fbe4dc] border-[#f0c2b0]", on: "bg-[#b5461f] border-[#93360f]", icon: "bg-[#f6cdbd] text-[#a3330f]", ink: "text-[#a3330f]" },
+  farsan: { tile: "bg-[#fdebd0] border-[#f3cd96]", on: "bg-[#c2621a] border-[#9c4c0d]", icon: "bg-[#f9d9a8] text-[#b45309]", ink: "text-[#b45309]" },
+  mithai: { tile: "bg-[#f8dbe8] border-[#eab3cc]", on: "bg-[#ad2b5d] border-[#8a1d47]", icon: "bg-[#f1c0d6] text-[#9d174d]", ink: "text-[#9d174d]" },
 };
 export const COLORS = { nashta: TONE.nashta.tile, farsan: TONE.farsan.tile, mithai: TONE.mithai.tile };
 
