@@ -23,6 +23,12 @@ export default function Billing() {
   const [active, setActive] = useState(""); // section under the sticky bar
   const [method, setMethod] = useState<"cash" | "upi" | "split">("cash");
   const [saving, setSaving] = useState(false);
+  const [undo, setUndo] = useState<{ p: Product; before: Line[]; after: Line[] } | null>(null); // item just taken off with a tile's −
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(timer);
+  }, [undo]);
   const scroller = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -80,6 +86,14 @@ export default function Billing() {
     const line = old ? { ...old, qty, amount: lineAmount(old.unit, old.rate, qty) } : makeLine(p, qty);
     setCart(first < 0 ? [...cart, line] : [...rest.slice(0, first), line, ...rest.slice(first)]);
   }
+  /** The small − on a picked tile: one less plate/piece; a weighed item goes at once. Taking an item off offers Undo. */
+  function less(p: Product) {
+    const n = inCart.get(p.id) ?? 0;
+    if (p.unit !== "250g" && n > 1) return setItemQty(p, n - 1);
+    const after = cart.filter((l) => l.product_id !== p.id);
+    setCart(after);
+    setUndo({ p, before: cart, after });
+  }
   const hold = useLongPress(setAdjusting);
   function remove(i: number) {
     const next = cart.filter((_, j) => j !== i);
@@ -132,9 +146,10 @@ export default function Billing() {
     const n = inCart.get(p.id);
     const tone = TONE[p.category];
     return (
-      <button key={p.id} {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
-        className={`relative select-none min-h-32 rounded-2xl border p-4 text-left flex flex-col transition active:scale-95 ${n ? `${tone.on} text-white shadow-lg` : `${tone.tile} hover:brightness-[0.97]`}`}>
-        <span className={`absolute top-3 right-3 size-9 rounded-full grid place-items-center ${n ? "bg-white/20 text-white" : tone.icon}`}><SectionIcon id={p.category} /></span>
+      <div key={p.id} className="relative flex">
+      <button {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
+        className={`relative w-full select-none min-h-32 rounded-2xl border p-4 text-left flex flex-col transition active:scale-95 ${n ? `${tone.on} text-white shadow-lg` : `${tone.tile} hover:brightness-[0.97]`}`}>
+        {!n && <span className={`absolute top-3 right-3 size-9 rounded-full grid place-items-center ${tone.icon}`}><SectionIcon id={p.category} /></span>}
         <div className="text-xl font-semibold leading-tight pr-10">{nameIn(lang, p)}</div>
         <div className={`text-sm ${n ? "text-white/80" : "text-stone-600"}`}>{nameIn(other, p)}</div>
         <div className="mt-auto pt-3 flex flex-wrap items-center justify-between gap-1">
@@ -142,6 +157,12 @@ export default function Billing() {
           {n !== undefined && <span className={`shrink-0 whitespace-nowrap rounded-full bg-white text-sm font-bold px-2.5 py-0.5 ${tone.ink}`}>{p.unit === "250g" ? qtyLabel("250g", n) : `× ${n}`}</span>}
         </div>
       </button>
+      {/* Takes the section icon's corner, clear of the name and price; the tappable area is a little bigger than it looks. */}
+      {n !== undefined && (
+        <button type="button" aria-label={`${nameIn(lang, p)}: ${p.unit === "250g" || n <= 1 ? t("remove") : t("less")}`} onClick={() => less(p)}
+          className={`absolute top-3 right-3 size-8 rounded-full bg-white/90 text-xl leading-none font-bold grid place-items-center active:scale-90 transition after:absolute after:-inset-1.5 ${tone.ink}`}>−</button>
+      )}
+      </div>
     );
   };
   const qtyText = [q.plate && `${q.plate} ${t("plate")}`, q.piece && `${q.piece} ${t("piece")}`, q["250g"] && qtyLabel("250g", q["250g"])].filter(Boolean).join(" + ");
@@ -182,6 +203,14 @@ export default function Billing() {
         </div>
         {menu.length === 0 && <p className="text-lg">{t("emptyMenu")}</p>}
       </section>
+
+      {/* Only while the bill is exactly as the − left it, so Undo can never wipe out a later change. */}
+      {undo && undo.after === cart && !showCart && (
+        <div role="status" className="rise fixed inset-x-3 md:left-40 lg:right-auto bottom-[calc(9.5rem+env(safe-area-inset-bottom))] md:bottom-24 lg:bottom-4 z-[5] flex items-center gap-3 rounded-xl bg-white border border-stone-300 px-4 py-1 shadow-lg">
+          <span className="text-lg">{nameIn(lang, undo.p)} {t("removed")}</span>
+          <button className="ml-auto min-h-11 px-3 text-lg font-bold text-orange-700 underline underline-offset-4" onClick={() => { setCart(undo.before); setUndo(null); }}>{t("undo")}</button>
+        </div>
+      )}
 
       {/* Phones and small tablets: bar with the running total; tapping it opens the bill. */}
       {cart.length > 0 && !showCart && (

@@ -76,6 +76,8 @@ const S = {
   less: ["Less", "कमी"],
   more: ["More", "जास्त"],
   remove: ["Remove", "काढा"],
+  removed: ["removed", "काढले"],
+  undo: ["Undo", "परत आणा"],
   close: ["Close", "बंद"],
   clear: ["Clear", "रद्द"],
   takePayment: ["Take payment →", "पैसे घ्या →"],
