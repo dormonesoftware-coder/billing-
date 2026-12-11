@@ -65,7 +65,7 @@ export default function Bills() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-linear-to-br from-orange-500 to-red-700 text-white p-3 shadow-md"><div className="label text-orange-100">{t("sales")}</div><div className="text-3xl font-bold">₹{sum.toLocaleString("en-IN")}</div></div>
+        <div className="rounded-xl bg-[#a3330f] text-white p-3"><div className="label text-orange-100">{t("sales")}</div><div className="text-3xl font-bold">₹{sum.toLocaleString("en-IN")}</div></div>
         <div className="card p-3"><div className="label">{t("bills")}</div><div className="text-3xl font-bold">🧾 {kept.length}</div></div>
       </div>
       {offline && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
@@ -75,7 +75,7 @@ export default function Bills() {
       {rows.map((b) => (
         <details key={b.id} name="bill" className={`card group overflow-hidden ${b.status === "void" ? "opacity-60" : ""}`}>
           <summary className="flex items-center gap-3 p-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-            <span className={`size-12 shrink-0 rounded-2xl grid place-items-center font-bold ${b.status === "void" ? "bg-stone-200 text-stone-500" : "bg-orange-100 text-orange-800"}`}>#{b.bill_no ?? "—"}</span>
+            <span className={`size-12 shrink-0 rounded-xl grid place-items-center font-bold ${b.status === "void" ? "bg-stone-200 text-stone-500" : "bg-orange-100 text-orange-800"}`}>#{b.bill_no ?? "—"}</span>
             <span className="flex-1 min-w-0">
               <span className={`block truncate font-semibold ${b.status === "void" ? "line-through" : ""}`}>{b.items.map((l) => nameIn(lang, { name_en: l.name, name_mr: l.name_mr })).join(", ")}</span>
               <span className="flex flex-wrap items-center gap-1 text-sm text-stone-500">

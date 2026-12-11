@@ -29,10 +29,10 @@ export default function Menu() {
 
   return (
     <div className="overflow-y-auto w-full">
-      <div className="sticky top-0 z-[5] bg-[#faf6f0]/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
+      <div className="sticky top-0 z-[5] bg-[#f5f4f1]/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
         <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
           onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
-        <button className="btn btn-primary shrink-0 whitespace-nowrap rounded-2xl" onClick={() => setEditing({ ...blank })}>{t("newItem")}</button>
+        <button className="btn btn-primary shrink-0 whitespace-nowrap" onClick={() => setEditing({ ...blank })}>{t("newItem")}</button>
       </div>
       <div className="px-3 pb-6 space-y-4 max-w-3xl mx-auto">
         {msg && <p role="status" className="alert bg-green-50 border-green-200 text-green-800 text-lg">{msg}</p>}
@@ -49,7 +49,7 @@ export default function Menu() {
                   <li key={r.id}>
                     <button className={`w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left hover:bg-orange-50/60 active:bg-orange-50 ${r.active ? "" : "opacity-60"}`}
                       onClick={() => setEditing({ ...r, gst_rate: Number(r.gst_rate ?? 0) })}>
-                      <span className={`size-11 shrink-0 rounded-2xl grid place-items-center text-xl border ${COLORS[r.category]} ${r.active ? "" : "grayscale"}`} aria-hidden>{EMOJI[r.category]}</span>
+                      <span className={`size-11 shrink-0 rounded-xl grid place-items-center text-xl border ${COLORS[r.category]} ${r.active ? "" : "grayscale"}`} aria-hidden>{EMOJI[r.category]}</span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-lg font-semibold truncate">{nameIn(lang, r)}</span>
                         <span className="block text-sm text-neutral-500 truncate">{nameIn(other, r)}</span>

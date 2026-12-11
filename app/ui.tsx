@@ -31,18 +31,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
   if (state === "out") return <Login />;
   if (state === "recovery") return <SetPassword onDone={() => { recovery.active = false; setState("in"); }} />;
   return (
-    <>
+    <div className="flex-1 flex flex-col md:flex-row min-h-0">
       <Nav />
-      <main className="flex-1 flex flex-col min-h-0">{children}</main>
-    </>
+      <main className="flex-1 flex flex-col min-h-0 min-w-0">{children}</main>
+    </div>
   );
 }
 
 const LINKS: [string, Key, string][] = [["/", "navBilling", "🧾"], ["/bills", "navHistory", "📜"], ["/report", "navReport", "📊"], ["/menu", "navMenu", "📋"]];
 
-/** Top bar (shop, status, language, logout) + page tabs: a bottom tab bar on phones, a tab strip on wider screens. */
+/** Computers and tablets: brick-red side menu. Phones: top bar + bottom tabs. */
 function Nav() {
-  const { lang, t } = useLang();
+  const { t } = useLang();
   const path = usePathname();
   const router = useRouter();
   const [pending, setPending] = useState(0);
@@ -53,27 +53,47 @@ function Nav() {
     const timer = setInterval(tick, 2000);
     return () => clearInterval(timer);
   }, []);
+  const logout = () => { router.replace("/"); supabase.auth.signOut(); };
+  const status = (
+    <>
+      {!online && <span className="bg-red-600 text-white rounded-md px-2 py-0.5 text-sm">{t("offline")}</span>}
+      {pending > 0 && <span className="bg-yellow-300 text-black rounded-md px-2 py-0.5 text-sm">{pending} {t("notSynced")}</span>}
+    </>
+  );
   return (
     <>
-      <header className="no-print flex items-center gap-2 bg-linear-to-r from-orange-600 via-orange-700 to-red-800 text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0 shadow-md">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon-192.png" alt="" className="size-9 rounded-xl shadow ring-2 ring-white/40 shrink-0" />
-        <span className="min-w-0 leading-tight"><span className="block font-bold text-lg truncate tracking-wide">{SHOP.name}</span>
-          <span className="block text-xs text-orange-100 truncate">{new Date().toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long" })}</span></span>
-        <span className="ml-auto flex gap-1 text-sm whitespace-nowrap">
-          {!online && <span className="bg-red-600 rounded px-2 py-1">{t("offline")}</span>}
-          {pending > 0 && <span className="bg-yellow-400 text-black rounded px-2 py-1">{pending} {t("notSynced")}</span>}
-        </span>
-        <LangSwitch className="border-white/70 shrink-0" />
-        <button className="text-sm underline px-1 shrink-0" onClick={() => { router.replace("/"); supabase.auth.signOut(); }}>{t("logout")}</button>
-      </header>
-      <nav className="no-print order-last md:order-none shrink-0 grid grid-cols-4 bg-white/95 backdrop-blur shadow-[0_-4px_16px_rgba(194,65,12,0.08)] md:shadow-sm border-t md:border-t-0 md:border-b border-orange-200 pb-[env(safe-area-inset-bottom)] md:flex md:gap-1 md:px-2">
+      {/* Side menu */}
+      <aside className="no-print hidden md:flex w-36 shrink-0 flex-col bg-[#a3330f] text-white py-5 px-3 gap-1">
+        <div className="text-xl font-bold leading-tight text-center break-words">{SHOP.name}</div>
+        <div className="flex flex-col items-center gap-1 mt-1 mb-4">{status}</div>
         {LINKS.map(([href, key, icon]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
-              className={`flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 py-1.5 md:py-2 md:px-4 text-xs md:text-base ${on ? "text-orange-800 font-bold md:border-b-4 md:border-orange-700" : "text-neutral-600"}`}>
-              <span className={`text-2xl md:text-lg leading-none px-5 py-1 md:p-0 rounded-full transition ${on ? "bg-orange-100 md:bg-transparent scale-110" : ""}`} aria-hidden>{icon}</span>
+              className={`flex flex-col items-center gap-0.5 rounded-xl py-3 font-semibold transition ${on ? "bg-white text-[#a3330f] shadow" : "text-white/90 hover:bg-white/10"}`}>
+              <span className="text-2xl leading-none" aria-hidden>{icon}</span>{t(key)}
+            </Link>
+          );
+        })}
+        <LangSwitch className="mt-auto border-white/70 py-2" />
+        <button className="py-3 rounded-xl font-semibold text-white/90 hover:bg-white/10" onClick={logout}>⎋ {t("logout")}</button>
+      </aside>
+
+      {/* Phones: top bar */}
+      <header className="no-print md:hidden flex items-center gap-2 bg-[#a3330f] text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
+        <span className="min-w-0 text-2xl font-bold truncate">{SHOP.name}</span>
+        <span className="ml-auto flex gap-1 whitespace-nowrap">{status}</span>
+        <LangSwitch className="border-white/70 shrink-0" />
+        <button className="text-sm underline px-1 shrink-0" onClick={logout}>{t("logout")}</button>
+      </header>
+      {/* Phones: bottom tabs */}
+      <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-4 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
+        {LINKS.map(([href, key, icon]) => {
+          const on = path === href;
+          return (
+            <Link key={href} href={href} aria-current={on ? "page" : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-[#a3330f] font-bold" : "text-stone-500"}`}>
+              <span className={`text-2xl leading-none px-5 py-1 rounded-full transition ${on ? "bg-orange-100" : ""}`} aria-hidden>{icon}</span>
               {t(key)}
             </Link>
           );
@@ -183,7 +203,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   const { t } = useLang();
   return (
     <div className="no-print fixed inset-0 bg-stone-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-3 z-10" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="rise bg-[#fffdf9] rounded-t-3xl sm:rounded-3xl shadow-2xl p-4 pt-2 sm:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="rise bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl p-4 pt-2 sm:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="sm:hidden mx-auto h-1.5 w-12 rounded-full bg-stone-300" aria-hidden />
         <div className="flex justify-between items-center gap-2">
           <h2 className="text-2xl font-bold min-w-0">{title}</h2>

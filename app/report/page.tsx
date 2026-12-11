@@ -59,7 +59,7 @@ export default function Report() {
   const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
   const card = (icon: string, tint: string, label: string, v: string) => (
     <div className="card p-3 flex items-center gap-3">
-      <span className={`size-11 shrink-0 rounded-2xl grid place-items-center text-xl ${tint}`} aria-hidden>{icon}</span>
+      <span className={`size-11 shrink-0 rounded-xl grid place-items-center text-xl ${tint}`} aria-hidden>{icon}</span>
       <span className="min-w-0"><span className="block label leading-tight">{label}</span><span className="block text-2xl font-bold">{v}</span></span>
     </div>
   );
@@ -93,7 +93,7 @@ export default function Report() {
       {state === "loading" && <p className="text-neutral-500">{t("loading")}</p>}
       {state === "offline" && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
       {r.pending > 0 && <p className="alert bg-yellow-50 border-yellow-300">{r.pending} {t("pendingIncluded")}</p>}
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-orange-500 via-orange-600 to-red-700 text-white p-5 shadow-lg shadow-orange-900/20">
+      <div className="relative overflow-hidden rounded-xl bg-[#a3330f] text-white p-5">
         <span className="absolute -right-8 -top-8 size-32 rounded-full bg-white/10" aria-hidden />
         <div className="label text-orange-100 relative">📈 {t("sales")}</div>
         <div className="text-5xl font-bold relative">{inr(r.total)}</div>
@@ -148,7 +148,7 @@ export default function Report() {
                 <span className="font-semibold">{label(p.period)}</span>
                 <span className="whitespace-nowrap"><span className="text-neutral-500">🧾 {p.bills}</span> · <b>₹{p.total}</b></span>
               </div>
-              <div className="h-2.5 rounded-full bg-orange-100 mt-1"><div className="h-2.5 rounded-full bg-linear-to-r from-orange-400 to-red-600" style={{ width: `${(p.total / Math.max(...periods.map((x) => x.total), 1)) * 100}%` }} /></div>
+              <div className="h-2.5 rounded-full bg-orange-100 mt-1"><div className="h-2.5 rounded-full bg-orange-700" style={{ width: `${(p.total / Math.max(...periods.map((x) => x.total), 1)) * 100}%` }} /></div>
             </button>
           ))}
         </section>
@@ -174,7 +174,7 @@ function MostSold({ items }: { items: ItemSale[] }) {
                 <span className="font-semibold">{["🥇", "🥈", "🥉"][n] ?? `${n + 1}.`} {nameIn(lang, { name_en: i.name, name_mr: i.name_mr })}</span>
                 <span className="whitespace-nowrap"><span className="text-neutral-500">{i.unit === "250g" ? qtyLabel("250g", i.qty) : `× ${i.qty}`}</span> · <b>₹{i.amount}</b></span>
               </div>
-              <div className="h-2.5 rounded-full bg-orange-100 mt-1"><div className="h-2.5 rounded-full bg-linear-to-r from-orange-400 to-red-600" style={{ width: `${(i.amount / top) * 100}%` }} /></div>
+              <div className="h-2.5 rounded-full bg-orange-100 mt-1"><div className="h-2.5 rounded-full bg-orange-700" style={{ width: `${(i.amount / top) * 100}%` }} /></div>
             </li>
           ))}
         </ol>}
