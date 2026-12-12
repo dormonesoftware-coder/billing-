@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { EDIT_KEY, Modal, SectionIcon, TONE, Receipt, SECTIONS, UpiQr, whatsappLink } from "./ui";
+import { EDIT_KEY, Modal, SectionIcon, Receipt, UpiQr, toneOf, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 
 
@@ -60,7 +60,8 @@ export default function Billing() {
 
   const [query, setQuery] = useState("");
   const found = menu.filter((p) => matches(query, p));
-  const cats = SECTIONS.filter((cat) => found.some((p) => p.category === cat)); // sections that have items to show
+  const [sections] = useSections(menu);
+  const cats = sections.filter((s) => found.some((p) => p.category === s.id)); // sections that have items to show
   const money = billMoney(cart, chargesGst(SHOP)); // prices include GST; shown when the shop charges it
   const total = money.total;
   const q = qtyByUnit(cart);
@@ -127,7 +128,7 @@ export default function Billing() {
   const best = query ? [] : top.map((n) => menu.find((p) => p.name_en === n)).filter((p): p is Product => !!p).slice(0, 6);
   const groups: [string, string, Product[]][] = [
     ...(best.length ? [["top", t("mostSold"), best] as [string, string, Product[]]] : []),
-    ...cats.map((c) => [c, t(c), found.filter((p) => p.category === c)] as [string, string, Product[]])];
+    ...cats.map((s) => [s.id, nameIn(lang, s), found.filter((p) => p.category === s.id)] as [string, string, Product[]])];
   const shown = groups.some((g) => g[0] === active) ? active : groups[0]?.[0];
   function jump(id: string) {
     const s = document.getElementById(`sec-${id}`);
@@ -144,7 +145,7 @@ export default function Billing() {
   }
   const tile = (p: Product) => {
     const n = inCart.get(p.id);
-    const tone = TONE[p.category];
+    const tone = toneOf(p.category);
     return (
       <div key={p.id} className="relative flex">
       <button {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
@@ -184,7 +185,7 @@ export default function Billing() {
             <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0" role="group" aria-label={t("section")}>
               {groups.map(([id, label]) => (
                 <button key={id} id={`chip-${id}`} type="button" className="chip pl-2" aria-pressed={shown === id} onClick={() => jump(id)}>
-                  <span className={`size-8 rounded-full grid place-items-center ${shown === id ? "bg-white/20" : id === "top" ? "bg-yellow-100 text-yellow-700" : TONE[id as keyof typeof TONE].icon}`}><SectionIcon id={id} /></span>{label}
+                  <span className={`size-8 rounded-full grid place-items-center ${shown === id ? "bg-white/20" : id === "top" ? "bg-yellow-100 text-yellow-700" : toneOf(id).icon}`}><SectionIcon id={id} /></span>{label}
                 </button>
               ))}
             </div>
@@ -195,7 +196,7 @@ export default function Billing() {
           {groups.map(([id, label, items]) => (
             <div key={id} id={`sec-${id}`}>
               <h2 className="flex items-center gap-2 text-lg font-bold mb-2 text-stone-800">
-                <span className={`size-8 rounded-lg grid place-items-center ${id === "top" ? "bg-yellow-100 text-yellow-700" : TONE[id as keyof typeof TONE].icon}`}><SectionIcon id={id} /></span>{label}
+                <span className={`size-8 rounded-lg grid place-items-center ${id === "top" ? "bg-yellow-100 text-yellow-700" : toneOf(id).icon}`}><SectionIcon id={id} /></span>{label}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3">{items.map(tile)}</div>
             </div>

@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { GSTIN_RE, chargesGst, matches, type Product, type Shop } from "@/lib/bill";
+import { GSTIN_RE, chargesGst, matches, type Product, type Section, type Shop } from "@/lib/bill";
 import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { COLORS, Modal, SECTIONS, SectionIcon, TONE } from "../ui";
-import { toEnglish, toMarathi } from "@/lib/translit";
+import { Modal, SectionIcon, toneOf, useSections } from "../ui";
+import { bothNames, toEnglish, toMarathi } from "@/lib/translit";
 
 type Draft = Omit<Product, "id"> & { id?: number };
 const blank: Draft = { name_en: "", name_mr: "", category: "mithai", unit: "250g", price: 0, active: true, sort: 100, gst_rate: 5 };
@@ -23,6 +23,7 @@ export default function Menu() {
     reload();
   }, []);
 
+  const [sections, reloadSections] = useSections(rows);
   const found = rows.filter((r) => matches(query, r));
   const done = (text: string) => { setEditing(null); setMsg(text); reload(); };
   const other = lang === "en" ? "mr" : "en";
@@ -39,17 +40,17 @@ export default function Menu() {
         <GstSwitch key={shopRev} onNeedGstin={() => setWantGst(true)} />
         <ShopForm wantGst={wantGst} onSaved={() => { setWantGst(false); setShopRev((n) => n + 1); }} />
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
-        {SECTIONS.map((cat) => {
-          const items = found.filter((r) => r.category === cat);
+        {sections.map((s) => {
+          const items = found.filter((r) => r.category === s.id);
           return items.length > 0 && (
-            <section key={cat} className="space-y-2">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-stone-800"><span className={`size-8 rounded-lg grid place-items-center ${TONE[cat].icon}`}><SectionIcon id={cat} /></span>{t(cat)} <span className="text-sm rounded-full bg-stone-200 px-2.5">{items.length}</span></h2>
+            <section key={s.id} className="space-y-2">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-stone-800"><span className={`size-8 rounded-lg grid place-items-center ${toneOf(s.id).icon}`}><SectionIcon id={s.id} /></span>{nameIn(lang, s)} <span className="text-sm rounded-full bg-stone-200 px-2.5">{items.length}</span></h2>
               <ul className="card divide-y divide-stone-100 overflow-hidden">
                 {items.map((r) => (
                   <li key={r.id}>
                     <button className={`w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left hover:bg-orange-50/60 active:bg-orange-50 ${r.active ? "" : "opacity-60"}`}
                       onClick={() => setEditing({ ...r, gst_rate: Number(r.gst_rate ?? 0) })}>
-                      <span className={`size-11 shrink-0 rounded-xl grid place-items-center ${TONE[r.category].icon} ${r.active ? "" : "grayscale opacity-60"}`} aria-hidden><SectionIcon id={r.category} className="size-6" /></span>
+                      <span className={`size-11 shrink-0 rounded-xl grid place-items-center ${toneOf(r.category).icon} ${r.active ? "" : "grayscale opacity-60"}`} aria-hidden><SectionIcon id={r.category} className="size-6" /></span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-lg font-semibold truncate">{nameIn(lang, r)}</span>
                         <span className="block text-sm text-neutral-500 truncate">{nameIn(other, r)}</span>
@@ -67,13 +68,15 @@ export default function Menu() {
           );
         })}
       </div>
-      {editing && <ItemSheet item={editing} onClose={() => setEditing(null)} onDone={done} />}
+      {editing && <ItemSheet item={editing} sections={sections} reloadSections={reloadSections} isEmpty={(id) => !rows.some((r) => r.category === id)} onClose={() => setEditing(null)} onDone={done} />}
     </div>
   );
 }
 
 /** Edit, add or delete one menu item: labelled fields and big buttons instead of a crowded row. */
-function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void; onDone: (msg: string) => void }) {
+function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }: {
+  item: Draft; sections: Section[]; reloadSections: () => Promise<Section[]>; isEmpty: (id: string) => boolean; onClose: () => void; onDone: (msg: string) => void;
+}) {
   const { lang, t } = useLang();
   const [r, setR] = useState(item);
   const [err, setErr] = useState("");
@@ -117,6 +120,27 @@ function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void
       )}
     </div>
   );
+  // ---- Sections: pick one, add a new one, or take away one nobody uses. ----
+  const [naming, setNaming] = useState<string | null>(null); // the new section's name while it is typed
+  async function addSection() {
+    const n = naming?.trim();
+    if (!n || busy) return;
+    const same = sections.find((s) => [s.name_en, s.name_mr].some((x) => x?.trim().toLowerCase() === n.toLowerCase()));
+    if (same) { set({ category: same.id }); return setNaming(null); }
+    setBusy(true); setErr("");
+    const { data, error } = await supabase.from("menu_sections").insert(await bothNames(n)).select("id").single();
+    if (!error) await reloadSections();
+    setBusy(false);
+    if (error) return setErr(t("notSaved") + why(error.message));
+    setR((x) => ({ ...x, category: data.id })); setNaming(null);
+  }
+  async function dropSection(id: string) {
+    setBusy(true); setErr("");
+    const { error } = await supabase.from("menu_sections").delete().eq("id", id);
+    if (!error) await reloadSections();
+    setBusy(false);
+    if (error) setErr(t("notDeleted") + why(error.message)); else setR((x) => ({ ...x, category: "nashta" }));
+  }
   const why = (m: string) => (/fetch|network/i.test(m) ? t("noNet") : m);
   const pick = "btn flex-1 px-1 min-h-12 text-base";
   const on = "bg-green-700 border-green-700 text-white";
@@ -169,12 +193,27 @@ function ItemSheet({ item, onClose, onDone }: { item: Draft; onClose: () => void
         </div>
         <div>
           <span className="font-bold">{t("section")}</span>
-          <div className="flex gap-2" role="group" aria-label={t("section")}>
-            {SECTIONS.map((c) => (
-              <button key={c} type="button" aria-pressed={r.category === c} onClick={() => set({ category: c })}
-                className={`${pick} ${COLORS[c]} ${r.category === c ? "ring-4 ring-green-700" : ""}`}>{r.category === c ? "✓ " : ""}{t(c)}</button>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("section")}>
+            {sections.map(({ id, ...s }) => (
+              <button key={id} type="button" aria-pressed={r.category === id} onClick={() => set({ category: id })}
+                className={`${pick} leading-tight ${toneOf(id).tile} ${r.category === id ? "ring-4 ring-green-700" : ""}`}>{r.category === id ? "✓ " : ""}{nameIn(lang, s)}</button>
             ))}
+            {naming === null && <button type="button" className={`${pick} leading-tight border-dashed border-2 border-green-700 text-green-800`} onClick={() => setNaming("")}>＋ {t("newSection")}</button>}
           </div>
+          {naming !== null && (
+            <div className="mt-2 rounded-xl border-2 border-green-700 bg-green-50 p-3 space-y-2">
+              <label className="block"><span className="font-semibold">{t("sectionName")}</span>
+                <input className="inp" autoFocus maxLength={30} value={naming} onChange={(e) => setNaming(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSection(); } }} /></label>
+              <div className="flex gap-2">
+                <button type="button" className="btn flex-1" onClick={() => setNaming(null)}>{t("close")}</button>
+                <button type="button" className="btn btn-primary flex-1" disabled={busy || !naming.trim()} onClick={addSection}>＋ {t("addIt")}</button>
+              </div>
+            </div>
+          )}
+          {/^s\d+$/.test(r.category) && isEmpty(r.category) && naming === null && (
+            <button type="button" className="min-h-11 text-red-700 font-semibold underline underline-offset-4" disabled={busy} onClick={() => dropSection(r.category)}>🗑 {t("deleteSection")}</button>
+          )}
         </div>
         <div>
           <span className="font-bold">{t("gstPct")}</span>

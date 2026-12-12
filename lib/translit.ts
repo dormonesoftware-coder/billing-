@@ -50,6 +50,9 @@ export function roman(w: string) {
   return s.map((x) => x.c + x.v).join("");
 }
 
+/** One typed name is enough: the other language is filled in. */
+export const bothNames = async (n: string) => (/[ऀ-ॿ]/.test(n) ? { name_mr: n, name_en: await toEnglish(n) } : { name_en: n, name_mr: (await toMarathi(n))[0] ?? null });
+
 /** Run: node --experimental-strip-types lib/translit.ts */
 export function selfCheck() {
   const eq = (a: string, b: string) => { if (a !== b) throw new Error(`${a} !== ${b}`); };

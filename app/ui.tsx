@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { SHOP, flushExpenses, flushQueue, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
-import { billGst, chargesGst, qtyLabel, rs, type Bill } from "@/lib/bill";
+import { SHOP, cachedSections, flushExpenses, flushQueue, loadSections, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
+import { billGst, chargesGst, qtyLabel, rs, type Bill, type Product, type Section } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
 import { LangSwitch, Login, SetPassword } from "./login";
 
@@ -123,23 +123,38 @@ function Nav() {
 /** What the bill is called by law: Tax Invoice (regular GST), Bill of Supply (composition), else a plain cash memo. */
 /** History → Billing hand-over of the bill to edit (this tab only). */
 export const EDIT_KEY = "edit-bill";
-export const SECTIONS = ["nashta", "farsan", "mithai"] as const;
+/** Menu sections in order. A product whose section this device does not know yet shows under "Other", never nowhere. */
+export function useSections(products: Product[]): [Section[], () => Promise<Section[]>] {
+  const { t } = useLang();
+  const [list, setList] = useState<Section[]>([]);
+  const reload = useCallback(() => loadSections().then((s) => { setList(s); return s; }), []);
+  useEffect(() => { Promise.resolve().then(() => setList(cachedSections())); reload(); }, [reload]);
+  const unknown = [...new Set(products.map((p) => p.category))].filter((c) => list.length > 0 && !list.some((s) => s.id === c));
+  return [[...list, ...unknown.map((id) => ({ id, name_en: t("otherSection"), name_mr: t("otherSection") }))], reload];
+}
 /** Section colours: light shades of the brick-red theme; `on` is the dark shade a picked tile turns. */
-export const TONE = {
+const TONE: Record<string, { tile: string; on: string; icon: string; ink: string }> = {
   nashta: { tile: "bg-[#fbe4dc] border-[#f0c2b0]", on: "bg-[#b5461f] border-[#93360f]", icon: "bg-[#f6cdbd] text-[#a3330f]", ink: "text-[#a3330f]" },
   farsan: { tile: "bg-[#fdebd0] border-[#f3cd96]", on: "bg-[#c2621a] border-[#9c4c0d]", icon: "bg-[#f9d9a8] text-[#b45309]", ink: "text-[#b45309]" },
   mithai: { tile: "bg-[#f8dbe8] border-[#eab3cc]", on: "bg-[#ad2b5d] border-[#8a1d47]", icon: "bg-[#f1c0d6] text-[#9d174d]", ink: "text-[#9d174d]" },
 };
-export const COLORS = { nashta: TONE.nashta.tile, farsan: TONE.farsan.tile, mithai: TONE.mithai.tile };
+/** Sections added by the owner take these in turn (s1, s2, …). */
+const MORE = [
+  { tile: "bg-[#e3f0dc] border-[#bcd9ad]", on: "bg-[#47762f] border-[#355c22]", icon: "bg-[#cde4c0] text-[#3f6b29]", ink: "text-[#3f6b29]" },
+  { tile: "bg-[#dcebf3] border-[#b0d0e1]", on: "bg-[#2b6a8a] border-[#1f526c]", icon: "bg-[#c0dcea] text-[#245d7a]", ink: "text-[#245d7a]" },
+  { tile: "bg-[#e9e1f4] border-[#cbbbe3]", on: "bg-[#6b4a9c] border-[#54387d]", icon: "bg-[#d8caeb] text-[#5d3f8a]", ink: "text-[#5d3f8a]" },
+  { tile: "bg-[#f5edc6] border-[#e0d08a]", on: "bg-[#7d6710] border-[#62500a]", icon: "bg-[#eadd9b] text-[#6b580c]", ink: "text-[#6b580c]" },
+];
+export const toneOf = (id: string) => TONE[id] ?? MORE[((parseInt(id.slice(1)) || 1) - 1) % MORE.length];
 
-/** Line icons for the sections: a star, a steaming bowl, a chakli spiral, a wrapped sweet. */
+/** Line icons for the sections: a star, a steaming bowl, a chakli spiral, a wrapped sweet; a covered dish for added ones. */
 export function SectionIcon({ id, className = "size-5" }: { id: string; className?: string }) {
   const d = {
     top: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
     nashta: "M3 12h18a9 9 0 0 1-18 0zM8 9c0-1.5 1.2-1.5 1.2-3S8 4.5 8 3M12 9c0-1.5 1.2-1.5 1.2-3S12 4.5 12 3M16 9c0-1.5 1.2-1.5 1.2-3S16 4.5 16 3",
     farsan: "M12 12a1 1 0 0 1 2 0a3 3 0 0 1-6 0a5 5 0 0 1 10 0a7 7 0 0 1-14 0a9 9 0 0 1 9-9",
     mithai: "M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M8 12L3.5 8.5v7zM16 12l4.5-3.5v7zM10.5 10.5l3 3",
-  }[id] ?? "";
+  }[id] ?? "M3 17h18M5 17a7 7 0 0 1 14 0M12 10V8M10.5 8h3M4 20h16";
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />

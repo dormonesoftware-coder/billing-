@@ -1,6 +1,6 @@
 "use client";
 import { createClient } from "@supabase/supabase-js";
-import { chargesGst, summarize, type Bill, type GstRow, type Line, type Product, type Shop } from "./bill";
+import { chargesGst, summarize, type Bill, type GstRow, type Line, type Product, type Shop, type Section } from "./bill";
 import { merge, type Expense, type ExpenseItem } from "./expense";
 
 // NEXT_PUBLIC_ values are baked in at build time, so they must exist when `next build` runs (e.g. on Vercel).
@@ -78,6 +78,16 @@ export async function loadMenu(includeHidden = false): Promise<Product[]> {
     return data as Product[];
   }
   return cachedMenu();
+}
+
+const CKEY = "sections-cache";
+const FIRST: Section[] = [{ id: "nashta", name_en: "Snacks", name_mr: "नाश्ता" }, { id: "farsan", name_en: "Farsan", name_mr: "फरसाण" }, { id: "mithai", name_en: "Sweets", name_mr: "मिठाई" }];
+export const cachedSections = (): Section[] => JSON.parse(localStorage.getItem(CKEY) ?? "null") ?? FIRST;
+/** Menu sections in order, falling back to the last copy so billing works offline. */
+export async function loadSections(): Promise<Section[]> {
+  const { data } = await supabase.from("menu_sections").select("id, name_en, name_mr").order("sort").order("created_at");
+  if (data?.length) localStorage.setItem(CKEY, JSON.stringify(data));
+  return cachedSections();
 }
 
 /** yyyy-mm-dd in this device's local time (the shop's day). */

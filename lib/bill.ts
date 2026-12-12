@@ -1,9 +1,11 @@
 export type Unit = "plate" | "piece" | "250g";
 export type Product = {
   id: number; name_en: string; name_mr: string | null;
-  category: "nashta" | "farsan" | "mithai"; unit: Unit; price: number; active: boolean; sort: number;
+  category: string; unit: Unit; price: number; active: boolean; sort: number;
   gst_rate: number; // percent, already included in price
 };
+/** A menu section; the owner can add more. */
+export type Section = { id: string; name_en: string; name_mr: string | null };
 export type Line = { product_id: number; name: string; name_mr?: string | null; unit: Unit; qty: number; rate: number; amount: number; gst_rate?: number };
 export type OrderType = "dine_in" | "takeaway";
 export type Bill = {
