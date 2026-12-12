@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { matches } from "@/lib/bill";
-import { cachedExpenseItems, cachedExpenses, keepExpenseItems, loadExpenseItems, loadExpenses, localDay, saveExpenses, supabase } from "@/lib/db";
+import { cachedExpenseItems, cachedExpenses, keepExpenseItems, loadExpenseItems, loadExpenses, saveExpenses, supabase } from "@/lib/db";
 import { UNITS, dues, merge, qtyInput, recentBuys, recentItems, totalsFor, type Due, type Expense, type ExpenseItem, type Method, type Unit } from "@/lib/expense";
 import { nameIn, useLang, type Key } from "@/lib/i18n";
 import { toEnglish, toMarathi } from "@/lib/translit";
@@ -57,6 +57,8 @@ export default function Expenses() {
   const days: [string, Expense[]][] = []; // the rows on screen, day by day
   for (const e of found.slice(0, limit)) { if (days[days.length - 1]?.[0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
 
+  const srNo = new Map(found.map((e, n) => [e.id, n + 1]));
+
   /** Keeps the entries, shows them at once, and offers Undo. `list` may be new entries or corrected ones. */
   function keep(list: Expense[], text: string, undo: Expense[]) {
     saveExpenses(list);
@@ -97,34 +99,36 @@ export default function Expenses() {
         <div className="card py-10 px-4 text-center text-stone-500"><div className="text-5xl" aria-hidden>{query ? "🔍" : "🧺"}</div>
           <p className="text-lg mt-2">{loaded !== a + b ? t("loading") : query ? `${t("noExpenseFound")} “${query}”` : t("noExpenses")}</p></div>
       )}
-      {days.map(([d, es]) => (
-        <div key={d} className="space-y-2">
-          {p.mode !== "day" && (
-            <button className="w-full flex justify-between items-baseline px-1 pt-2 font-bold text-stone-700" onClick={() => p.open(d)}>
-              <span>{periodLabel(d, lang)} <span className="text-stone-400" aria-hidden>›</span></span>{!query && <span>{inr(totalsFor(rows, d).total)}</span>}
-            </button>
-          )}
-          <ul className="card overflow-hidden divide-y divide-stone-100">
-            {es.map((e) => (
-              <li key={e.id}>
-                <button className="w-full min-h-18 px-3 py-2 flex items-center gap-3 text-left hover:bg-orange-50/60 active:bg-orange-50" onClick={() => openEntry(e)}>
-                  <span className="size-12 shrink-0 rounded-xl bg-orange-50 border border-orange-100 grid place-items-center text-2xl" aria-hidden>{iconOf(e.item_id)}</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-lg font-semibold leading-tight">{nameIn(lang, e)}</span>
-                    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone-500">
-                      <span className={`rounded-full px-2 font-bold ${PILL[e.method]}`}>{methodName(e.method, t)}</span>
-                      {e.qty && <b className="text-stone-800">{qtyOf(e, t)}</b>}
-                      {e.kind === "pay" ? t("creditPaid") : localDay(e.created_at) === e.day && new Date(e.created_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
-                    </span>
-                  </span>
-                  <span className="text-xl font-bold">{inr(e.amount)}</span>
-                  <span className="text-2xl text-stone-300" aria-hidden>›</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {found.length > 0 && (
+        <table className="card w-full overflow-hidden border-separate border-spacing-0">
+          <thead className="bg-[#a3330f] text-white">
+            <tr>
+              <th scope="col" className="w-12 py-3 pl-2 text-sm leading-tight">{t("srNo")}</th>
+              <th scope="col" className="py-3 px-2 text-left">{t("itemCol")}</th>
+              <th scope="col" className="py-3 px-2 text-right">{t("qtyOf")}</th>
+              <th scope="col" className="py-3 pl-2 pr-3 text-right">{t("amount")}</th>
+            </tr>
+          </thead>
+          {days.map(([d, es]) => (
+            <tbody key={d}>
+              {p.mode !== "day" && (
+                <tr className="bg-orange-50 text-[#a3330f] cursor-pointer" onClick={() => p.open(d)}>
+                  <th scope="rowgroup" colSpan={3} className="px-3 py-2 text-left"><button>📅 {periodLabel(d, lang)} <span aria-hidden>›</span></button></th>
+                  <td className="pl-2 pr-3 text-right font-bold">{!query && inr(totalsFor(rows, d).total)}</td>
+                </tr>
+              )}
+              {es.map((e) => (
+                <tr key={e.id} className="cursor-pointer hover:bg-orange-50/60 active:bg-orange-50 [&>td]:border-t [&>td]:border-stone-200 [&>td]:py-2.5" onClick={() => openEntry(e)}>
+                  <td className="pl-2 text-center text-stone-500">{srNo.get(e.id)}</td>
+                  <td className="px-2"><button className="text-left text-lg font-semibold leading-tight">{nameIn(lang, e)}</button>{e.kind === "pay" && <span className="block text-sm text-stone-500">{t("creditPaid")}</span>}</td>
+                  <td className="px-2 text-right font-semibold">{qtyOf(e, t) || <span className="text-stone-400">–</span>}</td>
+                  <td className="pl-2 pr-3 text-right whitespace-nowrap"><b className="block text-lg leading-tight">{inr(e.amount)}</b><span className={`inline-block rounded-full px-2 text-xs font-bold ${PILL[e.method]}`}>{methodName(e.method, t)}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      )}
       {found.length > limit && <button className="btn w-full" onClick={() => setLimit(limit + PAGE)}>{t("showMore")}</button>}
     </section>
   );

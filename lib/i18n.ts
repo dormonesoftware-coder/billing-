@@ -230,6 +230,8 @@ const S = {
   amountRs: ["Amount ₹", "रक्कम ₹"],
   lastPaid: ["Last", "मागील"],
   noExpenses: ["No expenses here yet.", "इथे अजून खर्च जोडला नाही."],
+  srNo: ["Sr. no.", "अ. क्र."],
+  itemCol: ["Item", "वस्तू"],
   qtyOf: ["Quantity", "किती"],
   unitOf: ["Counted in", "मोजमाप"],
   u_none: ["No quantity", "मोजमाप नाही"],
