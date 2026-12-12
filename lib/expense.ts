@@ -1,0 +1,55 @@
+export type Method = "cash" | "phonepe" | "credit";
+export type ExpenseItem = { id: number; name_en: string; name_mr: string | null; icon: string; amount: number; ask: boolean; daily: boolean; active: boolean; sort: number };
+/** kind "pay" settles earlier credit: money goes out, but it is not a new expense. */
+export type Expense = { id: string; item_id: number; name: string; name_mr: string | null; kind: "buy" | "pay"; method: Method; amount: number; day: string; created_at: string; removed: boolean };
+
+/** Joins lists of entries; the same id in a later list wins. Newest first. */
+export function merge(...lists: Expense[][]): Expense[] {
+  const m = new Map<string, Expense>();
+  for (const l of lists) for (const e of l) m.set(e.id, e);
+  return [...m.values()].sort((a, b) => b.day.localeCompare(a.day) || Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
+/** One day's spending: total and how it was paid. Old credit paid back is kept apart, so nothing counts twice. */
+export function dayTotals(rows: Expense[], day: string) {
+  const r = { total: 0, cash: 0, phonepe: 0, credit: 0, settled: 0 };
+  for (const e of rows) {
+    if (e.day !== day || e.removed) continue;
+    if (e.kind === "pay") r.settled += e.amount;
+    else { r.total += e.amount; r[e.method] += e.amount; }
+  }
+  return r;
+}
+
+export type Due = { item_id: number; name: string; name_mr: string | null; due: number };
+/** What is still owed on each item: bought on credit minus paid back. Biggest first. `rows` newest first. */
+export function dues(rows: Expense[]): Due[] {
+  const m = new Map<number, Due>();
+  for (const e of rows) {
+    if (e.removed || (e.kind === "buy" && e.method !== "credit")) continue;
+    const d = m.get(e.item_id) ?? { item_id: e.item_id, name: e.name, name_mr: e.name_mr, due: 0 };
+    d.due += e.kind === "pay" ? -e.amount : e.amount;
+    m.set(e.item_id, d);
+  }
+  return [...m.values()].filter((d) => d.due !== 0).sort((a, b) => b.due - a.due);
+}
+
+/** The last few different prices paid for an item, newest first. `rows` newest first. */
+export const recentAmounts = (rows: Expense[], item_id: number, n = 3) =>
+  [...new Set(rows.filter((e) => e.item_id === item_id && e.kind === "buy" && !e.removed).map((e) => e.amount))].slice(0, n);
+
+/** Run: node --experimental-strip-types lib/expense.ts */
+export function selfCheck() {
+  const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m}: ${JSON.stringify(a)} !== ${JSON.stringify(b)}`); };
+  let n = 0;
+  const e = (p: Partial<Expense>): Expense => ({ id: `${++n}`, item_id: 1, name: "Gas", name_mr: null, kind: "buy", method: "cash", amount: 100, day: "2026-12-12", created_at: `2026-12-12T10:00:${String(n).padStart(2, "0")}Z`, removed: false, ...p });
+  const rows = merge([e({ amount: 2700 }), e({ amount: 5400, method: "credit" }), e({ amount: 900, method: "phonepe", item_id: 2 }),
+    e({ amount: 400, kind: "pay" }), e({ amount: 999, removed: true }), e({ amount: 2700, day: "2026-12-11" })]);
+  eq(dayTotals(rows, "2026-12-12"), { total: 9000, cash: 2700, phonepe: 900, credit: 5400, settled: 400 }, "day totals");
+  eq(dues(rows).map((d) => [d.item_id, d.due]), [[1, 5000]], "credit minus paid back");
+  eq(recentAmounts(rows, 1), [5400, 2700], "recent prices, no repeats");
+  eq(merge(rows, [{ ...rows[0], amount: 1 }]).find((x) => x.id === rows[0].id)?.amount, 1, "later copy wins");
+  eq(merge(rows)[5].day, "2026-12-11", "newest first");
+  console.log("expense selfCheck ok");
+}
+if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("expense.ts")) selfCheck();

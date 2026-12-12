@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { SHOP, flushQueue, loadShop, pendingBills, recovery, supabase } from "@/lib/db";
+import { SHOP, flushExpenses, flushQueue, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
 import { billGst, chargesGst, qtyLabel, rs, type Bill } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
 import { LangSwitch, Login, SetPassword } from "./login";
@@ -21,7 +21,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     };
     supabase.auth.getSession().then(({ data }) => apply(!!data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => apply(!!s));
-    const sync = () => flushQueue();
+    const sync = () => { flushQueue(); flushExpenses(); };
     window.addEventListener("online", sync);
     const timer = setInterval(sync, 30_000);
     sync();
@@ -38,7 +38,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const LINKS: [string, Key, string][] = [["/", "navBilling", "🧾"], ["/bills", "navHistory", "📜"], ["/report", "navReport", "📊"], ["/menu", "navMenu", "📋"]];
+const LINKS: [string, Key, string][] = [["/", "navBilling", "🧾"], ["/expenses", "navExpenses", "👛"], ["/bills", "navHistory", "📜"], ["/report", "navReport", "📊"], ["/menu", "navMenu", "📋"]];
 
 /** Computers and tablets: brick-red side menu. Phones: top bar + bottom tabs. */
 /** The shop's mark: a serving cloche on a cream-and-gold seal. */
@@ -63,7 +63,7 @@ function Nav() {
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(true);
   useEffect(() => {
-    const tick = () => { setPending(pendingBills().length); setOnline(navigator.onLine); };
+    const tick = () => { setPending(pendingBills().length + pendingExpenses().length); setOnline(navigator.onLine); };
     tick();
     const timer = setInterval(tick, 2000);
     return () => clearInterval(timer);
@@ -104,13 +104,13 @@ function Nav() {
         </button>
       </header>
       {/* Phones: bottom tabs */}
-      <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-4 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
+      <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-5 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
         {LINKS.map(([href, key, icon]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-[#a3330f] font-bold" : "text-stone-500"}`}>
-              <span className={`text-2xl leading-none px-5 py-1 rounded-full transition ${on ? "bg-orange-100" : ""}`} aria-hidden>{icon}</span>
+              <span className={`text-2xl leading-none px-4 py-1 rounded-full transition ${on ? "bg-orange-100" : ""}`} aria-hidden>{icon}</span>
               {t(key)}
             </Link>
           );

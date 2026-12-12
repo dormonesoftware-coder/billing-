@@ -1,6 +1,7 @@
 "use client";
 import { createClient } from "@supabase/supabase-js";
 import { chargesGst, summarize, type Bill, type GstRow, type Line, type Product, type Shop } from "./bill";
+import { merge, type Expense, type ExpenseItem } from "./expense";
 
 // NEXT_PUBLIC_ values are baked in at build time, so they must exist when `next build` runs (e.g. on Vercel).
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -157,4 +158,66 @@ export async function saveShop(s: Shop): Promise<string | undefined> {
   const { error } = await supabase.from("shop").update(s).eq("id", 1);
   if (!error) keep(s);
   return error?.message;
+}
+
+// ---- Expenses: same promise as bills. Every change (new, corrected, removed) waits on this device until Supabase has it. ----
+const EQKEY = "pending-expenses", EKEY = "expenses-cache", IKEY = "expense-items-cache";
+const read = <T,>(k: string): T[] => JSON.parse(localStorage.getItem(k) ?? "[]");
+export const pendingExpenses = () => read<Expense>(EQKEY);
+/** What this device knows right now: the last copy from the server plus unsent changes. */
+export const cachedExpenses = () => merge(read<Expense>(EKEY), pendingExpenses());
+export const cachedExpenseItems = () => read<ExpenseItem>(IKEY);
+export const keepExpenseItems = (items: ExpenseItem[]) => localStorage.setItem(IKEY, JSON.stringify(items));
+
+/** Saves new or changed entries on this device at once; sends them in the background. */
+export function saveExpenses(rows: Expense[]) {
+  localStorage.setItem(EQKEY, JSON.stringify(merge(pendingExpenses(), rows)));
+  flushExpenses();
+}
+
+let sendingExpenses = false;
+export async function flushExpenses() {
+  if (sendingExpenses || !navigator.onLine || !pendingExpenses().length) return;
+  sendingExpenses = true;
+  try {
+    if (!(await supabase.auth.getSession()).data.session) return; // sends after login
+    for (let batch = pendingExpenses(); batch.length; batch = pendingExpenses()) {
+      const { error } = await supabase.from("expenses").upsert(batch); // same id = same entry, so a retry is safe
+      if (error) { console.error("expense sync", error.message); return; } // retry later
+      const sent = new Set(batch.map((e) => JSON.stringify(e)));
+      localStorage.setItem(EKEY, JSON.stringify(merge(read<Expense>(EKEY), batch)));
+      localStorage.setItem(EQKEY, JSON.stringify(pendingExpenses().filter((e) => !sent.has(JSON.stringify(e))))); // changed meanwhile: send again
+    }
+  } finally {
+    sendingExpenses = false;
+  }
+}
+
+export async function loadExpenseItems() {
+  const { data, error } = await supabase.from("expense_items").select("*").order("sort").order("id");
+  if (data) keepExpenseItems(data as ExpenseItem[]);
+  return { items: (data as ExpenseItem[] | null) ?? cachedExpenseItems(), error: error?.message };
+}
+
+const COLS = "id, item_id, name, name_mr, kind, method, amount, day, created_at, removed";
+/** The last 4 weeks, the opened `day`, and everything bought on credit or paid back (for what is still owed). */
+export async function loadExpenses(day: string) {
+  await flushExpenses(); // send first, so the copy that comes back is up to date
+  const table = () => supabase.from("expenses").select(COLS).order("day", { ascending: false }).order("created_at", { ascending: false }).order("id");
+  // Supabase sends at most 1000 rows at a time; credit must be complete, so it is read page by page.
+  // ponytail: reads all credit history; sum it on the server if that ever gets slow.
+  const credit = async () => {
+    const all: Expense[] = [];
+    for (;;) {
+      const { data, error } = await table().or("method.eq.credit,kind.eq.pay").range(all.length, all.length + 999);
+      if (error) return { data: null, error };
+      all.push(...(data as Expense[]));
+      if (data.length < 1000) return { data: all, error: null };
+    }
+  };
+  const [recent, opened, owed] = await Promise.all([table().gte("day", localDay(new Date(Date.now() - 27 * 864e5))), table().eq("day", day), credit()]);
+  const error = recent.error ?? opened.error ?? owed.error;
+  if (error) return { rows: cachedExpenses(), error: error.message };
+  localStorage.setItem(EKEY, JSON.stringify(merge(recent.data as Expense[], opened.data as Expense[], owed.data!)));
+  return { rows: cachedExpenses() };
 }

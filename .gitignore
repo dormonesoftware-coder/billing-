@@ -43,3 +43,6 @@ next-env.d.ts
 
 # supabase cli cache
 supabase/.temp/
+
+# the shop's own names and prices: run once in Supabase, never in the public repo
+supabase/*.private.sql
