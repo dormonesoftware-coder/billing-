@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { chargesGst, qtyLabel, rs, summarize, type Bill, type GstRow, type ItemSale } from "@/lib/bill";
-import { SHOP, loadRange, localDay, type Period } from "@/lib/db";
+import { SHOP, loadRange, type Period } from "@/lib/db";
+import { PeriodPicker, periodLabel, shift, usePeriod } from "../period";
 
 // Adds paise-exact values: rows are already rounded to 2 decimals.
 const sumGst = (rows: GstRow[]) => {
@@ -10,31 +11,14 @@ const sumGst = (rows: GstRow[]) => {
 };
 import { nameIn, useLang } from "@/lib/i18n";
 
-type Mode = "day" | "month" | "year" | "range";
-/** Last day of a yyyy-mm month. */
-const monthEnd = (m: string) => localDay(new Date(+m.slice(0, 4), +m.slice(5, 7), 0));
-/** Moves a day / month / year value by n steps. */
-const shift = (mode: Mode, v: string, n: number) => {
-  const [y, m, d] = v.split("-").map(Number);
-  return mode === "day" ? localDay(new Date(y, m - 1, d + n))
-    : mode === "month" ? localDay(new Date(y, m - 1 + n, 1)).slice(0, 7) : String(y + n);
-};
-
 export default function Report() {
   const { lang, t } = useLang();
-  const today = localDay();
-  const [mode, setMode] = useState<Mode>("day");
-  const [day, setDay] = useState(today);
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [year, setYear] = useState(today.slice(0, 4));
-  const [from, setFrom] = useState(today.slice(0, 8) + "01");
-  const [to, setTo] = useState(today);
+  const p = usePeriod();
+  const { mode, date: day, a, b } = p;
   const [bills, setBills] = useState<Bill[]>([]);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [state, setState] = useState<"loading" | "ok" | "offline">("loading");
 
-  const [a, b] = mode === "day" ? [day, day] : mode === "month" ? [`${month}-01`, monthEnd(month)]
-    : mode === "year" ? [`${year}-01-01`, `${year}-12-31`] : from <= to ? [from, to] : [to, from];
   const unit = mode === "year" || Date.parse(b) - Date.parse(a) > 62 * 86_400_000 ? "month" : "day";
 
   useEffect(() => {
@@ -48,7 +32,7 @@ export default function Report() {
   }, [a, b, unit]);
 
   // Graph range: the 7 days up to the chosen day, else the chosen month / year / dates.
-  const [g0, g1] = mode === "day" ? [shift("day", day, -6), day] : [a, b];
+  const [g0, g1] = mode === "day" ? [shift(day, -6), day] : [a, b];
   const [week, setWeek] = useState<Period[]>([]);
   useEffect(() => {
     if (mode !== "day") return;
@@ -60,17 +44,12 @@ export default function Report() {
   const keys: string[] = [];
   for (let k = g0.slice(0, unit === "month" ? 7 : 10); k <= g1.slice(0, k.length); ) {
     keys.push(k);
-    k = unit === "month" ? shift("month", k, 1) : shift("day", k, 1);
+    k = shift(k, 1);
   }
   const graph = keys.map((k) => ({ key: k, total: got.get(k)?.total ?? 0, bills: got.get(k)?.bills ?? 0 }));
 
-  const value = { day, month, year }[mode as "day"];
-  const set = { day: setDay, month: setMonth, year: setYear }[mode as "day"];
-  const open = (p: string) => { if (p.length === 7) { setMonth(p); setMode("month"); } else { setDay(p); setMode("day"); } document.getElementById("report")?.scrollTo({ top: 0 }); };
-  const label = (p: string) => new Date(`${p.length === 7 ? p + "-01" : p}T00:00:00`).toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN",
-    p.length === 7 ? { month: "long", year: "numeric" } : { weekday: "short", day: "numeric", month: "short" });
-  const years = Array.from({ length: 6 }, (_, i) => String(+today.slice(0, 4) - i));
-  const arrow = "round";
+  const open = (k: string) => { p.open(k); document.getElementById("report")?.scrollTo({ top: 0 }); };
+  const label = (k: string) => periodLabel(k, lang);
 
   const r = summarize(bills);
   const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
@@ -83,30 +62,7 @@ export default function Report() {
 
   return (
     <div id="report" className="p-3 overflow-y-auto space-y-4 max-w-3xl w-full mx-auto">
-      <div className="seg" role="group">
-        {(["day", "month", "year", "range"] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}>
-            {t(m === "day" ? "modeDay" : m === "month" ? "modeMonth" : m === "year" ? "modeYear" : "modeRange")}
-          </button>
-        ))}
-      </div>
-      {mode === "range" ? (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="font-semibold">{t("dateFrom")}<input className="inp" type="date" value={from} max={today} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label>
-          <label className="font-semibold">{t("dateTo")}<input className="inp" type="date" value={to} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></label>
-        </div>
-      ) : (
-        <div className="flex gap-2 items-center">
-          <button className={arrow} aria-label={t("prevPeriod")} onClick={() => set(shift(mode, value, -1))}>‹</button>
-          {mode === "year"
-            ? <select className="inp flex-1 text-center" value={year} onChange={(e) => setYear(e.target.value)}>
-                {(years.includes(year) ? years : [year, ...years]).map((y) => <option key={y}>{y}</option>)}
-              </select>
-            : <input className="inp flex-1 text-center" type={mode === "day" ? "date" : "month"} value={value} max={mode === "day" ? today : today.slice(0, 7)}
-                onChange={(e) => e.target.value && set(e.target.value)} />}
-          <button className={arrow} aria-label={t("nextPeriod")} disabled={shift(mode, value, 1) > today.slice(0, value.length)} onClick={() => set(shift(mode, value, 1))}>›</button>
-        </div>
-      )}
+      <div className="card p-3"><PeriodPicker p={p} range /></div>
       {state === "loading" && <p className="text-neutral-500">{t("loading")}</p>}
       {state === "offline" && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
       {r.pending > 0 && <p className="alert bg-yellow-50 border-yellow-300">{r.pending} {t("pendingIncluded")}</p>}

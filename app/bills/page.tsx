@@ -1,18 +1,26 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { qtyLabel, type Bill } from "@/lib/bill";
-import { loadDayBills, localDay, pendingForDay, supabase } from "@/lib/db";
+import { loadBills, loadRange, localDay, pendingBetween, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { EDIT_KEY, Receipt, whatsappLink } from "../ui";
 import { PdfButton } from "../invoice";
+import { PeriodPicker, periodLabel, usePeriod } from "../period";
+
+/** Adds bills that are not in the list yet (one may sync, or a new one be made, while we were loading). */
+const join = (a: Bill[], b: Bill[]) => { const have = new Set(b.map((x) => x.id)); return [...a.filter((x) => !have.has(x.id)), ...b]; };
 
 export default function Bills() {
   const { lang, t } = useLang();
   const router = useRouter();
-  const [day, setDay] = useState(() => localDay());
+  const p = usePeriod();
+  const { a, b, mode } = p;
   const [rows, setRows] = useState<Bill[]>([]);
+  const [more, setMore] = useState(false);             // older bills are still on the server
+  const [busy, setBusy] = useState(false);
+  const [sum, setSum] = useState({ total: 0, bills: 0 }); // of the whole period, not only the bills on screen
   const [offline, setOffline] = useState(false);
   const [printing, setPrinting] = useState<Bill | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -20,14 +28,26 @@ export default function Bills() {
 
   useEffect(() => {
     let live = true;
-    Promise.resolve().then(() => live && setRows(pendingForDay(day))); // unsent bills show at once, even offline
-    loadDayBills(day).then(({ bills, error }) => {
+    const unsent = () => pendingBetween(a, b);
+    Promise.resolve().then(() => { // unsent bills show at once, even offline
       if (!live) return;
-      setRows(bills);
-      setOffline(!!error);
+      const x = unsent(); setRows(x); setMore(false); setBusy(true);
+      setSum({ total: x.reduce((s, y) => s + y.total, 0), bills: x.length });
+    });
+    Promise.all([loadBills(a, b), loadRange(a, b, "month")]).then(([list, range]) => {
+      if (!live) return;
+      setRows(join(unsent(), list.bills)); setMore(list.more); setBusy(false);
+      setSum({ total: range.bills.reduce((s, y) => s + y.total, 0), bills: range.bills.reduce((s, y) => s + (y.count ?? 1), 0) });
+      setOffline(!!(list.error || range.error));
     });
     return () => { live = false; };
-  }, [day, refresh]);
+  }, [a, b, refresh]);
+  async function showMore() {
+    setBusy(true);
+    const list = await loadBills(a, b, rows.filter((x) => x.status !== "pending").length);
+    setBusy(false); setOffline(!!list.error);
+    if (!list.error) { setRows((r) => (r === rows ? join(rows, list.bills) : r)); setMore(list.more); }
+  }
 
   // Render the receipt synchronously, then open the print dialog.
   const print = (b: Bill) => { flushSync(() => setPrinting(b)); window.print(); };
@@ -40,12 +60,6 @@ export default function Bills() {
     load();
   }
 
-  const today = localDay();
-  const shiftDay = (v: string, n: number) => { const [y, m, d] = v.split("-").map(Number); return localDay(new Date(y, m - 1, d + n)); };
-  const move = (n: number) => setDay(shiftDay(day, n));
-  const yesterday = shiftDay(today, -1);
-  const kept = rows.filter((b) => b.status !== "void");
-  const sum = kept.reduce((s, b) => s + b.total, 0);
   const pay = (b: Bill) => (b.upi ? (b.cash ? `💵+📱 ${t("cash")}+UPI` : "📱 UPI") : `💵 ${t("cash")}`);
   const payColor = (b: Bill) => (b.upi ? (b.cash ? "bg-sky-100 text-sky-800" : "bg-violet-100 text-violet-800") : "bg-emerald-100 text-emerald-800");
   const icon = "card min-h-16 px-2 flex flex-col items-center justify-center gap-0.5 text-sm font-bold active:scale-95 transition";
@@ -53,27 +67,23 @@ export default function Bills() {
   return (
     <div className="p-3 overflow-y-auto space-y-3 max-w-3xl w-full mx-auto">
       <div className="card p-3 space-y-2">
-        <div className="flex gap-2 items-center">
-          <button className="round" aria-label={t("prevPeriod")} onClick={() => move(-1)}>‹</button>
-          <input className="inp min-w-0 flex-1 text-center font-bold" type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} />
-          <button className="round" aria-label={t("nextPeriod")} disabled={day >= today} onClick={() => move(1)}>›</button>
-          <button className="round bg-stone-100" aria-label="↻" onClick={load}>↻</button>
-        </div>
-        <div className="flex gap-2">
-          <button className="chip flex-1 justify-center" aria-pressed={day === today} onClick={() => setDay(today)}>{t("today")}</button>
-          <button className="chip flex-1 justify-center" aria-pressed={day === yesterday} onClick={() => setDay(yesterday)}>{t("yesterday")}</button>
-        </div>
+        <PeriodPicker p={p} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-[#a3330f] text-white p-3"><div className="label text-orange-100">{t("sales")}</div><div className="text-3xl font-bold">₹{sum.toLocaleString("en-IN")}</div></div>
-        <div className="card p-3"><div className="label">{t("bills")}</div><div className="text-3xl font-bold">🧾 {kept.length}</div></div>
+        <div className="rounded-xl bg-[#a3330f] text-white p-3"><div className="label text-orange-100">{t("sales")}</div><div className="text-3xl font-bold">₹{sum.total.toLocaleString("en-IN")}</div></div>
+        <div className="card p-3"><div className="label">{t("bills")}</div><div className="text-3xl font-bold">🧾 {sum.bills}</div></div>
       </div>
       {offline && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
-      {rows.length === 0 && (
+      {busy && rows.length === 0 && <p className="text-lg text-stone-500">{t("loading")}</p>}
+      {!busy && rows.length === 0 && (
         <div className="py-12 text-center text-stone-400"><div className="text-6xl opacity-60" aria-hidden>📭</div><p className="text-lg mt-2">{t("noBills")}</p></div>
       )}
-      {rows.map((b) => (
-        <details key={b.id} name="bill" className={`card group overflow-hidden ${b.status === "void" ? "opacity-60" : ""}`}>
+      {rows.map((b, i) => (
+        <Fragment key={b.id}>
+        {mode !== "day" && (i === 0 || localDay(rows[i - 1].created_at) !== localDay(b.created_at)) && (
+          <button className="block w-full text-left pt-2 text-lg font-bold text-stone-700" onClick={() => p.open(localDay(b.created_at))}>📅 {periodLabel(localDay(b.created_at), lang)} <span className="text-stone-400" aria-hidden>›</span></button>
+        )}
+        <details name="bill" className={`card group overflow-hidden ${b.status === "void" ? "opacity-60" : ""}`}>
           <summary className="flex items-center gap-3 p-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
             <span className={`size-12 shrink-0 rounded-xl grid place-items-center font-bold ${b.status === "void" ? "bg-stone-200 text-stone-500" : "bg-orange-100 text-orange-800"}`}>#{b.bill_no ?? "—"}</span>
             <span className="flex-1 min-w-0">
@@ -109,7 +119,9 @@ export default function Bills() {
             </div>
           </div>
         </details>
+        </Fragment>
       ))}
+      {more && <button className="btn w-full" disabled={busy} onClick={showMore}>{busy ? t("loading") : t("showMore")}</button>}
       {printing && <Receipt bill={printing} />}
     </div>
   );

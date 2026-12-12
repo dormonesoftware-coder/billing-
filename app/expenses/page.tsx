@@ -1,151 +1,161 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { matches } from "@/lib/bill";
 import { cachedExpenseItems, cachedExpenses, keepExpenseItems, loadExpenseItems, loadExpenses, localDay, saveExpenses, supabase } from "@/lib/db";
-import { dayTotals, dues, merge, recentAmounts, type Due, type Expense, type ExpenseItem, type Method } from "@/lib/expense";
+import { dues, merge, recentAmounts, totalsFor, type Due, type Expense, type ExpenseItem, type Method } from "@/lib/expense";
 import { nameIn, useLang, type Key } from "@/lib/i18n";
 import { toEnglish, toMarathi } from "@/lib/translit";
+import { PeriodPicker, periodLabel, usePeriod } from "../period";
 import { Modal } from "../ui";
 
 const METHODS: [Method, Key | null][] = [["cash", "cash"], ["phonepe", null], ["credit", "credit"]];
 const DOT = { cash: "bg-green-600", phonepe: "bg-violet-600", credit: "bg-red-600" };
+const PILL = { cash: "bg-emerald-100 text-emerald-800", phonepe: "bg-violet-100 text-violet-800", credit: "bg-red-100 text-red-800" };
+const PAGE = 100; // rows drawn at a time, so a whole year stays quick on a phone
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
-const shiftDay = (day: string, by: number) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + by); return localDay(d); };
 
 /** What the amount sheet is open for: a new purchase, a correction of `entry`, or paying back `due`. */
 type Sheet = { item_id: number; name: string; name_mr: string | null; icon: string; kind: "buy" | "pay"; entry?: Expense; due?: number };
 
 export default function Expenses() {
   const { lang, t } = useLang();
-  const [today, setToday] = useState(() => localDay());
-  const [day, setDay] = useState(today);
+  const p = usePeriod();
+  const { a, b, today } = p;
   const [items, setItems] = useState<ExpenseItem[]>([]);
   const [rows, setRows] = useState<Expense[]>([]);
+  const [loaded, setLoaded] = useState(""); // the period the server has answered for
   const [loadErr, setLoadErr] = useState(false);
-  const [view, setView] = useState<"add" | "list" | "owed">("add"); // phones only: wide screens show everything
+  const [view, setView] = useState<"list" | "owed">("list"); // phones and tablets only: wide screens show both
   const [query, setQuery] = useState("");
-  const [editMode, setEditMode] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
+  const [adding, setAdding] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [itemSheet, setItemSheet] = useState<Partial<ExpenseItem> | null>(null);
-  const [dailyOpen, setDailyOpen] = useState(false);
+  const [itemSheet, setItemSheet] = useState<ExpenseItem | null>(null);
   const [toast, setToast] = useState<{ text: string; rows: Expense[]; items: ExpenseItem[] } | null>(null);
-  const lastTap = useRef({ id: 0, at: 0 });
 
-  const refresh = useCallback(async (d: string) => {
-    const [i, e] = await Promise.all([loadExpenseItems(), loadExpenses(d)]);
-    setItems(i.items); setRows((old) => merge(old, e.rows)); setLoadErr(!!(i.error || e.error));
-  }, []);
+  const loadItems = useCallback(() => loadExpenseItems().then((i) => { setItems(i.items); if (i.error) setLoadErr(true); }), []);
   useEffect(() => {
-    Promise.resolve().then(() => { setItems((x) => (x.length ? x : cachedExpenseItems())); setRows((x) => merge(x, cachedExpenses())); }); // instant, even offline
-    Promise.resolve().then(() => refresh(day));
-  }, [day, refresh]);
-  useEffect(() => { // left open overnight: move on to the new day by itself
-    const timer = setInterval(() => { const d = localDay(); if (d !== today) { setToday(d); setDay((x) => (x === today ? d : x)); } }, 20_000);
-    return () => clearInterval(timer);
-  }, [today]);
+    Promise.resolve().then(() => setItems((x) => (x.length ? x : cachedExpenseItems()))); // instant, even offline
+    loadItems();
+  }, [loadItems]);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve().then(() => { if (live) { setRows((x) => merge(x, cachedExpenses())); setLimit(PAGE); } });
+    loadExpenses(a, b).then((e) => { if (live) { setRows((old) => merge(old, e.rows)); setLoadErr(!!e.error); setLoaded(a + b); } });
+    return () => { live = false; };
+  }, [a, b]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 8000);
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const totals = dayTotals(rows, day);
-  const entries = rows.filter((e) => e.day === day && !e.removed);
+  const totals = totalsFor(rows, a, b);
+  const found = rows.filter((e) => e.day >= a && e.day <= b && !e.removed && matches(query, { name_en: e.name, name_mr: e.name_mr }));
   const owed = dues(rows);
-  const bought = new Map<number, number>(); // item → spent on it this day
-  for (const e of entries) if (e.kind === "buy") bought.set(e.item_id, (bought.get(e.item_id) ?? 0) + e.amount);
-  const daily = items.filter((i) => i.active && i.daily && !bought.has(i.id));
-  const shown = items.filter((i) => (editMode || i.active) && matches(query, i));
   const iconOf = (id: number) => items.find((i) => i.id === id)?.icon ?? "🛒";
+  const days: [string, Expense[]][] = []; // the rows on screen, day by day
+  for (const e of found.slice(0, limit)) { if (days[days.length - 1]?.[0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
 
   /** Keeps the entries, shows them at once, and offers Undo. `list` may be new entries or corrected ones. */
   function keep(list: Expense[], text: string, undo: Expense[]) {
     saveExpenses(list);
     setRows((r) => merge(r, list));
     setToast({ text, rows: undo, items });
-    if (day === today) { // the item starts from this price next time; the database does the same
-      const price = new Map(list.filter((e) => e.kind === "buy" && !e.removed).map((e) => [e.item_id, e.amount]));
-      const next = items.map((i) => ({ ...i, amount: price.get(i.id) ?? i.amount }));
-      setItems(next); keepExpenseItems(next);
-    }
+    // The item starts from this price next time; the database does the same.
+    const price = new Map(list.filter((e) => e.day === today && e.kind === "buy" && !e.removed).map((e) => [e.item_id, e.amount]));
+    const next = items.map((i) => ({ ...i, amount: price.get(i.id) ?? i.amount }));
+    setItems(next); keepExpenseItems(next);
   }
-  const entry = (i: { id: number; name_en: string; name_mr: string | null }, amount: number, method: Method = "cash", kind: "buy" | "pay" = "buy"): Expense =>
-    ({ id: crypto.randomUUID(), item_id: i.id, name: i.name_en, name_mr: i.name_mr, kind, method, amount, day, created_at: new Date().toISOString(), removed: false });
   const gone = (list: Expense[]) => list.map((e) => ({ ...e, removed: true }));
-
-  function tap(i: ExpenseItem, at: number) {
-    if (editMode) return setItemSheet(i);
-    if (i.ask || i.amount <= 0) return setSheet({ item_id: i.id, name: i.name_en, name_mr: i.name_mr, icon: i.icon, kind: "buy" });
-    // A shaky double tap must not add the item twice.
-    if (lastTap.current.id === i.id && at - lastTap.current.at < 1200) return;
-    lastTap.current = { id: i.id, at };
-    const e = entry(i, i.amount);
-    keep([e], `${nameIn(lang, i)} ${inr(i.amount)}`, gone([e]));
-  }
   function undo() {
     if (!toast) return;
     saveExpenses(toast.rows); setRows((r) => merge(r, toast.rows));
     setItems(toast.items); keepExpenseItems(toast.items);
     setToast(null);
   }
+  const openItem = (i: ExpenseItem) => setSheet({ item_id: i.id, name: i.name_en, name_mr: i.name_mr, icon: i.icon, kind: "buy" });
   const openEntry = (e: Expense) => setSheet({ item_id: e.item_id, name: e.name, name_mr: e.name_mr, icon: iconOf(e.item_id), kind: e.kind, entry: e });
   const openDue = (d: Due) => setSheet({ item_id: d.item_id, name: d.name, name_mr: d.name_mr, icon: iconOf(d.item_id), kind: "pay", due: d.due });
-  function saveSheet(amount: number, method: Method) {
+  function saveSheet(amount: number, method: Method, day: string) {
     if (!sheet) return;
-    const e = sheet.entry ? { ...sheet.entry, amount, method } : entry({ id: sheet.item_id, name_en: sheet.name, name_mr: sheet.name_mr }, amount, method, sheet.kind);
+    const e: Expense = sheet.entry ? { ...sheet.entry, amount, method, day }
+      : { id: crypto.randomUUID(), item_id: sheet.item_id, name: sheet.name, name_mr: sheet.name_mr, kind: sheet.kind, method, amount, day, created_at: new Date().toISOString(), removed: false };
     keep([e], `${nameIn(lang, sheet)} ${inr(amount)}`, sheet.entry ? [sheet.entry] : gone([e]));
     setSheet(null); setQuery("");
+    if (day < a || day > b) p.open(day); // show the list it went into
   }
-  const toastEntry = toast?.rows.length === 1 && toast.rows[0].removed ? rows.find((e) => e.id === toast.rows[0].id && !e.removed) : undefined;
+  const heading = "flex items-center justify-between gap-2 px-1 pt-1 text-lg font-bold";
 
   const list = (
-    <section className="card overflow-hidden">
-      <h2 className="px-4 pt-3 pb-1 text-lg font-bold">{t("list")} <span className="text-sm rounded-full bg-stone-200 px-2.5">{entries.length}</span></h2>
-      {entries.length === 0 && <p className="px-4 pb-4 text-lg text-stone-500">{t("noExpenses")}</p>}
-      <ul className="divide-y divide-stone-100">
-        {entries.map((e) => (
-          <li key={e.id}>
-            <button className="w-full min-h-16 px-4 py-2 flex items-center gap-3 text-left active:bg-orange-50" onClick={() => openEntry(e)}>
-              <span className="text-2xl" aria-hidden>{iconOf(e.item_id)}</span>
-              <span className="flex-1 min-w-0">
-                <span className="block text-lg font-semibold truncate">{nameIn(lang, e)}</span>
-                <span className="flex items-center gap-1.5 text-sm text-stone-500"><span className={`size-2.5 rounded-full ${DOT[e.method]}`} aria-hidden />{methodName(e.method, t)}{e.kind === "pay" && ` · ${t("creditPaid")}`}</span>
-              </span>
-              <span className="text-xl font-bold">{inr(e.amount)}</span>
-              <span className="text-2xl text-stone-300" aria-hidden>›</span>
+    <section className="space-y-2">
+      <h2 className={heading}>
+        <span>{t("list")} <span className="text-sm rounded-full bg-stone-200 px-2.5">{found.length}</span></span>
+        {query && found.length > 0 && <span className="text-[#a3330f]">{inr(found.reduce((s, e) => s + (e.kind === "buy" ? e.amount : 0), 0))}</span>}
+      </h2>
+      {found.length === 0 && (
+        <div className="card py-10 px-4 text-center text-stone-500"><div className="text-5xl" aria-hidden>{query ? "🔍" : "🧺"}</div>
+          <p className="text-lg mt-2">{loaded !== a + b ? t("loading") : query ? `${t("noExpenseFound")} “${query}”` : t("noExpenses")}</p></div>
+      )}
+      {days.map(([d, es]) => (
+        <div key={d} className="space-y-2">
+          {p.mode !== "day" && (
+            <button className="w-full flex justify-between items-baseline px-1 pt-2 font-bold text-stone-700" onClick={() => p.open(d)}>
+              <span>{periodLabel(d, lang)} <span className="text-stone-400" aria-hidden>›</span></span>{!query && <span>{inr(totalsFor(rows, d).total)}</span>}
             </button>
-          </li>
-        ))}
-      </ul>
+          )}
+          <ul className="card overflow-hidden divide-y divide-stone-100">
+            {es.map((e) => (
+              <li key={e.id}>
+                <button className="w-full min-h-18 px-3 py-2 flex items-center gap-3 text-left hover:bg-orange-50/60 active:bg-orange-50" onClick={() => openEntry(e)}>
+                  <span className="size-12 shrink-0 rounded-xl bg-orange-50 border border-orange-100 grid place-items-center text-2xl" aria-hidden>{iconOf(e.item_id)}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-lg font-semibold leading-tight">{nameIn(lang, e)}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone-500">
+                      <span className={`rounded-full px-2 font-bold ${PILL[e.method]}`}>{methodName(e.method, t)}</span>
+                      {e.kind === "pay" ? t("creditPaid") : localDay(e.created_at) === e.day && new Date(e.created_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
+                    </span>
+                  </span>
+                  <span className="text-xl font-bold">{inr(e.amount)}</span>
+                  <span className="text-2xl text-stone-300" aria-hidden>›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {found.length > limit && <button className="btn w-full" onClick={() => setLimit(limit + PAGE)}>{t("showMore")}</button>}
     </section>
   );
   const owedList = (
-    <section className="card overflow-hidden">
-      <h2 className="px-4 pt-3 pb-1 text-lg font-bold flex justify-between">{t("owed")}{owed.length > 0 && <span className="text-red-700">{inr(owed.reduce((s, d) => s + d.due, 0))}</span>}</h2>
-      {owed.length === 0 && <p className="px-4 pb-4 text-lg text-stone-500">{t("noDues")}</p>}
-      <ul className="divide-y divide-stone-100">
+    <section className="space-y-2">
+      <h2 className={heading}>{t("owed")}{owed.length > 0 && <span className="text-red-700">{inr(owed.reduce((s, d) => s + d.due, 0))}</span>}</h2>
+      <ul className="card divide-y divide-stone-100">
+        {owed.length === 0 && <li className="p-4 text-lg text-stone-500">{t("noDues")}</li>}
         {owed.map((d) => (
-          <li key={d.item_id} className="min-h-16 px-4 py-2 flex items-center gap-3">
-            <span className="text-2xl" aria-hidden>{iconOf(d.item_id)}</span>
-            <span className="flex-1 min-w-0"><span className="block text-lg font-semibold truncate">{nameIn(lang, d)}</span><span className="text-xl font-bold text-red-700">{inr(d.due)}</span></span>
+          <li key={d.item_id} className="min-h-16 px-3 py-2 flex items-center gap-3">
+            <span className="size-12 shrink-0 rounded-xl bg-red-50 border border-red-100 grid place-items-center text-2xl" aria-hidden>{iconOf(d.item_id)}</span>
+            <span className="flex-1 min-w-0"><span className="block text-lg font-semibold leading-tight">{nameIn(lang, d)}</span><span className="text-xl font-bold text-red-700">{inr(d.due)}</span></span>
             {d.due > 0 && <button className="btn btn-primary min-h-12" onClick={() => openDue(d)}>{t("payNow")}</button>}
           </li>
         ))}
       </ul>
     </section>
   );
+  const note = toast && (
+    <div role="status" className="rise flex items-center gap-1 rounded-xl bg-stone-900 text-white pl-4 pr-1 py-1 shadow-xl">
+      <span className="text-lg min-w-0 flex-1 lg:pr-6">✓ {toast.text}</span>
+      <button className="min-h-12 px-3 text-lg font-bold text-amber-300 underline underline-offset-4" onClick={undo}>{t("undo")}</button>
+    </div>
+  );
 
   return (
-    <div className="flex-1 flex min-h-0">
-      <div className="flex-1 min-w-0 overflow-y-auto px-3 md:px-6 pb-28 space-y-3">
-        <div className="card p-3 mt-3 space-y-3">
-          <div className="flex gap-2 items-center">
-            <button className="round" aria-label={t("prevPeriod")} onClick={() => setDay(shiftDay(day, -1))}>‹</button>
-            <input className="inp min-w-0 flex-1 text-center font-bold" type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} />
-            <button className="round" aria-label={t("nextPeriod")} disabled={day >= today} onClick={() => setDay(shiftDay(day, 1))}>›</button>
-          </div>
+    <div className="flex-1 overflow-y-auto">
+      <div className="max-w-6xl mx-auto p-3 md:p-5 pb-28 space-y-3">
+        <div className="card p-3 space-y-3">
+          <PeriodPicker p={p} />
           <div className="flex items-baseline justify-between gap-2 px-1">
-            <span className="text-lg">{t(day === today ? "spentToday" : "spent")}</span>
+            <span className="text-lg">{t("spent")}</span>
             <span className="text-4xl font-bold">{inr(totals.total)}</span>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-stone-600">
@@ -154,94 +164,80 @@ export default function Expenses() {
           </div>
           {loadErr && <p role="status" className="text-sm text-amber-800">{t("oldCopy")}</p>}
         </div>
-
+        <div className="flex flex-col sm:flex-row-reverse gap-3">
+          <button className="btn btn-primary h-16 sm:h-14 text-xl sm:px-8 whitespace-nowrap" onClick={() => setAdding(true)}>＋ {t("addExpense")}</button>
+          <input className="inp" type="search" placeholder={`🔍 ${t("searchList")}`} aria-label={t("searchList")} value={query} onChange={(e) => { setQuery(e.target.value); setView("list"); }} />
+        </div>
         <div className="seg lg:hidden" role="group">
-          {(["add", "list", "owed"] as const).map((v) => (
-            <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === "add" ? t("addItems") : v === "list" ? `${t("list")} (${entries.length})` : t("credit")}</button>
-          ))}
+          <button aria-pressed={view === "list"} onClick={() => setView("list")}>{t("list")}</button>
+          <button aria-pressed={view === "owed"} onClick={() => setView("owed")}>{t("owed")}</button>
         </div>
-
-        <div className={`${view === "add" ? "" : "hidden"} lg:block space-y-3`}>
-          {!editMode && items.some((i) => i.daily && i.active) && (
-            <button className="btn btn-primary w-full h-16 text-xl" disabled={!daily.length} onClick={() => setDailyOpen(true)}>✓ {daily.length ? `${t("addDaily")} (${daily.length})` : t("dailyDone")}</button>
-          )}
-          <div className="flex gap-2">
-            <input className="inp min-w-0" type="search" placeholder={`🔍 ${t("searchExpense")}`} aria-label={t("searchExpense")} value={query} onChange={(e) => setQuery(e.target.value)} />
-            <button className="btn shrink-0 min-h-12 text-base whitespace-nowrap" onClick={() => setItemSheet({ icon: "🛒" })}>{t("newExpense")}</button>
-          </div>
-          {editMode && <p className="alert bg-yellow-50 border-yellow-300 text-lg">✏️ {t("editItemsOn")}</p>}
-          {query && !shown.length && <p className="text-lg">{t("noMatch")} “{query}”</p>}
-          <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3">
-            {shown.map((i) => {
-              const spent = editMode ? undefined : bought.get(i.id);
-              return (
-                <button key={i.id} onClick={(e) => tap(i, e.timeStamp)}
-                  className={`select-none min-h-32 rounded-2xl border p-3 text-left flex flex-col transition active:scale-95 ${spent ? "bg-green-50 border-green-600" : editMode ? "bg-white border-dashed border-stone-400" : "bg-white border-stone-200"} ${i.active ? "" : "opacity-50"}`}>
-                  <span className="flex justify-between items-start">
-                    <span className="text-3xl leading-none" aria-hidden>{i.icon}</span>
-                    {spent ? <span className="rounded-full bg-green-700 text-white text-sm font-bold px-2.5 py-0.5">✓ {inr(spent)}</span> : editMode && <span aria-hidden>✏️</span>}
-                  </span>
-                  <span className="mt-2 text-xl font-semibold leading-tight">{nameIn(lang, i)}</span>
-                  <span className="mt-auto pt-1 text-stone-600">
-                    {i.ask ? <>{i.amount > 0 && <>{t("lastPaid")} {inr(i.amount)}</>}{!i.active && ` · ${t("hiddenTag")}`}</> : <><b className="text-xl text-stone-900">{inr(i.amount)}</b>{!i.active && ` · ${t("hiddenTag")}`}</>}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {items.length > 0 && <button className="btn w-full" onClick={() => { setEditMode(!editMode); setQuery(""); }}>{editMode ? `✓ ${t("finished")}` : `✏️ ${t("editItems")}`}</button>}
+        <div className="lg:grid lg:grid-cols-[1fr_22rem] lg:gap-6 lg:items-start">
+          <div className={`${view === "list" ? "" : "hidden"} lg:block`}>{list}</div>
+          <div className={`${view === "owed" ? "" : "hidden"} lg:block`}>{owedList}</div>
         </div>
-        <div className={`${view === "list" ? "" : "hidden"} lg:hidden`}>{list}</div>
-        <div className={`${view === "owed" ? "" : "hidden"} lg:hidden`}>{owedList}</div>
       </div>
-      <aside className="hidden lg:block w-[26rem] shrink-0 overflow-y-auto border-l border-stone-200 bg-white/50 p-4 space-y-4">{list}{owedList}</aside>
 
-      {toast && (
-        <div role="status" className="rise fixed inset-x-3 md:left-40 lg:right-auto bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-1 rounded-xl bg-stone-900 text-white pl-4 pr-1 py-1 shadow-xl">
-          <span className="text-lg min-w-0 flex-1 lg:pr-6">✓ {toast.text}</span>
-          {toastEntry && <button className="min-h-12 px-3 text-lg font-bold underline underline-offset-4" onClick={() => { setToast(null); openEntry(toastEntry); }}>{t("change")}</button>}
-          <button className="min-h-12 px-3 text-lg font-bold text-amber-300 underline underline-offset-4" onClick={undo}>{t("undo")}</button>
-        </div>
-      )}
-      {dailyOpen && <DailySheet items={daily} onClose={() => setDailyOpen(false)}
-        onSave={(picked) => { const es = picked.map(([i, a]) => entry(i, a)); keep(es, `${es.length} ${t("added")} · ${inr(es.reduce((s, e) => s + e.amount, 0))}`, gone(es)); setDailyOpen(false); }} />}
-      {sheet && <AmountSheet key={sheet.entry?.id ?? sheet.item_id} sheet={sheet} recent={recentAmounts(rows, sheet.item_id)} last={items.find((i) => i.id === sheet.item_id)?.amount ?? 0}
-        onClose={() => setSheet(null)} onSave={saveSheet}
+      {note && !adding && <div className="fixed inset-x-3 md:left-40 lg:right-auto bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5]">{note}</div>}
+      {adding && <PickSheet items={items} note={note} onPick={openItem} onEdit={setItemSheet} onClose={() => setAdding(false)}
+        onNew={(i) => { const next = [...items, i]; setItems(next); keepExpenseItems(next); openItem(i); }} />}
+      {sheet && <AmountSheet key={sheet.entry?.id ?? sheet.item_id} sheet={sheet} recent={recentAmounts(rows, sheet.item_id)} item={items.find((i) => i.id === sheet.item_id)}
+        day={sheet.entry?.day ?? (p.mode === "day" && sheet.kind === "buy" ? p.date : today)} today={today} onClose={() => setSheet(null)} onSave={saveSheet}
         onRemove={() => { const e = sheet.entry!; keep(gone([e]), `${nameIn(lang, e)} ${t("removed")}`, [e]); setSheet(null); }} />}
-      {itemSheet && <ItemSheet item={itemSheet} onClose={() => setItemSheet(null)} onDone={() => { setItemSheet(null); setQuery(""); refresh(day); }} />}
+      {itemSheet && <ItemSheet item={itemSheet} onClose={() => setItemSheet(null)} onDone={() => { setItemSheet(null); loadItems(); }} />}
     </div>
   );
 }
 
 const methodName = (m: Method, t: (k: Key) => string) => (m === "cash" ? t("cash") : m === "credit" ? t("credit") : "PhonePe");
+/** One typed name is enough: the other language is filled in. */
+const bothNames = async (n: string) => (/[ऀ-ॿ]/.test(n) ? { name_mr: n, name_en: await toEnglish(n) } : { name_en: n, name_mr: (await toMarathi(n))[0] ?? null });
 
-/** All the daily items in one go: untick what was not bought, correct a price, save. */
-function DailySheet({ items, onClose, onSave }: { items: ExpenseItem[]; onClose: () => void; onSave: (picked: [ExpenseItem, number][]) => void }) {
+/** Step 1 of adding: pick what was bought, or type a new name. Stays open so several things can be added in a row. */
+function PickSheet({ items, note, onPick, onNew, onEdit, onClose }: {
+  items: ExpenseItem[]; note: React.ReactNode; onPick: (i: ExpenseItem) => void; onNew: (i: ExpenseItem) => void; onEdit: (i: ExpenseItem) => void; onClose: () => void;
+}) {
   const { lang, t } = useLang();
-  const [off, setOff] = useState<Set<number>>(new Set());
-  const [amounts, setAmounts] = useState<Record<number, number>>(() => Object.fromEntries(items.map((i) => [i.id, i.amount])));
-  const picked = items.filter((i) => !off.has(i.id) && amounts[i.id] > 0).map((i) => [i, amounts[i.id]] as [ExpenseItem, number]);
-  const flip = (id: number) => { const n = new Set(off); if (!n.delete(id)) n.add(id); setOff(n); };
+  const [query, setQuery] = useState("");
+  const [editMode, setEditMode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const name = query.trim();
+  const shown = items.filter((i) => (editMode || i.active) && matches(query, i));
+  const exact = items.some((i) => [i.name_en, i.name_mr].some((n) => n?.trim().toLowerCase() === name.toLowerCase()));
+  const pick = (i: ExpenseItem) => { if (editMode) return onEdit(i); setQuery(""); onPick(i); };
+  async function create() {
+    setBusy(true); setErr("");
+    const { data, error } = await supabase.from("expense_items").insert({ ...(await bothNames(name)), ask: true }).select().single();
+    setBusy(false);
+    if (error) return setErr(t("notSaved") + (/fetch|network/i.test(error.message) ? t("noNet") : error.message));
+    setQuery(""); onNew(data as ExpenseItem);
+  }
   return (
-    <Modal title={t("addDaily")} onClose={onClose}>
-      <p className="text-stone-600">{t("dailyHelp")}</p>
-      <ul className="divide-y divide-stone-100">
-        {items.map((i) => {
-          const on = !off.has(i.id);
-          return (
-            <li key={i.id} className="flex items-center gap-2 py-1.5">
-              <label className={`flex-1 min-w-0 min-h-12 flex items-center gap-3 text-lg font-semibold ${on ? "" : "text-stone-400 line-through"}`}>
-                <input type="checkbox" className="size-7 shrink-0 accent-green-700" checked={on} onChange={() => flip(i.id)} />
-                <span aria-hidden>{i.icon}</span><span className="leading-tight">{nameIn(lang, i)}</span>
-              </label>
-              <span className="text-lg">₹</span>
-              <input className="inp !w-24 px-2 text-right font-bold" type="text" inputMode="numeric" aria-label={`${nameIn(lang, i)} ${t("amountRs")}`} disabled={!on}
-                value={amounts[i.id] || ""} onFocus={(e) => e.target.select()} onChange={(e) => setAmounts({ ...amounts, [i.id]: digits(e.target.value) })} />
-            </li>
-          );
-        })}
+    <Modal title={t("whatBought")} onClose={onClose}>
+      {note}
+      <form onSubmit={(e) => { e.preventDefault(); if (shown[0]) pick(shown[0]); else if (name && !busy) create(); }}>
+        <input className="inp" type="search" placeholder={`🔍 ${t("findOrType")}`} aria-label={t("findOrType")} value={query} onChange={(e) => setQuery(e.target.value)} />
+      </form>
+      {name && !exact && <button className="btn w-full border-green-700 text-green-800" disabled={busy} onClick={create}>＋ {t("addNew")}: “{name}”</button>}
+      {err && <p role="alert" className="alert bg-red-100 border-red-300">{err}</p>}
+      {editMode && <p className="alert bg-yellow-50 border-yellow-300">✏️ {t("editItemsOn")}</p>}
+      <ul className="divide-y divide-stone-100 h-[45dvh] overflow-y-auto overscroll-contain rounded-xl border border-stone-200">
+        {shown.map((i) => (
+          <li key={i.id}>
+            <button className={`w-full min-h-14 px-3 flex items-center gap-3 text-left active:bg-orange-100 ${i.active ? "" : "opacity-50"}`} onClick={() => pick(i)}>
+              <span className="text-2xl" aria-hidden>{i.icon}</span>
+              <span className="flex-1 min-w-0 text-lg font-semibold leading-tight">{nameIn(lang, i)}{!i.active && <span className="text-sm font-normal"> · {t("hiddenTag")}</span>}</span>
+              {i.amount > 0 && <span className="text-stone-500">{inr(i.amount)}</span>}
+              <span aria-hidden>{editMode ? "✏️" : <span className="text-2xl text-stone-300">›</span>}</span>
+            </button>
+          </li>
+        ))}
       </ul>
-      <button className="btn btn-primary w-full h-16 text-xl sticky bottom-0" disabled={!picked.length} onClick={() => onSave(picked)}>{t("save")} · {inr(picked.reduce((s, [, a]) => s + a, 0))}</button>
+      <div className="flex gap-2">
+        <button className="btn flex-1 text-base" onClick={() => setEditMode(!editMode)}>{editMode ? `✓ ${t("finished")}` : `✏️ ${t("editItems")}`}</button>
+        {!editMode && <button className="btn btn-primary flex-1" onClick={onClose}>✓ {t("finished")}</button>}
+      </div>
     </Modal>
   );
 }
@@ -250,19 +246,21 @@ function DailySheet({ items, onClose, onSave }: { items: ExpenseItem[]; onClose:
 const digits = (s: string) => +s.replace(/[०-९]/g, (d) => `${d.charCodeAt(0) - 0x966}`).replace(/\D/g, "").slice(0, 7);
 
 /** Big number pad with the last prices as buttons, and how it was paid. */
-function AmountSheet({ sheet, recent, last, onClose, onSave, onRemove }: {
-  sheet: Sheet; recent: number[]; last: number; onClose: () => void; onSave: (amount: number, method: Method) => void; onRemove: () => void;
+function AmountSheet({ sheet, recent, item, day: startDay, today, onClose, onSave, onRemove }: {
+  sheet: Sheet; recent: number[]; item?: ExpenseItem; day: string; today: string; onClose: () => void; onSave: (amount: number, method: Method, day: string) => void; onRemove: () => void;
 }) {
   const { lang, t } = useLang();
+  const last = item?.amount ?? 0;
   const pay = sheet.kind === "pay";
-  const [amount, setAmount] = useState(sheet.entry?.amount ?? sheet.due ?? 0);
+  const [amount, setAmount] = useState(sheet.entry?.amount ?? sheet.due ?? (item?.ask ? 0 : last)); // a fixed price is filled in: just tap Save
+  const [day, setDay] = useState(startDay);
   const [fresh, setFresh] = useState(true); // the first key replaces the amount that was filled in
   const [method, setMethod] = useState<Method>(sheet.entry?.method ?? "cash");
   const type = (k: string) => { setAmount(digits(k === "⌫" ? `${amount}`.slice(0, -1) : `${fresh ? "" : amount || ""}${k}`)); setFresh(false); };
   const quick = pay ? (sheet.due ? [sheet.due] : []) : recent.length ? recent : last > 0 ? [last] : [];
   return (
     <Modal title={`${sheet.icon} ${nameIn(lang, sheet)}`} onClose={onClose}>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (amount > 0) onSave(amount, method); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (amount > 0) onSave(amount, method, day); }}>
         <label className="flex items-center gap-2 rounded-xl border-2 border-stone-300 px-4 focus-within:border-orange-700">
           <span className="text-3xl font-bold">₹</span>
           <input className="min-w-0 flex-1 h-16 text-4xl font-bold text-right bg-transparent outline-none" type="text" inputMode="numeric" aria-label={t("amountRs")} placeholder="0"
@@ -284,6 +282,8 @@ function AmountSheet({ sheet, recent, last, onClose, onSave, onRemove }: {
               className={`min-h-13 rounded-xl text-lg font-bold transition active:scale-95 ${method === m ? "border-2 border-green-700 bg-green-50 text-green-800" : "border border-stone-300 bg-white"}`}>{methodName(m, t)}{method === m && " ✓"}</button>
           ))}
         </div>
+        <label className="flex items-center gap-3 font-semibold">📅 {t("onDay")}
+          <input className="inp flex-1 min-w-0 text-center" type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
         <button className="btn btn-primary w-full h-16 text-xl" disabled={amount <= 0}>{pay ? t("payNow") : t("save")} {amount > 0 && inr(amount)}</button>
         {sheet.entry && <button type="button" className="btn w-full border-red-300 text-red-700" onClick={onRemove}>🗑 {t("remove")}</button>}
       </form>
@@ -293,12 +293,12 @@ function AmountSheet({ sheet, recent, last, onClose, onSave, onRemove }: {
 
 const ICONS = ["🛒", "🍞", "🥬", "🥔", "🌶️", "🥛", "🧈", "🌾", "🏪", "🔥", "⛽", "🚚", "📦", "🛍️", "🧴", "🔧", "💡", "👤"];
 
-/** Add or change an item. One name is enough: the other language is filled in. */
-function ItemSheet({ item, onClose, onDone }: { item: Partial<ExpenseItem>; onClose: () => void; onDone: () => void }) {
+/** Change an item: name, price, picture, or hide it. */
+function ItemSheet({ item, onClose, onDone }: { item: ExpenseItem; onClose: () => void; onDone: () => void }) {
   const { lang, t } = useLang();
-  const before = item.id ? nameIn(lang, item) : "";
+  const before = nameIn(lang, item);
   const [name, setName] = useState(before);
-  const [r, setR] = useState({ icon: item.icon ?? "🛒", amount: item.amount ?? 0, ask: item.ask ?? false, daily: item.daily ?? false, active: item.active ?? true });
+  const [r, setR] = useState({ icon: item.icon, amount: item.amount, ask: item.ask, active: item.active });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   async function save(e: React.FormEvent) {
@@ -306,26 +306,24 @@ function ItemSheet({ item, onClose, onDone }: { item: Partial<ExpenseItem>; onCl
     const n = name.trim();
     if (!n) return setErr(t("enterName"));
     setBusy(true);
-    const mr = /[ऀ-ॿ]/.test(n);
-    const names = n === before ? {} : mr ? { name_mr: n, name_en: await toEnglish(n) } : { name_en: n, name_mr: (await toMarathi(n))[0] ?? null };
-    const { error } = item.id ? await supabase.from("expense_items").update({ ...r, ...names }).eq("id", item.id) : await supabase.from("expense_items").insert({ ...r, ...names });
+    const names = n === before ? {} : await bothNames(n);
+    const { error } = await supabase.from("expense_items").update({ ...r, ...names }).eq("id", item.id);
     setBusy(false);
     if (error) setErr(t("notSaved") + (/fetch|network/i.test(error.message) ? t("noNet") : error.message)); else onDone();
   }
-  const check = (k: "ask" | "daily" | "active", label: Key) => (
+  const check = (k: "ask" | "active", label: Key) => (
     <label className="flex items-center gap-3 min-h-14 rounded-xl border border-stone-300 px-3 text-lg font-semibold">
       <input type="checkbox" className="size-7 accent-green-700" checked={r[k]} onChange={(e) => setR({ ...r, [k]: e.target.checked })} />{t(label)}
     </label>
   );
   return (
-    <Modal title={item.id ? before : t("newExpense")} onClose={onClose}>
+    <Modal title={before} onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
         <label className="block"><span className="font-bold">{t("itemName")}</span><input className="inp" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="block"><span className="font-bold">{t("price")}</span>
           <input className="inp text-2xl font-bold" type="text" inputMode="numeric" value={r.amount || ""} onChange={(e) => setR({ ...r, amount: digits(e.target.value) })} /></label>
         {check("ask", "askAmount")}
-        {check("daily", "inDaily")}
-        {item.id && check("active", "showItem")}
+        {check("active", "showItem")}
         <div><span className="font-bold">{t("picture")}</span>
           <div className="grid grid-cols-6 gap-2" role="group" aria-label={t("picture")}>
             {[...new Set([r.icon, ...ICONS])].slice(0, 18).map((i) => (

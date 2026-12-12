@@ -1,5 +1,5 @@
 export type Method = "cash" | "phonepe" | "credit";
-export type ExpenseItem = { id: number; name_en: string; name_mr: string | null; icon: string; amount: number; ask: boolean; daily: boolean; active: boolean; sort: number };
+export type ExpenseItem = { id: number; name_en: string; name_mr: string | null; icon: string; amount: number; ask: boolean; active: boolean; sort: number };
 /** kind "pay" settles earlier credit: money goes out, but it is not a new expense. */
 export type Expense = { id: string; item_id: number; name: string; name_mr: string | null; kind: "buy" | "pay"; method: Method; amount: number; day: string; created_at: string; removed: boolean };
 
@@ -10,11 +10,11 @@ export function merge(...lists: Expense[][]): Expense[] {
   return [...m.values()].sort((a, b) => b.day.localeCompare(a.day) || Date.parse(b.created_at) - Date.parse(a.created_at));
 }
 
-/** One day's spending: total and how it was paid. Old credit paid back is kept apart, so nothing counts twice. */
-export function dayTotals(rows: Expense[], day: string) {
+/** Spending from day `a` to day `b`: total and how it was paid. Old credit paid back is kept apart, so nothing counts twice. */
+export function totalsFor(rows: Expense[], a: string, b = a) {
   const r = { total: 0, cash: 0, phonepe: 0, credit: 0, settled: 0 };
   for (const e of rows) {
-    if (e.day !== day || e.removed) continue;
+    if (e.day < a || e.day > b || e.removed) continue;
     if (e.kind === "pay") r.settled += e.amount;
     else { r.total += e.amount; r[e.method] += e.amount; }
   }
@@ -45,7 +45,8 @@ export function selfCheck() {
   const e = (p: Partial<Expense>): Expense => ({ id: `${++n}`, item_id: 1, name: "Gas", name_mr: null, kind: "buy", method: "cash", amount: 100, day: "2026-12-12", created_at: `2026-12-12T10:00:${String(n).padStart(2, "0")}Z`, removed: false, ...p });
   const rows = merge([e({ amount: 2700 }), e({ amount: 5400, method: "credit" }), e({ amount: 900, method: "phonepe", item_id: 2 }),
     e({ amount: 400, kind: "pay" }), e({ amount: 999, removed: true }), e({ amount: 2700, day: "2026-12-11" })]);
-  eq(dayTotals(rows, "2026-12-12"), { total: 9000, cash: 2700, phonepe: 900, credit: 5400, settled: 400 }, "day totals");
+  eq(totalsFor(rows, "2026-12-12"), { total: 9000, cash: 2700, phonepe: 900, credit: 5400, settled: 400 }, "day totals");
+  eq(totalsFor(rows, "2026-12-01", "2026-12-31").total, 11700, "month total");
   eq(dues(rows).map((d) => [d.item_id, d.due]), [[1, 5000]], "credit minus paid back");
   eq(recentAmounts(rows, 1), [5400, 2700], "recent prices, no repeats");
   eq(merge(rows, [{ ...rows[0], amount: 1 }]).find((x) => x.id === rows[0].id)?.amount, 1, "later copy wins");

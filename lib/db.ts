@@ -83,19 +83,18 @@ export async function loadMenu(includeHidden = false): Promise<Product[]> {
 /** yyyy-mm-dd in this device's local time (the shop's day). */
 export const localDay = (d: Date | string = new Date()) => new Date(d).toLocaleDateString("en-CA");
 
-/** Bills of this device not yet sent, for one day. Instant, works offline. */
-export const pendingForDay = (day: string): Bill[] =>
-  pendingBills().filter((b) => localDay(b.created_at) === day).map((b) => ({ ...b, status: "pending" as const }));
+/** Bills of this device not yet sent, from day `a` to day `b`. Instant, works offline. */
+export const pendingBetween = (a: string, b: string): Bill[] =>
+  pendingBills().filter((x) => { const d = localDay(x.created_at); return d >= a && d <= b; }).map((x) => ({ ...x, status: "pending" as const })).reverse();
 
-/** A day's bills: unsent ones from this device plus the server's. `error` = server unreachable. */
-export async function loadDayBills(day: string): Promise<{ bills: Bill[]; error?: string }> {
-  const from = new Date(`${day}T00:00:00`), to = new Date(from.getTime() + 86_400_000);
+const PAGE = 100;
+/** Bills from day `a` to day `b`, newest first, 100 at a time after the first `skip`. `error` = server unreachable. */
+export async function loadBills(a: string, b: string, skip = 0): Promise<{ bills: Bill[]; more: boolean; error?: string }> {
+  const to = new Date(`${b}T00:00:00`); to.setDate(to.getDate() + 1);
   const { data, error } = await supabase.from("bills").select("*, items:bill_items(*)")
-    .gte("created_at", from.toISOString()).lt("created_at", to.toISOString())
-    .order("bill_no", { ascending: false });
-  const server = (data ?? []) as Bill[];
-  const sent = new Set(server.map((b) => b.id)); // a bill may sync while we were loading
-  return { bills: [...pendingForDay(day).filter((b) => !sent.has(b.id)), ...server], error: error?.message };
+    .gte("created_at", new Date(`${a}T00:00:00`).toISOString()).lt("created_at", to.toISOString())
+    .order("bill_no", { ascending: false }).range(skip, skip + PAGE - 1);
+  return { bills: (data ?? []) as Bill[], more: data?.length === PAGE, error: error?.message };
 }
 
 export type Period = { period: string; total: number; bills: number };
@@ -200,24 +199,27 @@ export async function loadExpenseItems() {
 }
 
 const COLS = "id, item_id, name, name_mr, kind, method, amount, day, created_at, removed";
-/** The last 4 weeks, the opened `day`, and everything bought on credit or paid back (for what is still owed). */
-export async function loadExpenses(day: string) {
+/** The last 4 weeks (kept on this device), days `a`–`b`, and everything bought on credit or paid back (for what is still owed). */
+export async function loadExpenses(a: string, b: string) {
   await flushExpenses(); // send first, so the copy that comes back is up to date
   const table = () => supabase.from("expenses").select(COLS).order("day", { ascending: false }).order("created_at", { ascending: false }).order("id");
-  // Supabase sends at most 1000 rows at a time; credit must be complete, so it is read page by page.
-  // ponytail: reads all credit history; sum it on the server if that ever gets slow.
-  const credit = async () => {
-    const all: Expense[] = [];
+  // Supabase sends at most 1000 rows at a time, so long lists are read page by page.
+  // ponytail: a year and the whole credit history are read in full; sum them on the server if that ever gets slow.
+  const all = async (q: () => ReturnType<typeof table>) => {
+    const rows: Expense[] = [];
     for (;;) {
-      const { data, error } = await table().or("method.eq.credit,kind.eq.pay").range(all.length, all.length + 999);
-      if (error) return { data: null, error };
-      all.push(...(data as Expense[]));
-      if (data.length < 1000) return { data: all, error: null };
+      const { data, error } = await q().range(rows.length, rows.length + 999);
+      if (error) throw error;
+      rows.push(...(data as Expense[]));
+      if (data.length < 1000) return rows;
     }
   };
-  const [recent, opened, owed] = await Promise.all([table().gte("day", localDay(new Date(Date.now() - 27 * 864e5))), table().eq("day", day), credit()]);
-  const error = recent.error ?? opened.error ?? owed.error;
-  if (error) return { rows: cachedExpenses(), error: error.message };
-  localStorage.setItem(EKEY, JSON.stringify(merge(recent.data as Expense[], opened.data as Expense[], owed.data!)));
-  return { rows: cachedExpenses() };
+  try {
+    const [recent, opened, owed] = await Promise.all([
+      all(() => table().gte("day", localDay(new Date(Date.now() - 27 * 864e5)))), all(() => table().gte("day", a).lte("day", b)), all(() => table().or("method.eq.credit,kind.eq.pay"))]);
+    localStorage.setItem(EKEY, JSON.stringify(merge(recent, owed)));
+    return { rows: merge(opened, cachedExpenses()) };
+  } catch (e) {
+    return { rows: cachedExpenses(), error: (e as Error).message };
+  }
 }
