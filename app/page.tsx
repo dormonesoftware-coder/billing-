@@ -178,9 +178,9 @@ export default function Billing() {
       <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] overflow-y-auto px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
         <div className="xl:hidden pt-3"><TodayStrip {...today} /></div>
         <div ref={bar} className="sticky top-0 z-[2] bg-[#F8ECD9] pt-3 md:pt-5 pb-3 space-y-3">
-          <div className="flex gap-3 items-stretch">
+          <div className="flex gap-3 items-center">
             <form className="flex-1 min-w-48" role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
-              <input ref={search} className="inp h-full" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
+              <input ref={search} className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
                 onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
             </form>
             <div className="hidden xl:block"><TodayStrip {...today} wide /></div>
