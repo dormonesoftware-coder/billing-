@@ -130,18 +130,22 @@ export default function Billing() {
     ...(best.length ? [["top", t("mostSold"), best] as [string, string, Product[]]] : []),
     ...cats.map((s) => [s.id, nameIn(lang, s), found.filter((p) => p.category === s.id)] as [string, string, Product[]])];
   const shown = groups.some((g) => g[0] === active) ? active : groups[0]?.[0];
+  /** Lights a section's button and keeps it on screen. */
+  function light(id: string) {
+    setActive(id);
+    document.getElementById(`chip-${id}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
   function jump(id: string) {
+    light(id);
     const s = document.getElementById(`sec-${id}`);
-    scroller.current?.scrollTo({ top: (s?.offsetTop ?? 0) - (bar.current?.offsetHeight ?? 0) - 4, behavior: "smooth" });
+    scroller.current?.scrollTo({ top: (s?.offsetTop ?? 0) - (bar.current?.offsetHeight ?? 0) - 4 }); // at once: a smooth scroll lights up every section on the way
   }
   // Which section is under the sticky bar: that button lights up while scrolling.
   function spy() {
     const line = (scroller.current?.scrollTop ?? 0) + (bar.current?.offsetHeight ?? 0) + 12;
     let cur = groups[0]?.[0] ?? "";
     for (const [id] of groups) { const s = document.getElementById(`sec-${id}`); if (s && s.offsetTop <= line) cur = id; }
-    const el = scroller.current;
-    if (el && el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 4) cur = groups[groups.length - 1][0]; // at the very end
-    if (cur !== active) { setActive(cur); document.getElementById(`chip-${cur}`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); } // keep the lit button on screen
+    if (cur !== active) light(cur);
   }
   const tile = (p: Product) => {
     const n = inCart.get(p.id);
@@ -171,7 +175,7 @@ export default function Billing() {
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-0">
       {/* Items: one long list; the section buttons stay on top and follow the scroll. */}
-      <section ref={scroller} onScroll={spy} className={`relative flex-1 overflow-y-auto px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
+      <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] overflow-y-auto px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
         <div className="xl:hidden pt-3"><TodayStrip {...today} /></div>
         <div ref={bar} className="sticky top-0 z-[2] bg-[#F8ECD9] pt-3 md:pt-5 pb-3 space-y-3">
           <div className="flex gap-3 items-stretch">
@@ -193,8 +197,9 @@ export default function Billing() {
         </div>
         {query && found.length === 0 && <p className="text-lg py-4">{t("noMatch")} “{query}”</p>}
         <div className="space-y-6">
-          {groups.map(([id, label, items]) => (
-            <div key={id} id={`sec-${id}`}>
+          {/* The last section fills the screen below the sticky bar (about 7.75rem), so even a short one can reach the top. */}
+          {groups.map(([id, label, items], n) => (
+            <div key={id} id={`sec-${id}`} className={!query && n > 0 && n === groups.length - 1 ? "min-h-[calc(100cqh-7.75rem)]" : ""}>
               <h2 className="flex items-center gap-2 text-lg font-bold mb-2 text-stone-800">
                 <span className={`size-8 rounded-lg grid place-items-center ${id === "top" ? "bg-yellow-100 text-yellow-700" : toneOf(id).icon}`}><SectionIcon id={id} /></span>{label}
               </h2>
