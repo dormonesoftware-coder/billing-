@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { chargesGst, qtyLabel, rs, summarize, type Bill, type GstRow, type ItemSale } from "@/lib/bill";
-import { SHOP, loadRange, type Period } from "@/lib/db";
+import { SHOP, loadExpenses, loadRange, type Period } from "@/lib/db";
+import { totalsFor } from "@/lib/expense";
 import { PeriodPicker, periodLabel, shift, usePeriod } from "../period";
 
 // Adds paise-exact values: rows are already rounded to 2 decimals.
@@ -16,6 +17,7 @@ export default function Report() {
   const p = usePeriod();
   const { mode, date: day, a, b } = p;
   const [bills, setBills] = useState<Bill[]>([]);
+  const [spent, setSpent] = useState<number | null>(null); // null = still loading
   const [periods, setPeriods] = useState<Period[]>([]);
   const [state, setState] = useState<"loading" | "ok" | "offline">("loading");
 
@@ -30,6 +32,13 @@ export default function Report() {
     });
     return () => { live = false; };
   }, [a, b, unit]);
+
+  useEffect(() => {
+    let live = true;
+    Promise.resolve().then(() => live && setSpent(null));
+    loadExpenses(a, b).then((e) => { if (live) { setSpent(totalsFor(e.rows, a, b).total); if (e.error) setState("offline"); } });
+    return () => { live = false; };
+  }, [a, b]);
 
   // Graph range: the 7 days up to the chosen day, else the chosen month / year / dates.
   const [g0, g1] = mode === "day" ? [shift(day, -6), day] : [a, b];
@@ -80,7 +89,7 @@ export default function Report() {
         {card("💵", "bg-emerald-100", t("cash"), inr(r.cash))}
         {card("📱", "bg-violet-100", "UPI", inr(r.upi))}
         {card("🧾", "bg-orange-100", t("bills"), String(r.bills))}
-        {card("➗", "bg-sky-100", t("avgBill"), inr(r.bills ? r.total / r.bills : 0))}
+        {card("👛", "bg-red-100", t(mode === "day" && day === p.today ? "todayExpenses" : "spent"), spent === null ? "…" : inr(spent))}
       </div>
       {state !== "loading" && graph.length > 1 && (
         <RevenueChart data={graph} unit={unit} current={mode === "day" ? day : ""} label={label} onOpen={open} />

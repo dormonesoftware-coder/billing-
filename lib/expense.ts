@@ -1,7 +1,10 @@
 export type Method = "cash" | "phonepe" | "credit";
-export type ExpenseItem = { id: number; name_en: string; name_mr: string | null; icon: string; amount: number; ask: boolean; active: boolean; sort: number };
+export const UNITS = ["pc", "kg", "g", "l", "pkt", "box"] as const;
+export type Unit = (typeof UNITS)[number];
+/** unit null = nothing to count (wages, rent). */
+export type ExpenseItem = { id: number; name_en: string; name_mr: string | null; icon: string; amount: number; unit: Unit | null; ask: boolean; active: boolean; sort: number };
 /** kind "pay" settles earlier credit: money goes out, but it is not a new expense. */
-export type Expense = { id: string; item_id: number; name: string; name_mr: string | null; kind: "buy" | "pay"; method: Method; amount: number; day: string; created_at: string; removed: boolean };
+export type Expense = { id: string; item_id: number; name: string; name_mr: string | null; kind: "buy" | "pay"; method: Method; amount: number; qty?: number | null; unit?: Unit | null; day: string; created_at: string; removed: boolean };
 
 /** Joins lists of entries; the same id in a later list wins. Newest first. */
 export function merge(...lists: Expense[][]): Expense[] {
@@ -34,9 +37,20 @@ export function dues(rows: Expense[]): Due[] {
   return [...m.values()].filter((d) => d.due !== 0).sort((a, b) => b.due - a.due);
 }
 
-/** The last few different prices paid for an item, newest first. `rows` newest first. */
-export const recentAmounts = (rows: Expense[], item_id: number, n = 3) =>
-  [...new Set(rows.filter((e) => e.item_id === item_id && e.kind === "buy" && !e.removed).map((e) => e.amount))].slice(0, n);
+/** The last few different purchases of an item (price and quantity), newest first. `rows` newest first. */
+export const recentBuys = (rows: Expense[], item_id: number, n = 3) =>
+  [...new Map(rows.filter((e) => e.item_id === item_id && e.kind === "buy" && !e.removed).map((e) => [`${e.amount}/${e.qty ?? ""}/${e.unit ?? ""}`, e]).reverse() as [string, Expense][]).values()]
+    .sort((a, b) => rows.indexOf(a) - rows.indexOf(b)).slice(0, n);
+
+/** Items added to the list most recently come first (by when they were entered), at most `n`. */
+export function recentItems(rows: Expense[], n = 8): number[] {
+  const last = [...rows].filter((e) => e.kind === "buy" && !e.removed).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  return [...new Set(last.map((e) => e.item_id))].slice(0, n);
+}
+
+/** Keeps a typed quantity valid while typing: Marathi digits, comma or dot, up to 3 decimals. */
+export const qtyInput = (s: string) =>
+  s.replace(/[०-९]/g, (d) => `${d.charCodeAt(0) - 0x966}`).replace(",", ".").replace(/[^\d.]/g, "").replace(/^\./, "0.").match(/^\d{0,5}(\.\d{0,3})?/)![0];
 
 /** Run: node --experimental-strip-types lib/expense.ts */
 export function selfCheck() {
@@ -48,7 +62,10 @@ export function selfCheck() {
   eq(totalsFor(rows, "2026-12-12"), { total: 9000, cash: 2700, phonepe: 900, credit: 5400, settled: 400 }, "day totals");
   eq(totalsFor(rows, "2026-12-01", "2026-12-31").total, 11700, "month total");
   eq(dues(rows).map((d) => [d.item_id, d.due]), [[1, 5000]], "credit minus paid back");
-  eq(recentAmounts(rows, 1), [5400, 2700], "recent prices, no repeats");
+  eq(recentBuys(rows, 1).map((x) => x.amount), [5400, 2700], "recent prices, no repeats");
+  eq(recentBuys([e({ qty: 5, unit: "kg" }), e({ qty: 10, unit: "kg" }), e({ qty: 5, unit: "kg" })], 1).map((x) => x.qty), [5, 10], "same price, other quantity");
+  eq(recentItems(rows), [1, 2], "last entered item first");
+  eq(["२.५", "1,25", ".5", "12.3456", "1.2.3", "abc"].map(qtyInput), ["2.5", "1.25", "0.5", "12.345", "1.2", ""], "quantity typing");
   eq(merge(rows, [{ ...rows[0], amount: 1 }]).find((x) => x.id === rows[0].id)?.amount, 1, "later copy wins");
   eq(merge(rows)[5].day, "2026-12-11", "newest first");
   console.log("expense selfCheck ok");

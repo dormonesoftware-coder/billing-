@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { matches } from "@/lib/bill";
 import { cachedExpenseItems, cachedExpenses, keepExpenseItems, loadExpenseItems, loadExpenses, localDay, saveExpenses, supabase } from "@/lib/db";
-import { dues, merge, recentAmounts, totalsFor, type Due, type Expense, type ExpenseItem, type Method } from "@/lib/expense";
+import { UNITS, dues, merge, qtyInput, recentBuys, recentItems, totalsFor, type Due, type Expense, type ExpenseItem, type Method, type Unit } from "@/lib/expense";
 import { nameIn, useLang, type Key } from "@/lib/i18n";
 import { toEnglish, toMarathi } from "@/lib/translit";
 import { PeriodPicker, periodLabel, usePeriod } from "../period";
@@ -63,8 +63,8 @@ export default function Expenses() {
     setRows((r) => merge(r, list));
     setToast({ text, rows: undo, items });
     // The item starts from this price next time; the database does the same.
-    const price = new Map(list.filter((e) => e.day === today && e.kind === "buy" && !e.removed).map((e) => [e.item_id, e.amount]));
-    const next = items.map((i) => ({ ...i, amount: price.get(i.id) ?? i.amount }));
+    const price = new Map(list.filter((e) => e.day === today && e.kind === "buy" && !e.removed).map((e) => [e.item_id, e]));
+    const next = items.map((i) => ({ ...i, amount: price.get(i.id)?.amount ?? i.amount, unit: price.get(i.id)?.unit ?? i.unit }));
     setItems(next); keepExpenseItems(next);
   }
   const gone = (list: Expense[]) => list.map((e) => ({ ...e, removed: true }));
@@ -77,11 +77,11 @@ export default function Expenses() {
   const openItem = (i: ExpenseItem) => setSheet({ item_id: i.id, name: i.name_en, name_mr: i.name_mr, icon: i.icon, kind: "buy" });
   const openEntry = (e: Expense) => setSheet({ item_id: e.item_id, name: e.name, name_mr: e.name_mr, icon: iconOf(e.item_id), kind: e.kind, entry: e });
   const openDue = (d: Due) => setSheet({ item_id: d.item_id, name: d.name, name_mr: d.name_mr, icon: iconOf(d.item_id), kind: "pay", due: d.due });
-  function saveSheet(amount: number, method: Method, day: string) {
+  function saveSheet(amount: number, method: Method, day: string, qty: number | null, unit: Unit | null) {
     if (!sheet) return;
-    const e: Expense = sheet.entry ? { ...sheet.entry, amount, method, day }
-      : { id: crypto.randomUUID(), item_id: sheet.item_id, name: sheet.name, name_mr: sheet.name_mr, kind: sheet.kind, method, amount, day, created_at: new Date().toISOString(), removed: false };
-    keep([e], `${nameIn(lang, sheet)} ${inr(amount)}`, sheet.entry ? [sheet.entry] : gone([e]));
+    const e: Expense = sheet.entry ? { ...sheet.entry, amount, method, day, qty, unit }
+      : { id: crypto.randomUUID(), item_id: sheet.item_id, name: sheet.name, name_mr: sheet.name_mr, kind: sheet.kind, method, amount, qty, unit, day, created_at: new Date().toISOString(), removed: false };
+    keep([e], [nameIn(lang, sheet), qtyOf(e, t), inr(amount)].filter(Boolean).join(" "), sheet.entry ? [sheet.entry] : gone([e]));
     setSheet(null); setQuery("");
     if (day < a || day > b) p.open(day); // show the list it went into
   }
@@ -113,6 +113,7 @@ export default function Expenses() {
                     <span className="block text-lg font-semibold leading-tight">{nameIn(lang, e)}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone-500">
                       <span className={`rounded-full px-2 font-bold ${PILL[e.method]}`}>{methodName(e.method, t)}</span>
+                      {e.qty && <b className="text-stone-800">{qtyOf(e, t)}</b>}
                       {e.kind === "pay" ? t("creditPaid") : localDay(e.created_at) === e.day && new Date(e.created_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
                     </span>
                   </span>
@@ -179,9 +180,9 @@ export default function Expenses() {
       </div>
 
       {note && !adding && <div className="fixed inset-x-3 md:left-40 lg:right-auto bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5]">{note}</div>}
-      {adding && <PickSheet items={items} note={note} onPick={openItem} onEdit={setItemSheet} onClose={() => setAdding(false)}
+      {adding && <PickSheet items={items} recent={recentItems(rows)} note={note} onPick={openItem} onEdit={setItemSheet} onClose={() => setAdding(false)}
         onNew={(i) => { const next = [...items, i]; setItems(next); keepExpenseItems(next); openItem(i); }} />}
-      {sheet && <AmountSheet key={sheet.entry?.id ?? sheet.item_id} sheet={sheet} recent={recentAmounts(rows, sheet.item_id)} item={items.find((i) => i.id === sheet.item_id)}
+      {sheet && <AmountSheet key={sheet.entry?.id ?? sheet.item_id} sheet={sheet} recent={recentBuys(rows, sheet.item_id)} item={items.find((i) => i.id === sheet.item_id)}
         day={sheet.entry?.day ?? (p.mode === "day" && sheet.kind === "buy" ? p.date : today)} today={today} onClose={() => setSheet(null)} onSave={saveSheet}
         onRemove={() => { const e = sheet.entry!; keep(gone([e]), `${nameIn(lang, e)} ${t("removed")}`, [e]); setSheet(null); }} />}
       {itemSheet && <ItemSheet item={itemSheet} onClose={() => setItemSheet(null)} onDone={() => { setItemSheet(null); loadItems(); }} />}
@@ -190,12 +191,14 @@ export default function Expenses() {
 }
 
 const methodName = (m: Method, t: (k: Key) => string) => (m === "cash" ? t("cash") : m === "credit" ? t("credit") : "PhonePe");
+/** "25 kg", "10 नग", or nothing. */
+const qtyOf = (e: { qty?: number | null; unit?: Unit | null }, t: (k: Key) => string) => (e.qty && e.unit ? `${e.qty.toLocaleString("en-IN")} ${t(`u_${e.unit}`)}` : "");
 /** One typed name is enough: the other language is filled in. */
 const bothNames = async (n: string) => (/[ऀ-ॿ]/.test(n) ? { name_mr: n, name_en: await toEnglish(n) } : { name_en: n, name_mr: (await toMarathi(n))[0] ?? null });
 
 /** Step 1 of adding: pick what was bought, or type a new name. Stays open so several things can be added in a row. */
-function PickSheet({ items, note, onPick, onNew, onEdit, onClose }: {
-  items: ExpenseItem[]; note: React.ReactNode; onPick: (i: ExpenseItem) => void; onNew: (i: ExpenseItem) => void; onEdit: (i: ExpenseItem) => void; onClose: () => void;
+function PickSheet({ items, recent, note, onPick, onNew, onEdit, onClose }: {
+  items: ExpenseItem[]; recent: number[]; note: React.ReactNode; onPick: (i: ExpenseItem) => void; onNew: (i: ExpenseItem) => void; onEdit: (i: ExpenseItem) => void; onClose: () => void;
 }) {
   const { lang, t } = useLang();
   const [query, setQuery] = useState("");
@@ -204,6 +207,8 @@ function PickSheet({ items, note, onPick, onNew, onEdit, onClose }: {
   const [err, setErr] = useState("");
   const name = query.trim();
   const shown = items.filter((i) => (editMode || i.active) && matches(query, i));
+  // Just added things on top, newest first; the rest keep their usual places. A search or editing shows one plain list.
+  const top = name || editMode ? [] : recent.flatMap((id) => shown.find((i) => i.id === id) ?? []);
   const exact = items.some((i) => [i.name_en, i.name_mr].some((n) => n?.trim().toLowerCase() === name.toLowerCase()));
   const pick = (i: ExpenseItem) => { if (editMode) return onEdit(i); setQuery(""); onPick(i); };
   async function create() {
@@ -216,24 +221,31 @@ function PickSheet({ items, note, onPick, onNew, onEdit, onClose }: {
   return (
     <Modal title={t("whatBought")} onClose={onClose}>
       {note}
-      <form onSubmit={(e) => { e.preventDefault(); if (shown[0]) pick(shown[0]); else if (name && !busy) create(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (shown[0] && name) pick(shown[0]); else if (name && !busy) create(); }}>
         <input className="inp" type="search" placeholder={`🔍 ${t("findOrType")}`} aria-label={t("findOrType")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </form>
       {name && !exact && <button className="btn w-full border-green-700 text-green-800" disabled={busy} onClick={create}>＋ {t("addNew")}: “{name}”</button>}
       {err && <p role="alert" className="alert bg-red-100 border-red-300">{err}</p>}
       {editMode && <p className="alert bg-yellow-50 border-yellow-300">✏️ {t("editItemsOn")}</p>}
-      <ul className="divide-y divide-stone-100 h-[45dvh] overflow-y-auto overscroll-contain rounded-xl border border-stone-200">
-        {shown.map((i) => (
-          <li key={i.id}>
-            <button className={`w-full min-h-14 px-3 flex items-center gap-3 text-left active:bg-orange-100 ${i.active ? "" : "opacity-50"}`} onClick={() => pick(i)}>
-              <span className="text-2xl" aria-hidden>{i.icon}</span>
-              <span className="flex-1 min-w-0 text-lg font-semibold leading-tight">{nameIn(lang, i)}{!i.active && <span className="text-sm font-normal"> · {t("hiddenTag")}</span>}</span>
-              {i.amount > 0 && <span className="text-stone-500">{inr(i.amount)}</span>}
-              <span aria-hidden>{editMode ? "✏️" : <span className="text-2xl text-stone-300">›</span>}</span>
-            </button>
-          </li>
+      <div className="h-[45dvh] overflow-y-auto overscroll-contain rounded-xl border border-stone-200">
+        {([["recentlyAdded", top], ["otherItems", shown.filter((i) => !top.includes(i))]] as const).map(([title, list]) => list.length > 0 && (
+          <section key={title}>
+            {top.length > 0 && <h3 className="sticky top-0 bg-orange-50 text-[#a3330f] px-3 py-1.5 text-sm font-bold">{title === "recentlyAdded" && "🕒 "}{t(title)}</h3>}
+            <ul className="divide-y divide-stone-100">
+              {list.map((i) => (
+                <li key={i.id}>
+                  <button className={`w-full min-h-14 px-3 flex items-center gap-3 text-left active:bg-orange-100 ${i.active ? "" : "opacity-50"}`} onClick={() => pick(i)}>
+                    <span className="text-2xl" aria-hidden>{i.icon}</span>
+                    <span className="flex-1 min-w-0 text-lg font-semibold leading-tight">{nameIn(lang, i)}{!i.active && <span className="text-sm font-normal"> · {t("hiddenTag")}</span>}</span>
+                    {i.amount > 0 && <span className="text-stone-500">{inr(i.amount)}</span>}
+                    <span aria-hidden>{editMode ? "✏️" : <span className="text-2xl text-stone-300">›</span>}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
       <div className="flex gap-2">
         <button className="btn flex-1 text-base" onClick={() => setEditMode(!editMode)}>{editMode ? `✓ ${t("finished")}` : `✏️ ${t("editItems")}`}</button>
         {!editMode && <button className="btn btn-primary flex-1" onClick={onClose}>✓ {t("finished")}</button>}
@@ -245,34 +257,62 @@ function PickSheet({ items, note, onPick, onNew, onEdit, onClose }: {
 /** Keeps digits only (Marathi digits too), at most 7 of them. */
 const digits = (s: string) => +s.replace(/[०-९]/g, (d) => `${d.charCodeAt(0) - 0x966}`).replace(/\D/g, "").slice(0, 7);
 
-/** Big number pad with the last prices as buttons, and how it was paid. */
+/** Quantity and amount on one big number pad, the last purchases as buttons, and how it was paid. */
 function AmountSheet({ sheet, recent, item, day: startDay, today, onClose, onSave, onRemove }: {
-  sheet: Sheet; recent: number[]; item?: ExpenseItem; day: string; today: string; onClose: () => void; onSave: (amount: number, method: Method, day: string) => void; onRemove: () => void;
+  sheet: Sheet; recent: Expense[]; item?: ExpenseItem; day: string; today: string; onClose: () => void; onSave: (amount: number, method: Method, day: string, qty: number | null, unit: Unit | null) => void; onRemove: () => void;
 }) {
   const { lang, t } = useLang();
   const last = item?.amount ?? 0;
   const pay = sheet.kind === "pay";
   const [amount, setAmount] = useState(sheet.entry?.amount ?? sheet.due ?? (item?.ask ? 0 : last)); // a fixed price is filled in: just tap Save
+  const counted = !pay && (sheet.entry?.unit ?? item?.unit ?? null); // wages and rent have no quantity
+  const [qty, setQty] = useState(`${(sheet.entry ?? (item?.ask ? undefined : recent[0]))?.qty ?? ""}`);
+  const [unit, setUnit] = useState<Unit>(counted || "pc");
+  const [at, setAt] = useState<"qty" | "amount">("amount"); // the box the number pad types into
   const [day, setDay] = useState(startDay);
-  const [fresh, setFresh] = useState(true); // the first key replaces the amount that was filled in
+  const [fresh, setFresh] = useState(true); // the first key replaces the number that was filled in
   const [method, setMethod] = useState<Method>(sheet.entry?.method ?? "cash");
-  const type = (k: string) => { setAmount(digits(k === "⌫" ? `${amount}`.slice(0, -1) : `${fresh ? "" : amount || ""}${k}`)); setFresh(false); };
-  const quick = pay ? (sheet.due ? [sheet.due] : []) : recent.length ? recent : last > 0 ? [last] : [];
+  const type = (k: string) => {
+    const old = at === "qty" ? qty : `${amount || ""}`;
+    const next = k === "⌫" ? old.slice(0, -1) : `${fresh ? "" : old}${k}`;
+    if (at === "qty") setQty(qtyInput(next)); else setAmount(digits(next));
+    setFresh(false);
+  };
+  const focus = (box: "qty" | "amount") => { if (box !== at) { setAt(box); setFresh(true); } };
+  const quick: { amount: number; qty?: number | null; unit?: Unit | null }[] = pay ? (sheet.due ? [{ amount: sheet.due }] : []) : recent.length ? recent : last > 0 ? [{ amount: last }] : [];
+  const bought = { qty: counted ? +qty || null : null, unit: counted ? unit : null };
+  const box = (on: boolean) => `flex items-center gap-2 rounded-xl border-2 ${on ? "border-orange-700" : "border-stone-300"}`;
   return (
     <Modal title={`${sheet.icon} ${nameIn(lang, sheet)}`} onClose={onClose}>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (amount > 0) onSave(amount, method, day); }}>
-        <label className="flex items-center gap-2 rounded-xl border-2 border-stone-300 px-4 focus-within:border-orange-700">
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (amount > 0) onSave(amount, method, day, bought.qty, bought.unit); }}>
+        {counted && (
+          <div className="flex gap-2">
+            <label className={`${box(at === "qty")} flex-1 min-w-0 px-4`}>
+              <span className="font-bold">{t("qtyOf")}</span>
+              <input className="min-w-0 flex-1 h-14 text-3xl font-bold text-right bg-transparent outline-none" type="text" inputMode="none" aria-label={t("qtyOf")} placeholder="0"
+                value={qty} onFocus={() => focus("qty")} onClick={() => focus("qty")} onChange={(e) => { setQty(qtyInput(e.target.value)); setFresh(false); }} />
+            </label>
+            <select className="inp w-27 h-auto px-2 text-lg font-bold" aria-label={t("unitOf")} value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
+              {UNITS.map((u) => <option key={u} value={u}>{t(`u_${u}`)}</option>)}
+            </select>
+          </div>
+        )}
+        <label className={`${box(!counted || at === "amount")} px-4`}>
           <span className="text-3xl font-bold">₹</span>
-          <input className="min-w-0 flex-1 h-16 text-4xl font-bold text-right bg-transparent outline-none" type="text" inputMode="numeric" aria-label={t("amountRs")} placeholder="0"
-            value={amount || ""} onChange={(e) => { setAmount(digits(e.target.value)); setFresh(false); }} />
+          <input className="min-w-0 flex-1 h-16 text-4xl font-bold text-right bg-transparent outline-none" type="text" inputMode="none" aria-label={t("amountRs")} placeholder="0"
+            value={amount || ""} onFocus={() => focus("amount")} onClick={() => focus("amount")} onChange={(e) => { setAmount(digits(e.target.value)); setFresh(false); }} />
         </label>
         {quick.length > 0 && (
           <div className="flex gap-2">
-            {quick.map((a) => <button key={a} type="button" aria-pressed={amount === a} className="chip flex-1 justify-center px-1 min-h-12 text-lg font-bold" onClick={() => { setAmount(a); setFresh(true); }}>{inr(a)}</button>)}
+            {quick.map((q, n) => (
+              <button key={n} type="button" aria-pressed={amount === q.amount && (!counted || (+qty || null) === (q.qty ?? null))} className="chip flex-1 flex-col gap-0 justify-center px-1 min-h-12 text-lg font-bold leading-tight"
+                onClick={() => { setAmount(q.amount); if (counted) { setQty(`${q.qty ?? ""}`); if (q.unit) setUnit(q.unit); } setFresh(true); }}>
+                {inr(q.amount)}{counted && q.qty && <span className="text-sm font-semibold">{qtyOf(q, t)}</span>}</button>
+            ))}
           </div>
         )}
         <div className="grid grid-cols-3 gap-2">
-          {["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "⌫"].map((k) => (
+          {["1", "2", "3", "4", "5", "6", "7", "8", "9", at === "qty" ? "." : "00", "0", "⌫"].map((k) => (
             <button key={k} type="button" aria-label={k === "⌫" ? t("erase") : k} className="min-h-13 rounded-xl bg-stone-100 text-2xl font-bold active:bg-stone-300 transition" onClick={() => type(k)}>{k}</button>
           ))}
         </div>
@@ -284,7 +324,7 @@ function AmountSheet({ sheet, recent, item, day: startDay, today, onClose, onSav
         </div>
         <label className="flex items-center gap-3 font-semibold">📅 {t("onDay")}
           <input className="inp flex-1 min-w-0 text-center" type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
-        <button className="btn btn-primary w-full h-16 text-xl" disabled={amount <= 0}>{pay ? t("payNow") : t("save")} {amount > 0 && inr(amount)}</button>
+        <button className="btn btn-primary w-full h-16 text-xl" disabled={amount <= 0}>{pay ? t("payNow") : t("save")} {amount > 0 && [qtyOf(bought, t), inr(amount)].filter(Boolean).join(" · ")}</button>
         {sheet.entry && <button type="button" className="btn w-full border-red-300 text-red-700" onClick={onRemove}>🗑 {t("remove")}</button>}
       </form>
     </Modal>
@@ -298,7 +338,7 @@ function ItemSheet({ item, onClose, onDone }: { item: ExpenseItem; onClose: () =
   const { lang, t } = useLang();
   const before = nameIn(lang, item);
   const [name, setName] = useState(before);
-  const [r, setR] = useState({ icon: item.icon, amount: item.amount, ask: item.ask, active: item.active });
+  const [r, setR] = useState({ icon: item.icon, amount: item.amount, unit: item.unit, ask: item.ask, active: item.active });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   async function save(e: React.FormEvent) {
@@ -322,6 +362,10 @@ function ItemSheet({ item, onClose, onDone }: { item: ExpenseItem; onClose: () =
         <label className="block"><span className="font-bold">{t("itemName")}</span><input className="inp" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="block"><span className="font-bold">{t("price")}</span>
           <input className="inp text-2xl font-bold" type="text" inputMode="numeric" value={r.amount || ""} onChange={(e) => setR({ ...r, amount: digits(e.target.value) })} /></label>
+        <label className="block"><span className="font-bold">{t("unitOf")}</span>
+          <select className="inp text-lg font-bold" value={r.unit ?? ""} onChange={(e) => setR({ ...r, unit: (e.target.value || null) as Unit | null })}>
+            <option value="">{t("u_none")}</option>{UNITS.map((u) => <option key={u} value={u}>{t(`u_${u}`)}</option>)}
+          </select></label>
         {check("ask", "askAmount")}
         {check("active", "showItem")}
         <div><span className="font-bold">{t("picture")}</span>

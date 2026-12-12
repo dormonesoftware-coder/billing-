@@ -198,7 +198,7 @@ export async function loadExpenseItems() {
   return { items: (data as ExpenseItem[] | null) ?? cachedExpenseItems(), error: error?.message };
 }
 
-const COLS = "id, item_id, name, name_mr, kind, method, amount, day, created_at, removed";
+const COLS = "id, item_id, name, name_mr, kind, method, amount, qty, unit, day, created_at, removed";
 /** The last 4 weeks (kept on this device), days `a`–`b`, and everything bought on credit or paid back (for what is still owed). */
 export async function loadExpenses(a: string, b: string) {
   await flushExpenses(); // send first, so the copy that comes back is up to date
