@@ -45,7 +45,11 @@ export function PrinterCard() {
   useEffect(() => { Promise.resolve().then(() => setCan(canPrintDirect())); look(); }, []);
   async function choose() {
     setErr("");
-    try { if (await choosePrinter()) { await look(); await print(); } } catch (e) { setErr((e as Error).message); }
+    try {
+      const r = await choosePrinter();
+      if (r !== "ok") return setErr(t(r === "none" ? "printerNotChosen" : "printerNoList"));
+      await look(); await print();
+    } catch (e) { setErr((e as Error).message); }
   }
   return (
     <details className="card overflow-hidden">
@@ -54,7 +58,7 @@ export function PrinterCard() {
         {!can ? <p className="text-lg">{t("printerBrowser")}</p> : <>
           {!ready && <ol className="list-decimal pl-6 text-lg space-y-1"><li>{t("printerStep1")}</li><li>{t("printerStep2")}</li><li>{t("printerStep3")}</li></ol>}
           {note}
-          {err && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{err}</p>}
+          {err && <p role="alert" className="alert text-lg bg-red-50 border-red-200 text-red-800">{err}</p>}
           <div className="flex flex-wrap gap-2">
             {ready && <button className="btn btn-primary flex-1" onClick={print}>{t("testPrint")}</button>}
             <button className={`btn flex-1 ${ready ? "" : "btn-primary"}`} onClick={choose}>{t(ready ? "changePrinter" : "choosePrinter")}</button>

@@ -8,12 +8,14 @@ export const DOTS = 384; // 48 mm printable on 58 mm paper, 8 dots a mm
 export const canPrintDirect = () => !!serial();
 export const savedPrinter = async () => (await serial()?.getPorts().catch(() => []))?.[0];
 
-/** Asks which printer to use (needs a tap). The browser remembers it; any older choice is dropped. False = closed without choosing. */
-export async function choosePrinter() {
+/** Asks which printer to use (needs a tap). The browser remembers it; any older choice is dropped.
+ *  "none" = the list was closed without choosing. "nolist" = this window cannot show the list (it refuses at once, faster than any person). */
+export async function choosePrinter(): Promise<"ok" | "none" | "nolist"> {
+  const asked = performance.now();
   const port = await serial()!.requestPort().catch((e) => { if (e?.name === "NotFoundError") return null; throw e; });
-  if (!port) return false;
+  if (!port) return performance.now() - asked < 250 ? "nolist" : "none";
   for (const p of await serial()!.getPorts()) if (p !== port) await p.forget();
-  return true;
+  return "ok";
 }
 export const forgetPrinter = async () => { for (const p of (await serial()?.getPorts()) ?? []) await p.forget(); };
 

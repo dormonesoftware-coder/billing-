@@ -106,6 +106,8 @@ const S = {
   printerStep1: ["Switch the printer on.", "प्रिंटर चालू करा."],
   printerStep2: ["Pair it once in the phone's Bluetooth settings (PIN is usually 0000 or 1234).", "फोनच्या Bluetooth सेटिंगमध्ये एकदा जोडा (PIN बहुतेक 0000 किंवा 1234)."],
   printerStep3: ["Tap the button below and pick the printer. A test bill will print.", "खालचे बटण दाबा आणि प्रिंटर निवडा. एक चाचणी बिल प्रिंट होईल."],
+  printerNotChosen: ["No printer was chosen. If yours is not in the list, switch it on and pair it in this device's Bluetooth settings first.", "प्रिंटर निवडला नाही. यादीत दिसत नसेल तर प्रिंटर चालू करा आणि आधी या डिव्हाइसच्या Bluetooth सेटिंगमध्ये जोडा."],
+  printerNoList: ["This window cannot show the list of printers. Open the app from its installed icon, or in Chrome.", "या विंडोमध्ये प्रिंटरची यादी दिसत नाही. इन्स्टॉल केलेल्या आयकॉनवरून किंवा Chrome मध्ये ॲप उघडा."],
   choosePrinter: ["Choose printer", "प्रिंटर निवडा"],
   changePrinter: ["Change printer", "प्रिंटर बदला"],
   testPrint: ["Print a test bill", "चाचणी बिल प्रिंट करा"],
