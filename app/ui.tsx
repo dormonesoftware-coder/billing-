@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { SHOP, cachedSections, flushExpenses, flushQueue, loadSections, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
 import { billGst, chargesGst, qtyLabel, rs, type Bill, type Product, type Section } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
+import "@/lib/install"; // listens from the first page, whichever it is
 import { LangSwitch, Login, SetPassword } from "./login";
 
 /** Shows a sign-in form until there is a session, then the nav bar + page. */

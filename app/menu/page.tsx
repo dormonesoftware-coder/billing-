@@ -5,6 +5,7 @@ import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { Modal, SectionIcon, toneOf, useSections } from "../ui";
 import { PrinterCard } from "../printer";
+import { useInstall } from "@/lib/install";
 import { bothNames, toEnglish, toMarathi } from "@/lib/translit";
 
 type Draft = Omit<Product, "id"> & { id?: number };
@@ -28,6 +29,7 @@ export default function Menu() {
   const found = rows.filter((r) => matches(query, r));
   const done = (text: string) => { setEditing(null); setMsg(text); reload(); };
   const other = lang === "en" ? "mr" : "en";
+  const install = useInstall();
 
   return (
     <div className="overflow-y-auto w-full">
@@ -38,9 +40,15 @@ export default function Menu() {
       </div>
       <div className="px-3 pb-6 space-y-4 max-w-3xl mx-auto">
         {msg && <p role="status" className="alert bg-green-50 border-green-200 text-green-800 text-lg">{msg}</p>}
+        {!query && install && (
+          <div className="card p-4 flex flex-wrap items-center gap-3">
+            <span className="flex-1 min-w-52 text-lg"><b className="block">📲 {t("installApp")}</b>{t("installNote")}</span>
+            <button className="btn btn-primary flex-1 sm:flex-none" onClick={install}>{t("installNow")}</button>
+          </div>
+        )}
+        {!query && <PrinterCard />}
         <GstSwitch key={shopRev} onNeedGstin={() => setWantGst(true)} />
         <ShopForm wantGst={wantGst} onSaved={() => { setWantGst(false); setShopRev((n) => n + 1); }} />
-        {!query && <PrinterCard />}
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
         {sections.map((s) => {
           const items = found.filter((r) => r.category === s.id);
