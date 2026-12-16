@@ -5,6 +5,7 @@ import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, loca
 import { nameIn, useLang } from "@/lib/i18n";
 import { EDIT_KEY, Modal, SectionIcon, Receipt, UpiQr, toneOf, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
+import { usePrint } from "./printer";
 
 
 export default function Billing() {
@@ -505,11 +506,12 @@ function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
   const { lang, t } = useLang();
   // Next keeps this screen alive while another page is open and re-runs effects on return: print each bill once only.
   const printed = useRef(false);
+  const { receipt, print, note } = usePrint();
   useEffect(() => {
     if (printed.current) return;
-    const timer = setTimeout(() => { printed.current = true; window.print(); }, 300);
+    const timer = setTimeout(() => { printed.current = true; print(); }, 300);
     return () => clearTimeout(timer);
-  }, []);
+  }, [print]);
   const action = "card min-h-20 flex flex-col items-center justify-center gap-1 font-bold active:scale-95 transition";
   return (
     <div className="m-auto w-full max-w-md text-center space-y-5 p-6 overflow-y-auto">
@@ -522,13 +524,14 @@ function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
         <p className="text-stone-500 mt-1">{bill.items.length} {t("itemsN")} · {bill.upi ? (bill.cash ? `${t("cash")} + UPI` : "📱 UPI") : `💵 ${t("cash")}`}{bill.order_type && ` · ${t(bill.order_type)}`}</p>
       </div>
       {!bill.bill_no && <p className="alert bg-yellow-50 border-yellow-300 text-yellow-800">{t("savedOffline")}</p>}
+      {note}
       <div className="grid grid-cols-3 gap-2 rise">
-        <button className={action} onClick={() => window.print()}>{t("printAgain")}</button>
+        <button className={action} onClick={print}>{t("printAgain")}</button>
         <PdfButton bill={bill} className={action} />
         <a className={`${action} text-green-700`} target="_blank" rel="noreferrer" href={whatsappLink(bill, lang, bill.customer_phone)}><span className="text-2xl" aria-hidden>💬</span>WhatsApp</a>
       </div>
       <button className="btn btn-primary w-full text-2xl h-16" autoFocus onClick={onNew}>{t("newBill")}</button>
-      <Receipt bill={bill} />
+      <Receipt bill={bill} ref={receipt} />
     </div>
   );
 }

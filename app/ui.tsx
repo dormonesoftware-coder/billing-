@@ -165,7 +165,7 @@ export function SectionIcon({ id, className = "size-5" }: { id: string; classNam
 export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin && SHOP.gst_on ? "billOfSupply" : "cashMemo");
 
 /** Thermal receipt. Hidden on screen; the only thing printed. */
-export function Receipt({ bill }: { bill: Bill }) {
+export function Receipt({ bill, ref }: { bill: Bill; ref?: React.Ref<HTMLDivElement> }) {
   const { lang, t } = useLang();
   const d = new Date(bill.created_at);
   const gst = billGst(bill);
@@ -173,7 +173,7 @@ export function Receipt({ bill }: { bill: Bill }) {
   const off = Math.round((bill.total - sub - Number(bill.gst)) * 100) / 100; // round off (old added-on-top bills)
   const small = { textAlign: "center", fontSize: "11px" } as const;
   return (
-    <div id="receipt">
+    <div id="receipt" ref={ref}>
       <div style={{ textAlign: "center", fontWeight: 700, fontSize: "16px" }}>{SHOP.name}</div>
       {SHOP.address && <div style={small}>{SHOP.address}</div>}
       {SHOP.phone && <div style={small}>☎ {SHOP.phone}</div>}
@@ -221,7 +221,7 @@ export function Receipt({ bill }: { bill: Bill }) {
       )}
       {chargesGst(SHOP) || !SHOP.gstin || !SHOP.gst_on ? null : <div style={small}>{t("compositionNote")}</div>}
       {SHOP.fssai && <div style={small}>FSSAI Lic. No. {SHOP.fssai}</div>}
-      <div style={{ textAlign: "center", marginTop: 6 }}>{t("thanks")}</div>
+      <div style={{ textAlign: "center", marginTop: 6 }}>{t("thanks").replace(/\s*\p{Extended_Pictographic}/gu, "")}</div>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { loadBills, loadRange, localDay, pendingBetween, supabase } from "@/lib/
 import { nameIn, useLang } from "@/lib/i18n";
 import { EDIT_KEY, Receipt, whatsappLink } from "../ui";
 import { PdfButton } from "../invoice";
+import { usePrint } from "../printer";
 import { PeriodPicker, periodLabel, usePeriod } from "../period";
 
 /** Adds bills that are not in the list yet (one may sync, or a new one be made, while we were loading). */
@@ -49,8 +50,9 @@ export default function Bills() {
     if (!list.error) { setRows((r) => (r === rows ? join(rows, list.bills) : r)); setMore(list.more); }
   }
 
-  // Render the receipt synchronously, then open the print dialog.
-  const print = (b: Bill) => { flushSync(() => setPrinting(b)); window.print(); };
+  const { receipt, print: printIt, note } = usePrint();
+  // Render the receipt synchronously, then print it.
+  const print = (b: Bill) => { flushSync(() => setPrinting(b)); printIt(); };
 
   async function voidBill(b: Bill) {
     const reason = prompt(`#${b.bill_no} (₹${b.total}) — ${t("cancelPrompt")}`);
@@ -110,6 +112,7 @@ export default function Bills() {
                 </li>
               ))}
             </ul>
+            {printing?.id === b.id && note}
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               <button className={icon} onClick={() => print(b)}>{t("print")}</button>
               <PdfButton bill={b} className={icon} />
@@ -122,7 +125,7 @@ export default function Bills() {
         </Fragment>
       ))}
       {more && <button className="btn w-full" disabled={busy} onClick={showMore}>{busy ? t("loading") : t("showMore")}</button>}
-      {printing && <Receipt bill={printing} />}
+      {printing && <Receipt bill={printing} ref={receipt} />}
     </div>
   );
 }
