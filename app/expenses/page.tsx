@@ -7,7 +7,7 @@ import { UNITS, dues, merge, qtyInput, recentBuys, recentItems, totalsFor, type 
 import { nameIn, useLang, type Key } from "@/lib/i18n";
 import { bothNames } from "@/lib/translit";
 import { PeriodPicker, periodLabel, usePeriod } from "../period";
-import { Modal } from "../ui";
+import { Modal, Rupee } from "../ui";
 
 const METHODS: [Method, Key | null][] = [["cash", "cash"], ["phonepe", null], ["credit", "credit"]];
 const DOT = { cash: "bg-green-600", phonepe: "bg-violet-600", credit: "bg-red-600" };
@@ -172,7 +172,7 @@ export default function Expenses() {
           <PeriodPicker p={p} />
           <div className="flex items-baseline justify-between gap-2 px-1">
             <span className="text-lg">{t("spent")}</span>
-            <span className="text-4xl font-bold">{inr(totals.total)}</span>
+            <span className="text-4xl font-semibold"><Rupee />{totals.total.toLocaleString("en-IN")}</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label={t("paidBy")}>
             {[null, ...METHODS.map(([m]) => m)].map((m) => (

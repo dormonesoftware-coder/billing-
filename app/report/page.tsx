@@ -1,5 +1,6 @@
 "use client";
 import { Banknote, ReceiptText, Smartphone, Wallet, type LucideIcon } from "lucide-react";
+import { Rupee } from "../ui";
 import { useEffect, useState } from "react";
 import { chargesGst, qtyLabel, rs, summarize, type Bill, type GstRow, type ItemSale } from "@/lib/bill";
 import { SHOP, loadExpenses, loadRange, type Period } from "@/lib/db";
@@ -78,7 +79,7 @@ export default function Report() {
       {r.pending > 0 && <p className="alert bg-yellow-50 border-yellow-300">{r.pending} {t("pendingIncluded")}</p>}
       <div className="card p-5">
         <div className="label">{t("sales")}</div>
-        <div className="text-5xl font-bold">{inr(r.total)}</div>
+        <div className="text-5xl font-semibold"><Rupee />{Math.round(r.total).toLocaleString("en-IN")}</div>
         <div className="mt-3 h-2.5 rounded-full bg-stone-100 overflow-hidden flex gap-0.5" aria-hidden>
           <span className="bg-brand" style={{ width: `${r.total ? (r.cash / r.total) * 100 : 0}%` }} />
           <span className="bg-brand/35" style={{ width: `${r.total ? (r.upi / r.total) * 100 : 0}%` }} />

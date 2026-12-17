@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { ChartBarIcon, ClockCounterClockwiseIcon, ForkKnifeIcon, ReceiptIcon, SignOutIcon, WalletIcon, type Icon } from "@phosphor-icons/react";
 import { X } from "lucide-react";
@@ -43,36 +43,34 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
 const LINKS: [string, Key, Icon][] = [["/", "navBilling", ReceiptIcon], ["/expenses", "navExpenses", WalletIcon], ["/bills", "navHistory", ClockCounterClockwiseIcon], ["/report", "navReport", ChartBarIcon], ["/menu", "navMenu", ForkKnifeIcon]];
 
-/** The shop's crest: its initial on a maroon seal with a scalloped gold edge. */
-export function Logo({ className = "size-10" }: { className?: string }) {
-  const id = useId();
+/** The shop's mark: two leaves opening into a V, a laddu held between them. `light` is for coloured backgrounds. */
+export function Logo({ className = "size-10", light = false }: { className?: string; light?: boolean }) {
+  const [tile, mark] = light ? ["#fff", "var(--color-brand)"] : ["var(--color-brand)", "#fff"];
   return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <defs>
-        <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#f3d58a" /><stop offset=".5" stopColor="#c98f2e" /><stop offset="1" stopColor="#e9c16a" /></linearGradient>
-        <radialGradient id={`${id}m`} cx=".35" cy=".25" r=".9"><stop stopColor="#a5391a" /><stop offset="1" stopColor="#4a130a" /></radialGradient>
-      </defs>
-      <g fill={`url(#${id}g)`}>
-        <circle cx="32" cy="32" r="28.5" />
-        {Array.from({ length: 20 }, (_, i) => <circle key={i} cx={(32 + 27.6 * Math.cos(i * Math.PI / 10)).toFixed(2)} cy={(32 + 27.6 * Math.sin(i * Math.PI / 10)).toFixed(2)} r="4.2" />)}
+    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+      <rect width="48" height="48" rx="13" fill={tile} />
+      <g fill={mark}>
+        <path d="M23 38.5C14 35 8.5 27 9.5 15.500C18 18 23.500 27 23 38.500z" />
+        <path d="M25 38.5C34 35 39.500 27 38.500 15.500C30 18 24.500 27 25 38.500z" />
+        <circle cx="24" cy="14.500" r="4.500" />
       </g>
-      <circle cx="32" cy="32" r="26" fill={`url(#${id}m)`} />
-      <circle cx="32" cy="32" r="22.8" fill="none" stroke="#e6bd66" strokeWidth=".9" />
-      <text x="32" y="43" textAnchor="middle" fontSize="32" fill="#fff6e4" style={{ fontFamily: "var(--font-display)" }}>{Array.from(SHOP.name.trim())[0] ?? ""}</text>
     </svg>
   );
 }
 
-/** The shop's name as a sign: first word large, the rest small between gold lines. */
+/** The shop's name: first word strong, the rest quiet below it. */
 function ShopName({ className = "" }: { className?: string }) {
   const [first, ...rest] = SHOP.name.trim().split(/\s+/);
   return (
-    <span className={`block min-w-0 ${className}`}>
-      <span className="block truncate font-[family-name:var(--font-display)] text-[1.45rem] leading-tight text-ink">{first}</span>
-      {rest.length > 0 && <span className="flex items-center gap-1.5 text-[0.6875rem] leading-tight font-semibold uppercase tracking-[0.18em] text-brand before:h-px before:flex-1 before:bg-gold after:h-px after:flex-1 after:bg-gold"><span className="truncate -mr-[0.18em]">{rest.join(" ")}</span></span>}
+    <span className={`block min-w-0 leading-tight ${className}`}>
+      <span className="block truncate text-lg font-semibold tracking-tight">{first}</span>
+      {rest.length > 0 && <span className="block truncate text-[0.8125rem] text-stone-500">{rest.join(" ")}</span>}
     </span>
   );
 }
+
+/** ₹ before a big amount: smaller and quieter than the number. */
+export const Rupee = () => <span className="rupee">₹</span>;
 
 /** Computers and tablets: slim white side menu. Phones: top bar + bottom tabs. */
 function Nav() {
@@ -98,15 +96,15 @@ function Nav() {
     <>
       {/* Side menu */}
       <aside className="no-print hidden md:flex w-28 shrink-0 flex-col bg-white border-r border-stone-200 pt-5 pb-3 overflow-y-auto no-scrollbar">
-        <div className="px-2 flex flex-col items-center gap-2 text-center"><Logo className="size-[4.5rem]" /><ShopName className="max-w-full" /></div>
+        <div className="px-2 flex flex-col items-center gap-2 text-center"><Logo className="size-13" /><ShopName className="max-w-full" /></div>
         <div className="flex flex-col items-center gap-1 mt-2">{status}</div>
         <nav className="my-4 flex flex-col gap-1">
           {LINKS.map(([href, key, Icon]) => {
             const on = path === href;
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`group relative flex flex-col items-center gap-1 py-2 text-sm before:absolute before:left-0 before:inset-y-3 before:w-1 before:rounded-r-full before:transition ${on ? "text-brand font-semibold before:bg-brand" : "text-stone-600 font-medium hover:text-brand"}`}>
-                <span className={`size-12 rounded-2xl grid place-items-center transition ${on ? "nav-on text-white" : "bg-canvas text-stone-700 group-hover:bg-tint group-hover:text-brand"}`}><Icon size={26} weight="duotone" aria-hidden /></span>
+                className={`group flex flex-col items-center gap-1 py-2 text-sm ${on ? "text-brand font-semibold" : "text-stone-600 font-medium hover:text-brand"}`}>
+                <span className={`size-12 rounded-2xl grid place-items-center transition ${on ? "bg-brand text-white" : "text-stone-600 group-hover:bg-tint group-hover:text-brand"}`}><Icon size={26} aria-hidden /></span>
                 {t(key)}
               </Link>
             );
@@ -120,7 +118,7 @@ function Nav() {
 
       {/* Phones: top bar */}
       <header className="no-print md:hidden flex items-center gap-2.5 bg-white border-b border-stone-200 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
-        <Logo className="size-12 shrink-0" /><ShopName />
+        <Logo className="size-11 shrink-0" /><ShopName />
         <span className="ml-auto flex gap-1 whitespace-nowrap">{status}</span>
         <LangSwitch className="border-stone-200 text-stone-700 shrink-0" />
         <button className="size-10 shrink-0 rounded-full border border-stone-200 text-stone-600 grid place-items-center" aria-label={t("logout")} title={t("logout")} onClick={logout}><SignOutIcon size={20} weight="bold" aria-hidden /></button>
@@ -132,7 +130,7 @@ function Nav() {
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-brand font-semibold" : "text-stone-500"}`}>
-              <span className={`px-4 py-1 rounded-full transition ${on ? "nav-on text-white" : ""}`}><Icon size={24} weight="duotone" aria-hidden /></span>
+              <span className={`px-4 py-1 rounded-full transition ${on ? "bg-brand text-white" : ""}`}><Icon size={24} aria-hidden /></span>
               {t(key)}
             </Link>
           );

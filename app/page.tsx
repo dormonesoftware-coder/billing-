@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Banknote, Check, Eye, EyeOff, MessageCircle, Pencil, Printer, ReceiptText, Search, ShoppingBag, Smartphone, Split, Trash2, Utensils, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Banknote, Check, Eye, EyeOff, MessageCircle, Pencil, Printer, ReceiptText, Search, ShoppingBag, Smartphone, Split, Trash2, TrendingUp, Utensils, X, type LucideIcon } from "lucide-react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { EDIT_KEY, Food, Modal, Receipt, UpiQr, useSections, whatsappLink } from "./ui";
+import { EDIT_KEY, Food, Modal, Receipt, Rupee, UpiQr, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 import { usePrint } from "./printer";
 
@@ -170,7 +170,7 @@ export default function Billing() {
           </span>
           <span className={`mt-3 text-[1.0625rem] font-semibold leading-tight transition-colors duration-300 ${n ? "text-brand" : ""}`}>{name}</span>
           <span className="text-sm leading-snug text-stone-600">{nameIn(other, p)}</span>
-          <span className="mt-0.5 whitespace-nowrap"><b className="text-lg">₹{p.price}</b><span className="text-sm text-stone-600"> / {t(p.unit)}</span></span>
+          <span className="mt-0.5 whitespace-nowrap"><b className="text-lg font-semibold"><Rupee />{p.price}</b><span className="text-sm text-stone-600"> / {t(p.unit)}</span></span>
         </button>
         {/* Same box as the picture, lying over it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto max-w-48 aspect-square">
@@ -191,18 +191,25 @@ export default function Billing() {
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-0">
       {/* Items: one long list; the section buttons stay on top and follow the scroll. */}
-      <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] [--bar:11.25rem] md:[--bar:9.25rem] overflow-y-auto overflow-x-hidden px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
-        <div className="pt-3 md:pt-5"><TodayStrip {...today} /></div>
-        <div ref={bar} className="sticky top-0 z-[2] bg-canvas py-3 space-y-3">
-          <form className="relative" role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
-            <input ref={search} className="find" type="search" placeholder={t("search")} aria-label={t("search")} value={query}
-              onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
-            <span className="pointer-events-none absolute left-1.5 top-1.5 size-11 rounded-xl bg-tint text-brand grid place-items-center" aria-hidden><Search className="size-5" strokeWidth={2.4} /></span>
-            {query && <button type="button" className="absolute right-1.5 top-1.5 size-11 rounded-xl grid place-items-center text-stone-500" aria-label={t("clear")} onClick={() => { setQuery(""); search.current?.focus(); }}><X className="size-5" aria-hidden /></button>}
-          </form>
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+      <header className="shrink-0 flex items-center gap-6 bg-white border-b border-stone-200 px-3 md:px-6 py-2.5 md:py-3">
+        <form className="relative flex-1 max-w-xl" role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
+          <input ref={search} className="find" type="search" placeholder={t("search")} aria-label={t("search")} value={query}
+            onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
+          <Search className="pointer-events-none absolute left-4 top-3.5 size-5 text-stone-500" aria-hidden />
+          {query && <button type="button" className="absolute right-0.5 top-0.5 size-11 rounded-xl grid place-items-center text-stone-500" aria-label={t("clear")} onClick={() => { setQuery(""); search.current?.focus(); }}><X className="size-5" aria-hidden /></button>}
+        </form>
+        <div className="hidden md:block ml-auto text-right leading-tight whitespace-nowrap">
+          <div className="font-semibold">{new Date().toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { weekday: "long" })}</div>
+          <div className="text-sm text-stone-500">{new Date().toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" })}</div>
+        </div>
+      </header>
+      <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] [--bar:7rem] md:[--bar:5rem] overflow-y-auto overflow-x-hidden px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
+        {!query && <div className="pt-3 md:pt-5"><TodayStrip {...today} /></div>}
+        <div ref={bar} className="sticky top-0 z-[2] bg-canvas py-3">
           {/* Sections as picture cards. Four fit a phone side by side; more scroll. */}
           {!query && groups.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0 pt-4 -mt-1 md:pt-0 md:mt-0" role="group" aria-label={t("section")}>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar scroll-px-3 md:scroll-px-0 -mx-3 px-3 md:mx-0 md:px-0 pt-4 -mt-1 md:pt-0 md:mt-0" role="group" aria-label={t("section")}>
               {groups.map(([id, label, items]) => (
                 <button key={id} id={`chip-${id}`} type="button" className="cat" aria-pressed={shown === id} aria-label={label} onClick={() => jump(id)}>
                   <Food id={(id === "top" ? items[0] : items.find((p) => !best.includes(p)) ?? items[0])?.id ?? 0} className="cat-pic" />
@@ -227,6 +234,7 @@ export default function Billing() {
         </div>
         {menu.length === 0 && <p className="text-lg">{t("emptyMenu")}</p>}
       </section>
+      </div>
 
       {/* Only while the bill is exactly as the − left it, so Undo can never wipe out a later change. */}
       {undo && undo.after === cart && !showCart && (
@@ -240,7 +248,7 @@ export default function Billing() {
       {cart.length > 0 && !showCart && (
         <button onClick={() => setShowCart(true)}
           className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-3 rounded-2xl bg-brand text-white px-5 py-3.5 shadow-xl active:scale-[0.98] transition">
-          <span className="text-2xl font-semibold">₹{total}</span>
+          <span className="text-2xl font-semibold"><Rupee />{total}</span>
           <span className="text-white/85">{count} {t("itemsN")}</span>
           <span className="ml-auto flex items-center gap-1.5 text-lg font-semibold">{t("viewBill")}<ArrowRight className="size-5" aria-hidden /></span>
         </button>
@@ -275,7 +283,7 @@ export default function Billing() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline gap-2">
                     <span className="flex-1 min-w-0 font-medium leading-normal truncate">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</span>
-                    <span className="font-semibold">₹{l.amount}</span>
+                    <span className="font-semibold"><Rupee />{l.amount}</span>
                   </div>
                   <div className="mt-1 flex items-center gap-1">
                     <span className="flex-1 min-w-0 text-sm text-stone-500 leading-tight">₹{l.rate} / {t(l.unit)}
@@ -308,7 +316,7 @@ export default function Billing() {
             {money.tax > 0 && money.rows.map((g) => <div key={g.rate} className="flex justify-between text-sm text-stone-600"><span>{t("inclGst")} {g.rate}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
             <div className={`flex justify-between items-baseline ${cart.length ? "border-t border-dashed border-stone-300 pt-1.5" : ""}`}>
               <span className="font-medium">{t("total")}</span>
-              <span className="text-3xl font-semibold tabular-nums">₹{total}</span>
+              <span className="text-3xl font-semibold tabular-nums"><Rupee />{total}</span>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2" role="group">
@@ -363,24 +371,20 @@ function useToday() {
 function TodayStrip({ sum, hidden, toggle }: ReturnType<typeof useToday>) {
   const { t } = useLang();
   if (!sum) return null;
-  const n = (x: number) => (hidden ? "••••" : `₹${Math.round(x).toLocaleString("en-IN")}`);
-  const part = (Icon: LucideIcon, label: string, v: string | number) => (
-    <div className="flex-1 min-w-0 flex items-center justify-center gap-2.5 px-1.5">
-      <span className="hidden sm:grid size-10 shrink-0 rounded-xl bg-tint text-brand place-items-center"><Icon className="size-5" aria-hidden /></span>
-      <div className="min-w-0 leading-tight text-center sm:text-left"><div className="text-xs md:text-sm text-stone-500 truncate">{label}</div><div className="text-base md:text-lg font-semibold tabular-nums">{v}</div></div>
+  const n = (x: number) => (hidden ? "••••" : <><Rupee />{Math.round(x).toLocaleString("en-IN")}</>);
+  const stat = (Icon: LucideIcon, label: string, v: React.ReactNode, eye = false) => (
+    <div className={`card flex-1 min-w-0 px-3 md:px-4 py-3 ${eye ? "relative max-sm:col-span-3 max-sm:px-4" : ""}`}>
+      <div className={`flex items-center gap-1.5 text-[0.8125rem] text-stone-500 ${eye ? "pr-9" : ""}`}><Icon className={`size-4 shrink-0 ${eye ? "sm:hidden xl:block" : ""}`} aria-hidden /><span className="truncate leading-normal">{label}</span></div>
+      <div className={`mt-1 font-semibold tabular-nums leading-tight ${eye ? "text-2xl sm:text-xl xl:text-2xl" : "text-lg sm:text-xl xl:text-2xl"}`}>{v}</div>
+      {eye && <button className="absolute right-1 top-0.5 size-11 rounded-full grid place-items-center text-stone-500" aria-label={t(hidden ? "show" : "hide")} title={t(hidden ? "show" : "hide")} onClick={toggle}>{hidden ? <EyeOff className="size-[1.125rem]" aria-hidden /> : <Eye className="size-[1.125rem]" aria-hidden />}</button>}
     </div>
   );
   return (
-    <div className="card overflow-hidden flex flex-col sm:flex-row">
-      <div className="today flex items-center gap-3 pl-4 pr-2 py-2.5 sm:min-w-56">
-        <div className="flex-1 leading-tight"><div className="text-sm text-[#f3d58a]">{t("todayIncome")}</div><div className="text-2xl font-semibold tabular-nums text-white">{n(sum.total)}</div></div>
-        <button className="size-11 shrink-0 rounded-full grid place-items-center text-white/80 hover:bg-white/10" aria-label={t(hidden ? "show" : "hide")} title={t(hidden ? "show" : "hide")} onClick={toggle}>{hidden ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}</button>
-      </div>
-      <div className="flex-1 flex divide-x divide-stone-200 py-2.5">
-        {part(Banknote, t("cash"), n(sum.cash))}
-        {part(Smartphone, "UPI", n(sum.upi))}
-        {part(ReceiptText, t("bills"), sum.bills)}
-      </div>
+    <div className="grid grid-cols-3 sm:grid-cols-[1.5fr_1fr_1fr_1fr] gap-2">
+      {stat(TrendingUp, t("todayIncome"), n(sum.total), true)}
+      {stat(Banknote, t("cash"), n(sum.cash))}
+      {stat(Smartphone, "UPI", n(sum.upi))}
+      {stat(ReceiptText, t("bills"), sum.bills)}
     </div>
   );
 }
@@ -490,7 +494,7 @@ function PaySheet({ total, initial, onPaid, onClose }: { total: number; initial:
     <Modal title={t("payTitle")} onClose={onClose}>
       <div className="rounded-2xl bg-canvas p-4 text-center">
         <div className="label">{t("total")}</div>
-        <div className="text-5xl font-bold">₹{total}</div>
+        <div className="text-5xl font-semibold"><Rupee />{total}</div>
       </div>
       <div className="grid grid-cols-3 gap-2" role="group">
         {([["cash", Banknote, t("cash")], ["upi", Smartphone, "UPI"], ["split", Split, t("split")]] as const).map(([m, Icon, label]) => (
@@ -545,7 +549,7 @@ function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
       </div>
       <div className="rise">
         <p className="label">{t("bill")} #{bill.bill_no ?? `(${t("syncPending")})`}</p>
-        <p className="text-6xl font-bold">₹{bill.total}</p>
+        <p className="text-6xl font-semibold"><Rupee />{bill.total}</p>
         <p className="text-stone-500 mt-1">{bill.items.length} {t("itemsN")} · {bill.upi ? (bill.cash ? `${t("cash")} + UPI` : "UPI") : t("cash")}{bill.order_type && ` · ${t(bill.order_type)}`}</p>
       </div>
       {!bill.bill_no && <p className="alert bg-yellow-50 border-yellow-300 text-yellow-800">{t("savedOffline")}</p>}

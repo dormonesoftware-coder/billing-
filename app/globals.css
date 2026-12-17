@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /* One brand colour on a quiet neutral page; everything else is white, grey or a food picture. */
-@theme { --color-brand: #b2360f; --color-brand-dark: #8f2a0a; --color-tint: #fbf0ea; --color-canvas: #f6f5f3; --color-ink: #43140a; --color-gold: #d9a441; }
+@theme { --color-brand: #b2360f; --color-brand-dark: #8f2a0a; --color-tint: #fbf0ea; --color-canvas: #f6f5f3;  }
 
-html { -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: #d6d3d1 transparent; }
+html { font-family: var(--font-rupee), var(--font-app), sans-serif; -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: #d6d3d1 transparent; }
 * { scrollbar-width: inherit; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -40,12 +40,11 @@ html { -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollba
   .cat { @apply flex-1 min-w-[5.1rem] md:min-w-max flex flex-col md:flex-row items-center md:gap-2 px-1 pb-2 md:p-1.5 md:pr-3 md:py-2 rounded-2xl border border-stone-200 bg-white text-center md:text-left transition active:scale-95; }
   .cat-pic { @apply w-16 md:w-13 -mt-4 md:mt-0 shrink-0 transition-transform duration-300; }
   .cat-n { @apply text-stone-500; }
-  .cat[aria-pressed="true"] { @apply border-brand text-white; background: linear-gradient(135deg, #c2410f, var(--color-brand-dark)); }
+  .cat[aria-pressed="true"] { @apply border-brand text-white; background: var(--color-brand); }
   .cat[aria-pressed="true"] .cat-pic { transform: scale(1.12); }
   .cat[aria-pressed="true"] .cat-n { color: rgb(255 255 255 / .85); }
-  .nav-on { background: linear-gradient(135deg, #cf4a17, var(--color-brand-dark)); box-shadow: 0 6px 14px -6px rgb(143 42 10 / .6); }
-  .today { background: radial-gradient(circle at 0 0, #8a2c14, var(--color-ink) 75%); }
-  .find { @apply w-full h-14 pl-16 pr-14 rounded-2xl border border-stone-200 bg-white text-base shadow-[0_2px_10px_-4px_rgb(60_30_10/.12)] focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/15; }
+  .rupee { font-size: .88em; font-weight: 600; opacity: .7; margin-right: .08em; }
+  .find { @apply w-full h-12 pl-12 pr-12 rounded-xl border border-transparent bg-canvas text-base focus:outline-none focus:bg-white focus:border-brand focus:ring-4 focus:ring-brand/10; }
   .find::-webkit-search-cancel-button { display: none; }
   .round { @apply inline-flex items-center justify-center size-12 shrink-0 rounded-xl border border-stone-300 bg-white text-stone-800 text-2xl font-bold active:scale-90 transition disabled:opacity-30; }
   .label { @apply text-sm font-medium text-stone-500; }
