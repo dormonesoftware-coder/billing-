@@ -163,6 +163,25 @@ export function SectionIcon({ id, className = "size-5" }: { id: string; classNam
   );
 }
 
+/** Products (by id) that have a picture in public/food/<id>.webp: cut out, 640 px wide. */
+const PICS = new Set([2, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 24, 25, 27, 28, 29, 30, 32, 33]);
+/** The food itself on no background; an empty plate until an item has its picture (or if it cannot load). */
+export function Food({ id, className = "" }: { id: number; className?: string }) {
+  const [bad, setBad] = useState(false);
+  if (PICS.has(id) && !bad) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={`/food/${id}.webp`} alt="" width={640} height={480} loading="lazy" decoding="async" draggable={false} onError={() => setBad(true)} className={`aspect-[4/3] object-contain ${className}`} />;
+  }
+  return (
+    <svg viewBox="0 0 640 480" className={className} aria-hidden>
+      <ellipse cx="320" cy="262" rx="300" ry="166" fill="#e7dccb" />
+      <ellipse cx="320" cy="250" rx="300" ry="166" fill="#fffdf9" stroke="#d9b165" strokeWidth="5" />
+      <ellipse cx="320" cy="254" rx="206" ry="108" fill="#f6f0e6" />
+      <ellipse cx="320" cy="260" rx="200" ry="102" fill="#fffdf9" />
+    </svg>
+  );
+}
+
 export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin && SHOP.gst_on ? "billOfSupply" : "cashMemo");
 
 /** Thermal receipt. Hidden on screen; the only thing printed. */

@@ -8,6 +8,20 @@ html { -webkit-tap-highlight-color: transparent; }
 @keyframes rise { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
 .rise { animation: rise .35s ease-out both; }
 
+/* A picked item: the circle springs up behind the food, the food lifts, a ring ripples out, the − / + pill slides in. */
+.food-disc { background-image: radial-gradient(circle at 35% 15%, rgb(255 255 255 / .16), transparent 65%); transform: scale(0); transition: transform .28s ease-in; }
+.food-pic { transition: transform .5s cubic-bezier(.34, 1.56, .64, 1); }
+.food-shadow { background: radial-gradient(closest-side, rgb(60 30 10 / .38), transparent); transition: opacity .3s; }
+.food-pill { opacity: 0; transform: translate(-50%, 10px) scale(.6); transition: transform .25s ease-in, opacity .2s; }
+.food[data-on] .food-disc { transform: none; transition: transform .55s cubic-bezier(.34, 1.56, .64, 1); }
+.food[data-on] .food-pic { transform: translateY(-4%) scale(.87); }
+.food[data-on] .food-pill { opacity: 1; transform: translate(-50%, 0); transition: transform .45s cubic-bezier(.34, 1.56, .64, 1) .08s, opacity .2s .08s; }
+.food > button:active .food-pic { transform: scale(.94); transition-duration: .12s; }
+@media (hover: hover) { .food:not([data-on]) > button:hover:not(:active) .food-pic { transform: translateY(-4%) scale(1.04); } }
+@keyframes ring { from { transform: scale(1); opacity: .55 } to { transform: scale(1.22); opacity: 0 } }
+.food-ring { border-color: currentColor; animation: ring .6s ease-out .12s both; }
+@media (prefers-reduced-motion: reduce) { .food *, .pop, .rise { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
+
 @layer components {
   /* Flat theme: brick-red side menu, white cards on warm grey, dark chips. */
   .btn { @apply min-h-14 px-4 rounded-xl text-lg font-bold border border-stone-300 bg-white active:scale-95 transition disabled:opacity-40; }

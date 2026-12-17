@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { EDIT_KEY, Modal, SectionIcon, Receipt, UpiQr, toneOf, useSections, whatsappLink } from "./ui";
+import { EDIT_KEY, Food, Modal, SectionIcon, Receipt, UpiQr, toneOf, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 import { usePrint } from "./printer";
 
@@ -88,10 +88,11 @@ export default function Billing() {
     const line = old ? { ...old, qty, amount: lineAmount(old.unit, old.rate, qty) } : makeLine(p, qty);
     setCart(first < 0 ? [...cart, line] : [...rest.slice(0, first), line, ...rest.slice(first)]);
   }
-  /** The small − on a picked tile: one less plate/piece; a weighed item goes at once. Taking an item off offers Undo. */
+  /** The − on a picked item: one plate/piece or 50 g less. Taking the last of it off offers Undo. */
   function less(p: Product) {
     const n = inCart.get(p.id) ?? 0;
-    if (p.unit !== "250g" && n > 1) return setItemQty(p, n - 1);
+    const step = p.unit === "250g" ? 50 : 1;
+    if (n > step) return setItemQty(p, n - step);
     const after = cart.filter((l) => l.product_id !== p.id);
     setCart(after);
     setUndo({ p, before: cart, after });
@@ -148,26 +149,40 @@ export default function Billing() {
     for (const [id] of groups) { const s = document.getElementById(`sec-${id}`); if (s && s.offsetTop <= line) cur = id; }
     if (cur !== active) light(cur);
   }
+  /** One item: just the food, its name and price. In the bill, a circle springs up behind it with the amount and a − / + pill. */
   const tile = (p: Product) => {
     const n = inCart.get(p.id);
     const tone = toneOf(p.category);
+    const weight = p.unit === "250g";
+    const name = nameIn(lang, p);
+    const amount = cart.reduce((s, l) => s + (l.product_id === p.id ? l.amount : 0), 0);
     return (
-      <div key={p.id} className="relative flex">
-      <button {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
-        className={`relative w-full select-none min-h-32 rounded-2xl border p-4 text-left flex flex-col transition active:scale-95 ${n ? `${tone.on} text-white shadow-lg` : `${tone.tile} hover:brightness-[0.97]`}`}>
-        {!n && <span className={`absolute top-3 right-3 size-9 rounded-full grid place-items-center ${tone.icon}`}><SectionIcon id={p.category} /></span>}
-        <div className="text-xl font-semibold leading-tight pr-10">{nameIn(lang, p)}</div>
-        <div className={`text-sm ${n ? "text-white/80" : "text-stone-600"}`}>{nameIn(other, p)}</div>
-        <div className="mt-auto pt-3 flex flex-wrap items-center justify-between gap-1">
-          <span className="min-w-0"><span className="text-xl font-bold">₹{p.price}</span><span className={`text-sm whitespace-nowrap ${n ? "text-white/80" : "text-stone-600"}`}> / {t(p.unit)}</span></span>
-          {n !== undefined && <span className={`shrink-0 whitespace-nowrap rounded-full bg-white text-sm font-bold px-2.5 py-0.5 ${tone.ink}`}>{p.unit === "250g" ? qtyLabel("250g", n) : `× ${n}`}</span>}
+      <div key={p.id} className="food relative" data-on={n !== undefined || undefined}>
+        <button {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
+          className="w-full h-full select-none rounded-3xl pb-1 text-center flex flex-col items-center focus-visible:outline-3 focus-visible:outline-orange-700">
+          <span className="relative block w-full max-w-48 aspect-square">
+            <span className={`food-disc absolute inset-0 rounded-full ${tone.on}`} />
+            {n !== undefined && <span key={n} className={`food-ring absolute inset-0 rounded-full border-2 ${tone.ink}`} />}
+            <span className="food-pic absolute inset-0 grid place-items-center">
+              <span className="food-shadow absolute inset-x-[12%] bottom-[12%] h-[13%]" />
+              <Food id={p.id} className="relative w-[94%]" />
+            </span>
+          </span>
+          <span className={`mt-3 text-[1.0625rem] font-semibold leading-tight transition-colors duration-300 ${n ? tone.ink : ""}`}>{name}</span>
+          <span className="text-sm leading-snug text-stone-600">{nameIn(other, p)}</span>
+          <span className="mt-0.5 whitespace-nowrap"><b className="text-lg">₹{p.price}</b><span className="text-sm text-stone-600"> / {t(p.unit)}</span></span>
+        </button>
+        {/* Same box as the picture, lying over it. */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto max-w-48 aspect-square">
+          {n !== undefined && <span key={n} className={`pop absolute top-0 right-0 min-w-9 h-9 px-2.5 rounded-full grid place-items-center bg-white shadow-md font-bold whitespace-nowrap ${tone.ink}`}>{weight ? qtyLabel("250g", n) : `×${n}`}</span>}
+          <div className="food-pill absolute -bottom-2 left-1/2 flex items-center h-11 rounded-full bg-white shadow-lg" inert={n === undefined}>
+            <button type="button" className={`pointer-events-auto size-11 shrink-0 rounded-full text-2xl leading-none font-bold active:scale-90 transition ${tone.ink}`}
+              aria-label={`${name}: ${n && n > (weight ? 50 : 1) ? t("less") : t("remove")}`} onClick={() => less(p)}>−</button>
+            <span className="min-w-12 px-0.5 text-center font-bold tabular-nums" aria-hidden>{n ? `₹${amount}` : ""}</span>
+            <button type="button" className={`pointer-events-auto size-11 shrink-0 rounded-full text-2xl leading-none font-bold text-white active:scale-90 transition ${tone.on}`}
+              aria-label={`${name}: ${t("more")}`} onClick={() => setItemQty(p, (n ?? 0) + (weight ? 50 : 1))}>+</button>
+          </div>
         </div>
-      </button>
-      {/* Takes the section icon's corner, clear of the name and price; the tappable area is a little bigger than it looks. */}
-      {n !== undefined && (
-        <button type="button" aria-label={`${nameIn(lang, p)}: ${p.unit === "250g" || n <= 1 ? t("remove") : t("less")}`} onClick={() => less(p)}
-          className={`absolute top-3 right-3 size-8 rounded-full bg-white/90 text-xl leading-none font-bold grid place-items-center active:scale-90 transition after:absolute after:-inset-1.5 ${tone.ink}`}>−</button>
-      )}
       </div>
     );
   };
@@ -197,14 +212,14 @@ export default function Billing() {
           )}
         </div>
         {query && found.length === 0 && <p className="text-lg py-4">{t("noMatch")} “{query}”</p>}
-        <div className="space-y-6">
+        <div className="space-y-8">
           {/* The last section fills the screen below the sticky bar (about 7.75rem), so even a short one can reach the top. */}
           {groups.map(([id, label, items], n) => (
             <div key={id} id={`sec-${id}`} className={!query && n > 0 && n === groups.length - 1 ? "min-h-[calc(100cqh-7.75rem)]" : ""}>
               <h2 className="flex items-center gap-2 text-lg font-bold mb-2 text-stone-800">
                 <span className={`size-8 rounded-lg grid place-items-center ${id === "top" ? "bg-yellow-100 text-yellow-700" : toneOf(id).icon}`}><SectionIcon id={id} /></span>{label}
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3">{items.map(tile)}</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-x-3 gap-y-3 md:gap-y-5">{items.map(tile)}</div>
             </div>
           ))}
         </div>
@@ -250,28 +265,33 @@ export default function Billing() {
           </div>
         </div>
         <ul className="flex-1 overflow-y-auto px-5 divide-y divide-stone-200">
-          {cart.map((l, i) => (
-            <li key={i} className="py-3 flex items-center gap-2">
-              <div className="flex-1 min-w-0">
-                <div className="text-lg font-semibold leading-tight truncate">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</div>
-                <div className="text-sm text-stone-500">₹{l.rate} / {t(l.unit)}</div>
-              </div>
-              {l.unit === "250g" ? <>
-                <button className="round size-11 text-xl" aria-label={`${t("less")} 50 g`} onClick={() => bump(i, -50)}>−</button>
-                <button className="min-w-16 h-11 px-1 rounded-lg text-base font-bold underline decoration-dashed decoration-orange-400 underline-offset-4 active:scale-95"
-                  aria-label={`${qtyLabel("250g", l.qty)}: ${t("changeWeight")}`} onClick={() => setReweigh(i)}>{qtyLabel("250g", l.qty)}</button>
-                <button className="round size-11 text-xl" aria-label={`${t("more")} 50 g`} onClick={() => bump(i, 50)}>+</button>
-              </> : <>
-                <button className="round size-11 text-xl" aria-label={t("less")} onClick={() => bump(i, -1)}>−</button>
-                <span className="min-w-8 text-center text-xl font-bold">{l.qty}</span>
-                <button className="round size-11 text-xl" aria-label={t("more")} onClick={() => bump(i, 1)}>+</button>
-              </>}
-              <div className="w-16 text-right">
-                <div className="text-lg font-bold">₹{l.amount}</div>
-                <button className="text-xs text-stone-400 underline" aria-label={t("remove")} onClick={() => remove(i)}>✕ {t("remove")}</button>
-              </div>
-            </li>
-          ))}
+          {cart.map((l, i) => {
+            const weight = l.unit === "250g", step = weight ? 50 : 1, unit = weight ? " 50 g" : "";
+            return (
+              <li key={i} className="py-3 flex items-center gap-3">
+                <span className="size-16 shrink-0 rounded-full bg-[#F8ECD9] grid place-items-center"><Food id={l.product_id} className="w-[94%]" /></span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline gap-2">
+                    <span className="flex-1 min-w-0 text-lg font-semibold leading-tight truncate">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</span>
+                    <span className="text-lg font-bold">₹{l.amount}</span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1">
+                    <span className="flex-1 min-w-0 text-sm text-stone-500 leading-tight">₹{l.rate} / {t(l.unit)}
+                      <button className="block text-stone-500 underline underline-offset-2 min-h-7" onClick={() => remove(i)}>{t("remove")}</button>
+                    </span>
+                    <span className="flex items-center rounded-full bg-stone-100">
+                      <button className="size-11 rounded-full text-2xl leading-none font-bold active:scale-90 transition" aria-label={`${t("less")}${unit}`} onClick={() => bump(i, -step)}>−</button>
+                      {weight
+                        ? <button className="min-w-14 h-11 px-1 font-bold underline decoration-dashed decoration-orange-400 underline-offset-4 active:scale-95"
+                            aria-label={`${qtyLabel("250g", l.qty)}: ${t("changeWeight")}`} onClick={() => setReweigh(i)}>{qtyLabel("250g", l.qty)}</button>
+                        : <span className="min-w-8 text-center text-lg font-bold tabular-nums">{l.qty}</span>}
+                      <button className="size-11 rounded-full bg-[#a3330f] text-white text-2xl leading-none font-bold active:scale-90 transition" aria-label={`${t("more")}${unit}`} onClick={() => bump(i, step)}>+</button>
+                    </span>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
           {cart.length === 0 && (
             <li className="py-12 text-center text-stone-400 space-y-2">
               <div className="text-5xl opacity-60" aria-hidden>🛒</div>
