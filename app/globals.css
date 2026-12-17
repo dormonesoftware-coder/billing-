@@ -2,7 +2,7 @@
 
 /* Each colour has one job (see lib/theme.ts): deep = menu, brand = picked, tint = soft backgrounds, action = the main button, accent = small highlights. */
 @theme { --color-brand: #b2360f; --color-brand-dark: #8f2a0a; --color-tint: #fbf0ea; --color-canvas: #f6f5f3;
-  --color-deep: #501a0b; --color-action: #15803d; --color-action-dark: #04662d; --color-accent: #f5bd41; }
+  --color-deep: #4e151b; --color-action: #34cf8f; --color-action-dark: #04bb7d; --color-on-action: #1c1917; --color-accent: #ffac96; }
 
 html { font-family: var(--font-rupee), var(--font-app), sans-serif; -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: #d6d3d1 transparent; }
 * { scrollbar-width: inherit; }
@@ -29,7 +29,7 @@ html { font-family: var(--font-rupee), var(--font-app), sans-serif; -webkit-tap-
 
 @layer components {
   .btn { @apply min-h-13 px-4 rounded-xl text-base font-semibold border border-stone-300 bg-white active:scale-95 transition disabled:opacity-40; }
-  .btn-primary { @apply bg-action border-action text-white hover:bg-action-dark; }
+  .btn-primary { @apply bg-action border-action text-on-action hover:bg-action-dark; }
   .btn-danger { @apply bg-red-600 border-red-600 text-white; }
   .card { @apply bg-white rounded-2xl border border-stone-200; }
   .seg { @apply flex gap-1 p-1 rounded-xl bg-stone-200/80; }

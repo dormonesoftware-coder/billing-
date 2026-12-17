@@ -249,9 +249,9 @@ export default function Billing() {
       {/* Phones and small tablets: bar with the running total; tapping it opens the bill. */}
       {cart.length > 0 && !showCart && (
         <button onClick={() => setShowCart(true)}
-          className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-3 rounded-2xl bg-action text-white px-5 py-3.5 shadow-xl active:scale-[0.98] transition">
+          className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-3 rounded-2xl bg-action text-on-action px-5 py-3.5 shadow-xl active:scale-[0.98] transition">
           <span className="text-2xl font-semibold"><Rupee />{total}</span>
-          <span className="text-white/85">{count} {t("itemsN")}</span>
+          <span className="opacity-85">{count} {t("itemsN")}</span>
           <span className="ml-auto flex items-center gap-1.5 text-lg font-semibold">{t("viewBill")}<ArrowRight className="size-5" aria-hidden /></span>
         </button>
       )}

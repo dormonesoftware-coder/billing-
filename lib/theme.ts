@@ -2,15 +2,21 @@
 //   deep   the frame: side menu, phone top bar, sign-in panel
 //   brand  what is picked or tappable: section, item, tab, link
 //   tint   light backgrounds: icons, total box, picked payment
-//   action the one button that finishes the job (Save, Print, Add), in a colour that stands apart from brand
-// The amber highlight (globals.css --color-accent) is the same in every theme.
-// All are worked out in OKLCH, where equal steps look equal for every hue.
-const GREEN = "#15803d", ORANGE = "#b84d08", INDIGO = "#4a44b8";
+//   action the one button that finishes the job (Save, Print, Add): another hue and clearly lighter or darker than brand
+//   accent small highlights (quantity badge, UPI bar): a light shade of brand, so a screen has two hues, not three
+//   greys  text and lines, with a trace of the theme's hue
+// Worked out in OKLCH, where equal steps look equal for every hue. The pairs were picked by measuring them: how often the
+// two hues meet in 992 best-loved ColourLovers palettes and Sanzo Wada's 348 combinations, how far apart they stay for
+// red-green colour-blind eyes, and how far the button stays from the red of Cancel and Delete. selfCheck keeps it so.
+const MINT = "#34cf8f", GOLD = "#fbbf24";
 /** Ready-made themes: [brand, English, मराठी, action]. The first is the app's own look (globals.css). */
 export const THEMES: [string, string, string, string][] = [
-  ["#b2360f", "Brick red", "विटकरी", GREEN], ["#8c1d40", "Maroon", "मरून", "#0f766e"], ["#c2255c", "Rose", "गुलाबी", INDIGO], ["#7a3fc0", "Purple", "जांभळा", GREEN], ["#2f5be0", "Royal blue", "निळा", ORANGE],
-  ["#0b6f8a", "Ocean", "समुद्री", ORANGE], ["#0c7a64", "Teal", "मोरपंखी", INDIGO], ["#3a7d22", "Green", "हिरवा", ORANGE], ["#a85b00", "Saffron", "केशरी", GREEN], ["#33414f", "Charcoal", "राखाडी", "#1f64c8"],
+  ["#b2360f", "Brick red", "विटकरी", MINT], ["#8c1d40", "Maroon", "मरून", "#f5b02e"], ["#c2255c", "Rose", "गुलाबी", "#581c5c"], ["#7a3fc0", "Purple", "जांभळा", GOLD], ["#315ddb", "Royal blue", "निळा", "#ff9f2e"],
+  ["#0b6f8a", "Ocean", "समुद्री", "#facc15"], ["#0c7a64", "Teal", "मोरपंखी", "#ff9a76"], ["#3a7d22", "Green", "हिरवा", GOLD], ["#b45309", "Saffron", "केशरी", "#1e3a8a"], ["#33414f", "Charcoal", "राखाडी", "#2563eb"],
 ];
+const DANGER = "#dc2626", INK = "#1c1917";
+/** Tailwind's own greys: step and lightness. */
+const GREYS: [number, number][] = [[50, 0.985], [100, 0.968], [200, 0.923], [300, 0.869], [400, 0.709], [500, 0.54], [600, 0.444], [700, 0.374], [800, 0.268], [900, 0.216]];
 type LCH = [number, number, number];
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
 function lch(hex: string): LCH {
@@ -46,13 +52,20 @@ export function shades(colour: string) {
   turn();
   while (contrast(hex([L, C, h]), soft(0.962, 0.018)) < 4.5) { L -= 0.005; turn(); }
   const tint = soft(0.962, 0.018);
-  const brand = hex([L, C, h]), me = lch(brand);
-  // Green is the colour people expect on Save; a theme too close to it gets orange, or else indigo.
-  const action = THEMES.find((x) => x[0] === colour)?.[3] ?? [GREEN, ORANGE].find((x) => apart(me, lch(x)) > 0.15) ?? INDIGO;
+  const brand = hex([L, C, h]);
+  // For a colour of the owner's own: green beside reds and oranges, gold beside everything else.
+  const warm = ((h * 180) / Math.PI + 360) % 360, action = THEMES.find((x) => x[0] === colour)?.[3] ?? (C > 0.03 && (warm < 110 || warm > 330) ? MINT : GOLD);
   const [al, ac, ah] = lch(action);
-  return { brand, dark: hex([L - 0.1, C, h]), deep: hex([Math.min(0.3, L - 0.08), Math.min(C, 0.085), h]), action, press: hex([al - 0.08, ac, ah]), tint, canvas: soft(0.97, 0.006), gold: soft(0.82, 0.12), cream: soft(0.988, 0.008), line: soft(0.9, 0.05), moved: Math.abs(L - l) > 0.04 };
+  // Shadows lean towards blue-violet, as in painting: red darkens to wine and green to bottle green, not to brown and olive. Blues are there already.
+  const lean = ((((285 - warm) % 360) + 540) % 360) - 180, dusk = h + (Math.abs(lean) > 70 ? (Math.sign(lean) * 18 * Math.PI) / 180 : 0);
+  return {
+    brand, dark: hex([L - 0.1, C, h]), deep: hex([Math.min(0.3, L * 0.57), Math.min(C, 0.085), dusk]), tint, canvas: soft(0.97, 0.006),
+    action, press: hex([al - 0.06, ac, ah]), ink: contrast(action, "#ffffff") >= 4.5 ? "#ffffff" : INK,
+    gold: soft(0.82, 0.12), cream: soft(0.988, 0.008), line: soft(0.9, 0.05), moved: Math.abs(L - l) > 0.04,
+    greys: GREYS.map(([n, g]) => [n, soft(g, 0.012)] as const),
+  };
 }
-const VARS = { brand: "--color-brand", dark: "--color-brand-dark", deep: "--color-deep", action: "--color-action", press: "--color-action-dark", tint: "--color-tint", canvas: "--color-canvas" } as const;
+const VARS = { brand: "--color-brand", dark: "--color-brand-dark", deep: "--color-deep", action: "--color-action", press: "--color-action-dark", ink: "--color-on-action", gold: "--color-accent", tint: "--color-tint", canvas: "--color-canvas" } as const;
 const PDF = ["brand", "dark", "tint", "gold", "cream", "line"] as const;
 /** Paints the app (and the PDF bill) in this theme; nothing, or the first theme, gives the app's own look back. */
 export function applyTheme(colour?: string) {
@@ -61,6 +74,7 @@ export function applyTheme(colour?: string) {
   const s = own ? null : shades(colour);
   const set = (name: string, v?: string) => (v ? css.setProperty(name, v) : css.removeProperty(name));
   for (const k of Object.keys(VARS) as (keyof typeof VARS)[]) set(VARS[k], s?.[k]);
+  for (const [i, [n]] of GREYS.entries()) set(`--color-stone-${n}`, s?.greys[i][1]);
   for (const k of PDF) set(`--pdf-${k}`, s?.[k]);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", (s ?? shades(THEMES[0][0])).deep); // the phone's own status bar
 }
@@ -68,15 +82,23 @@ export function applyTheme(colour?: string) {
 /** Run: node --experimental-strip-types lib/theme.ts */
 export function selfCheck() {
   const ok = (c: boolean, m: string) => { if (!c) throw new Error(m); };
+  // Red-blind and green-blind sight (Machado, Oliveira, Fernandes 2009), on linear light.
+  const BLIND = [[[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]], [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]]];
+  const seen = (c: string, m: number[][] | null) => (m ? "#" + m.map((r) => Math.min(1, Math.max(0, r.reduce((t, x, i) => t + x * rgb(c)[i], 0)))).map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)).toString(16).padStart(2, "0")).join("") : c);
+  const gap = (a: string, b: string, m: number[][] | null) => apart(lch(seen(a, m)), lch(seen(b, m)));
   const all = ["#ffff00", "#ffffff", "#000000", "#00ff00", "#00ffff", "#ff00ff", "#0000ff", "#ff0000", ...THEMES.map((t) => t[0])];
   for (let i = 0; i < 4000; i++) all.push("#" + ((i * 4194301) % 16777216).toString(16).padStart(6, "0"));
   for (const c of all) {
     const s = shades(c);
-    for (const v of Object.values(s)) ok(typeof v === "boolean" || /^#[0-9a-f]{6}$/.test(v), `${c} gives ${v}`);
+    for (const v of [...Object.values(s), ...s.greys.map((g) => g[1])]) ok(typeof v !== "string" || /^#[0-9a-f]{6}$/.test(v), `${c} gives ${v}`);
     ok(contrast(s.brand, "#ffffff") >= 4.5 && contrast(s.brand, s.tint) >= 4.5 && contrast(s.brand, s.canvas) >= 4.5, `${c}: ${s.brand} is hard to read`);
-    ok(contrast(s.action, "#ffffff") >= 4.5 && contrast(s.press, "#ffffff") >= 4.5, `${c}: button ${s.action} is hard to read`);
+    ok(contrast(s.action, s.ink) >= 4.5 && contrast(s.press, s.ink) >= 4.5 && contrast(s.gold, s.greys[9][1]) >= 4.5, `${c}: button ${s.action} is hard to read`);
     ok(contrast(s.deep, "#ffffff") >= 9, `${c}: menu ${s.deep} is not dark`);
-    ok(apart(lch(s.action), lch(s.brand)) > 0.12, `${c}: button ${s.action} looks like ${s.brand}`);
+    ok(contrast(s.greys[5][1], s.canvas) >= 4.5, `${c}: grey text ${s.greys[5][1]} is hard to read`);
+    for (const eye of [null, ...BLIND]) {
+      ok(gap(s.action, s.brand, eye) > 0.12, `${c}: button ${s.action} looks like ${s.brand}`);
+      ok(gap(s.action, DANGER, eye) > 0.14, `${c}: button ${s.action} looks like Cancel`);
+    }
     ok(contrast(s.dark, "#ffffff") >= contrast(s.brand, "#ffffff"), `${c}: pressed shade is not darker`);
   }
   for (const [c] of THEMES) ok(!shades(c).moved, `${c} is a theme, so it must be used as it is`);

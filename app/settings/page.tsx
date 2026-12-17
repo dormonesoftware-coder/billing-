@@ -149,7 +149,7 @@ function TopSwitch() {
     <section className="card p-4 space-y-3">
       <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={flip} className="w-full min-h-12 flex items-center gap-4 text-left disabled:opacity-60">
         <span className="flex-1"><b className="block text-lg font-semibold">{t("showTop")}</b><span className="text-stone-600">{t("showTopNote")}</span></span>
-        <span className={`w-14 h-8 shrink-0 rounded-full p-1 transition ${on ? "bg-action" : "bg-stone-300"}`} aria-hidden><span className={`block size-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : ""}`} /></span>
+        <span className={`w-14 h-8 shrink-0 rounded-full p-1 transition ${on ? "bg-brand" : "bg-stone-300"}`} aria-hidden><span className={`block size-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : ""}`} /></span>
       </button>
       {err && <Alert kind="error">{err}</Alert>}
     </section>

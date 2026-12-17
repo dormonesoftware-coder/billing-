@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
 };
 // viewportFit "cover" lets the app use the full phone screen; safe-area padding keeps it clear of the notch and home bar.
-export const viewport: Viewport = { themeColor: "#501a0b", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#4e151b", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
