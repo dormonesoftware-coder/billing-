@@ -1,6 +1,6 @@
 "use client";
 import { Check } from "lucide-react";
-import { Food } from "./ui";
+import { Food, Logo } from "./ui";
 import { useEffect, useId, useState } from "react";
 import { SHOP, supabase } from "@/lib/db";
 import { setLang, useLang, type Key } from "@/lib/i18n";
@@ -25,7 +25,7 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
   return (
     <div className="min-h-full flex-1 flex">
       <aside className="hidden lg:flex w-[44%] flex-col justify-between p-12 text-white bg-brand">
-        <div className="text-2xl font-bold">{SHOP.name}</div>
+        <div className="flex items-center gap-3 text-2xl font-[family-name:var(--font-display)]"><Logo className="size-14" />{SHOP.name}</div>
         <div>
           <div className="flex -space-x-6" aria-hidden><Food id={28} className="w-44" /><Food id={20} className="w-44" /><Food id={11} className="w-44" /></div>
           <h2 className="mt-6 text-4xl font-bold leading-tight">{t("tagline")}</h2>
@@ -39,8 +39,7 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
       <section className="flex-1 flex flex-col bg-canvas">
         <div className="flex justify-between items-center p-4">
           <span className="lg:invisible flex items-center gap-2 text-xl font-bold text-brand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon-192.png" alt="" className="size-10 rounded-xl shadow" />{SHOP.name}</span>
+            <Logo className="size-12" />{SHOP.name}</span>
           <LangSwitch className="border-neutral-300 bg-white" />
         </div>
         <div className="flex-1 flex items-center justify-center p-4">

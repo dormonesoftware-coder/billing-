@@ -204,6 +204,7 @@ const S = {
   currentBill: ["Current bill", "सध्याचे बिल"],
   saveAndPrint: ["Save and print bill", "सेव्ह करा आणि प्रिंट करा"],
   moreOptions: ["Change or customer phone", "सुट्टे पैसे किंवा ग्राहक फोन"],
+  mostSoldShort: ["Most sold", "टॉप पदार्थ"],
   mostSold: ["Most sold items", "सर्वाधिक विकले गेलेले पदार्थ"],
   modeDay: ["Day", "दिवस"],
   modeWeek: ["Week", "आठवडा"],
