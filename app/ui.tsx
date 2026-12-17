@@ -164,7 +164,7 @@ export function SectionIcon({ id, className = "size-5" }: { id: string; classNam
 }
 
 /** Products (by id) that have a picture in public/food/<id>.webp: cut out, 640 px wide. Phones keep them: raise ?v= below when one is replaced. */
-const PICS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 32, 33]);
+const PICS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 32, 33]);
 /** The food itself on no background; an empty plate until an item has its picture (or if it cannot load). */
 export function Food({ id, className = "" }: { id: number; className?: string }) {
   const [bad, setBad] = useState(false);
