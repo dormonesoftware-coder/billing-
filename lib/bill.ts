@@ -33,11 +33,11 @@ export const makeLine = (p: Product, qty: number): Line => ({
   product_id: p.id, name: p.name_en, name_mr: p.name_mr, unit: p.unit, qty, rate: p.price, amount: lineAmount(p.unit, p.price, qty), gst_rate: Number(p.gst_rate ?? 0),
 });
 
-/** Shop details printed on bills. Edited on the Menu page. */
+/** Shop details printed on bills. Edited on the Settings page. */
 export type Shop = {
   name: string; address: string; phone: string; upi_id: string; fssai: string;
   gstin: string; gst_scheme: "regular" | "composition";
-  gst_on: boolean; // the shop-wide GST switch on the Menu page
+  gst_on: boolean; // the shop-wide GST switch on the Settings page
 };
 /** GST is charged (and shown) only by a registered, regular-scheme shop with the GST switch on. Composition shops issue a "Bill of Supply". */
 export const chargesGst = (s: Shop) => s.gst_on && !!s.gstin && s.gst_scheme === "regular";

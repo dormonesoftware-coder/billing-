@@ -1,11 +1,9 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { GSTIN_RE, chargesGst, matches, type Product, type Section, type Shop } from "@/lib/bill";
-import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
+import { useEffect, useState } from "react";
+import { chargesGst, matches, type Product, type Section } from "@/lib/bill";
+import { SHOP, cachedMenu, loadMenu, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
 import { Food, Modal, SectionIcon, useSections } from "../ui";
-import { PrinterCard } from "../printer";
-import { useInstall } from "@/lib/install";
 import { bothNames, toEnglish, toMarathi } from "@/lib/translit";
 
 type Draft = Omit<Product, "id"> & { id?: number };
@@ -17,8 +15,6 @@ export default function Menu() {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Draft | null>(null);
   const [msg, setMsg] = useState("");
-  const [wantGst, setWantGst] = useState(false); // GST On was tapped but the GSTIN is missing
-  const [shopRev, setShopRev] = useState(0);     // bumped when shop details are saved, so the switch re-reads them
   const reload = () => loadMenu(true).then(setRows);
   useEffect(() => {
     Promise.resolve(cachedMenu()).then((m) => m.length && setRows((r) => (r.length ? r : m))); // instant, even offline
@@ -29,7 +25,6 @@ export default function Menu() {
   const found = rows.filter((r) => matches(query, r));
   const done = (text: string) => { setEditing(null); setMsg(text); reload(); };
   const other = lang === "en" ? "mr" : "en";
-  const install = useInstall();
 
   return (
     <div className="overflow-y-auto w-full">
@@ -40,15 +35,6 @@ export default function Menu() {
       </div>
       <div className="px-3 pb-6 space-y-4 max-w-3xl mx-auto">
         {msg && <p role="status" className="alert bg-green-50 border-green-200 text-green-800 text-lg">{msg}</p>}
-        {!query && install && (
-          <div className="card p-4 flex flex-wrap items-center gap-3">
-            <span className="flex-1 min-w-52 text-lg"><b className="block">{t("installApp")}</b>{t("installNote")}</span>
-            <button className="btn btn-primary flex-1 sm:flex-none" onClick={install}>{t("installNow")}</button>
-          </div>
-        )}
-        {!query && <PrinterCard />}
-        <GstSwitch key={shopRev} onNeedGstin={() => setWantGst(true)} />
-        <ShopForm wantGst={wantGst} onSaved={() => { setWantGst(false); setShopRev((n) => n + 1); }} />
         {query && found.length === 0 && <p className="text-lg">{t("noMatch")} “{query}”</p>}
         {sections.map((s) => {
           const items = found.filter((r) => r.category === s.id);
@@ -248,87 +234,3 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
   );
 }
 
-/** One switch for the whole shop: GST on bills, or not. Saved at once. */
-function GstSwitch({ onNeedGstin }: { onNeedGstin: () => void }) {
-  const { t } = useLang();
-  const [on, setOn] = useState(SHOP.gst_on);
-  const [err, setErr] = useState("");
-  const canOn = !!SHOP.gstin && SHOP.gst_scheme === "regular";
-  const shown = on && canOn;
-  async function flip(v: boolean) {
-    if (v && !canOn) return onNeedGstin(); // GST needs a GSTIN: take the owner to that box
-    if (v === on) return;
-    setOn(v); setErr("");
-    const e = await saveShop({ ...SHOP, gst_on: v });
-    if (e) { setOn(!v); setErr(t("notSaved") + (/fetch|network/i.test(e) ? t("noNet") : e)); }
-  }
-  const btn = "flex-1 min-h-13 rounded-xl border border-stone-300 text-lg font-semibold active:scale-95 transition disabled:opacity-40";
-  return (
-    <section className="card p-4 space-y-2">
-      <h2 className="text-lg font-bold">{t("gstOnBills")}</h2>
-      <div className="flex gap-2" role="group" aria-label={t("gstOnBills")}>
-        <button className={`${btn} ${shown ? "bg-brand border-brand text-white" : "bg-white"}`} aria-pressed={shown} onClick={() => flip(true)}>{t("gstOn")}</button>
-        <button className={`${btn} ${!shown ? "bg-neutral-700 border-neutral-700 text-white" : "bg-white"}`} aria-pressed={!shown} onClick={() => flip(false)}>{t("gstOff")}</button>
-      </div>
-      <p className="text-neutral-600">{canOn ? t(on ? "gstOnNote" : "gstOffNote") : t("gstNeedsGstin")}</p>
-      {err && <p role="alert" className="bg-red-100 border-2 border-red-300 rounded-xl p-2">{err}</p>}
-    </section>
-  );
-}
-
-/** Name, address, GSTIN… printed on every bill. Folded away once filled in. */
-function ShopForm({ wantGst, onSaved }: { wantGst: boolean; onSaved: () => void }) {
-  const { t } = useLang();
-  const [s, setS] = useState<Shop>(() => ({ ...SHOP }));
-  const [msg, setMsg] = useState("");
-  const [open, setOpen] = useState(!SHOP.address);
-  const gstinBox = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!wantGst) return;
-    gstinBox.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    gstinBox.current?.focus({ preventScroll: true });
-  }, [wantGst]);
-  const set = (patch: Partial<Shop>) => setS({ ...s, ...patch });
-  const field = (k: Exclude<keyof Shop, "gst_on">, label: string, extra: React.ComponentProps<"input"> = {}) => (
-    <label className="block">
-      <span className="text-sm font-bold">{label}</span>
-      <input className="inp" value={s[k]} onChange={(e) => set({ [k]: e.target.value })} {...extra} />
-    </label>
-  );
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    const gstin = s.gstin.trim().toUpperCase();
-    if (gstin && !GSTIN_RE.test(gstin)) return setMsg(t("badGstin"));
-    // The switch above owns gst_on, except right after GST On was tapped: then a valid GSTIN turns GST on.
-    const gst_on = wantGst && !!gstin && s.gst_scheme === "regular" ? true : SHOP.gst_on;
-    const err = await saveShop({ ...s, gstin, name: s.name.trim() || SHOP.name, gst_on });
-    setMsg(err ? t("notSaved") + (/fetch|network/i.test(err) ? t("noNet") : err) : t("saved"));
-    if (!err) onSaved();
-  }
-  return (
-    <details className="card overflow-hidden" open={open || wantGst}
-      onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen(o); if (o) setS({ ...SHOP }); }}>
-      <summary className="p-3 text-lg font-bold cursor-pointer">{t("shopDetails")}</summary>
-      <form onSubmit={save} className="p-3 pt-0 grid sm:grid-cols-2 gap-3">
-        {field("name", t("shopName"), { required: true })}
-        {field("phone", t("shopPhone"), { type: "tel", inputMode: "tel" })}
-        <div className="sm:col-span-2">{field("address", t("address"))}</div>
-        {field("upi_id", t("upiIdLabel"), { placeholder: "shop@okaxis" })}
-        {field("fssai", t("fssaiNo"), { inputMode: "numeric" })}
-        {wantGst && <p role="alert" className="sm:col-span-2 bg-yellow-100 border-2 border-yellow-300 rounded-xl p-3 text-lg">{t("gstEnterGstin")}</p>}
-        {field("gstin", t("gstinLabel"), { placeholder: "27ABCDE1234F1Z5", className: "inp uppercase", maxLength: 15, autoCapitalize: "characters", ref: gstinBox })}
-        <label className="block">
-          <span className="text-sm font-bold">{t("gstScheme")}</span>
-          <select className="inp" value={s.gst_scheme} disabled={!s.gstin.trim()} onChange={(e) => set({ gst_scheme: e.target.value as Shop["gst_scheme"] })}>
-            <option value="regular">{t("regularScheme")}</option>
-            <option value="composition">{t("compositionScheme")}</option>
-          </select>
-        </label>
-        <div className="sm:col-span-2 flex items-center gap-3 flex-wrap">
-          <button className="btn btn-primary px-8">{t("save")}</button>
-          <span role="status" className="text-lg">{msg}</span>
-        </div>
-      </form>
-    </details>
-  );
-}

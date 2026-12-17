@@ -7,6 +7,7 @@ import { setLang, useLang, type Key } from "@/lib/i18n";
 
 // Supabase only allows redirects listed in Auth → URL Configuration (site/**).
 const back = () => `${location.origin}/`;
+export const resetLink = (email: string) => supabase.auth.resetPasswordForEmail(email, { redirectTo: back() });
 
 /** Toggle shows the *other* language, written in that language, so either reader can find it. */
 export function LangSwitch({ className = "" }: { className?: string }) {
@@ -67,7 +68,7 @@ function GoogleIcon() {
   );
 }
 
-function Field({ label, aside, children }: { label: string; aside?: React.ReactNode; children: (id: string) => React.ReactNode }) {
+export function Field({ label, aside, children }: { label: string; aside?: React.ReactNode; children: (id: string) => React.ReactNode }) {
   const id = useId();
   return (
     <div className="space-y-1">
@@ -81,7 +82,7 @@ function Field({ label, aside, children }: { label: string; aside?: React.ReactN
 }
 
 /** Password box with show/hide and a Caps Lock warning. */
-function PasswordInput({ id, value, onChange, autoComplete }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string }) {
+export function PasswordInput({ id, value, onChange, autoComplete }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string }) {
   const { t } = useLang();
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
@@ -100,10 +101,10 @@ function PasswordInput({ id, value, onChange, autoComplete }: { id: string; valu
   );
 }
 
-function Alert({ kind, children }: { kind: "error" | "ok"; children: React.ReactNode }) {
+export function Alert({ kind, children }: { kind: "error" | "ok"; children: React.ReactNode }) {
   return (
     <p role={kind === "error" ? "alert" : "status"}
-      className={`rounded-lg p-3 text-sm ${kind === "error" ? "bg-red-50 text-red-700 border border-red-200" : "bg-green-50 text-green-800 border border-green-200"}`}>
+      className={`rounded-lg p-3 text-sm first-letter:uppercase ${kind === "error" ? "bg-red-50 text-red-700 border border-red-200" : "bg-green-50 text-green-800 border border-green-200"}`}>
       {children}
     </p>
   );
@@ -146,7 +147,7 @@ export function Login() {
   async function sendReset(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr("");
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: back() });
+    const { error } = await resetLink(email);
     setBusy(false);
     if (error) setErr(error.message); else setSent(true);
   }

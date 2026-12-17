@@ -34,7 +34,7 @@ const TEST: Bill = {
   items: [{ product_id: 0, name: "Vada Pav", name_mr: "वडा पाव", unit: "piece", qty: 1, rate: 20, amount: 20, gst_rate: 0 }, { product_id: 0, name: "Pedha", name_mr: "पेढा", unit: "250g", qty: 125, rate: 180, amount: 90, gst_rate: 0 }],
 };
 
-/** Menu page: choose the Bluetooth printer once, then bills print by themselves on this device. */
+/** Settings page: choose the Bluetooth printer once, then bills print by themselves on this device. */
 export function PrinterCard() {
   const { t } = useLang();
   const { receipt, print, note } = usePrint();

@@ -3,11 +3,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { ChartBarIcon, ClockCounterClockwiseIcon, ForkKnifeIcon, ReceiptIcon, SignOutIcon, WalletIcon, type Icon } from "@phosphor-icons/react";
+import { ChartBarIcon, ClockCounterClockwiseIcon, ForkKnifeIcon, GearSixIcon, ReceiptIcon, SignOutIcon, WalletIcon, type Icon } from "@phosphor-icons/react";
 import { X } from "lucide-react";
 import { SHOP, cachedSections, flushExpenses, flushQueue, loadSections, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
 import { billGst, chargesGst, qtyLabel, rs, type Bill, type Product, type Section } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
+import { loadPrefs, usePrefs } from "@/lib/prefs";
 import "@/lib/install"; // listens from the first page, whichever it is
 import { LangSwitch, Login, SetPassword } from "./login";
 
@@ -20,15 +21,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
     // Opened from a reset-password email: ask for a new password before showing the app.
     const apply = (signedIn: boolean) => {
       setState(!signedIn ? "out" : recovery.active ? "recovery" : "in");
-      if (signedIn) loadShop().then(() => setShopLoads((n) => n + 1)); // re-render the top bar with fresh shop details
+      if (signedIn) { loadShop(); loadPrefs(); }
     };
     supabase.auth.getSession().then(({ data }) => apply(!!data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => apply(!!s));
     const sync = () => { flushQueue(); flushExpenses(); };
+    const fresh = () => setShopLoads((n) => n + 1); // the top bar shows the shop's name
+    window.addEventListener("shop", fresh);
     window.addEventListener("online", sync);
     const timer = setInterval(sync, 30_000);
     sync();
-    return () => { data.subscription.unsubscribe(); window.removeEventListener("online", sync); clearInterval(timer); };
+    return () => { data.subscription.unsubscribe(); window.removeEventListener("online", sync); window.removeEventListener("shop", fresh); clearInterval(timer); };
   }, []);
   if (state === "loading") return <p className="p-8 text-xl">{t("loading")}</p>;
   if (state === "out") return <Login />;
@@ -41,7 +44,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const LINKS: [string, Key, Icon][] = [["/", "navBilling", ReceiptIcon], ["/expenses", "navExpenses", WalletIcon], ["/bills", "navHistory", ClockCounterClockwiseIcon], ["/report", "navReport", ChartBarIcon], ["/menu", "navMenu", ForkKnifeIcon]];
+export const LINKS: [string, Key, Icon][] = [["/", "navBilling", ReceiptIcon], ["/expenses", "navExpenses", WalletIcon], ["/bills", "navHistory", ClockCounterClockwiseIcon], ["/report", "navReport", ChartBarIcon], ["/menu", "navMenu", ForkKnifeIcon], ["/settings", "navSettings", GearSixIcon]];
 
 /** The shop's mark: two leaves opening into a V, a laddu held between them. `light` is for coloured backgrounds. */
 export function Logo({ className = "size-10", light = false }: { className?: string; light?: boolean }) {
@@ -74,7 +77,9 @@ export const Rupee = () => <span className="rupee">₹</span>;
 
 /** Computers and tablets: slim white side menu. Phones: top bar + bottom tabs. */
 function Nav() {
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const names = usePrefs().names?.[lang];
+  const word = (k: Key) => names?.[k] || t(k);
   const path = usePathname();
   const router = useRouter();
   const [pending, setPending] = useState(0);
@@ -105,7 +110,7 @@ function Nav() {
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
                 className={`group flex flex-col items-center gap-1 py-2 text-sm ${on ? "text-brand font-semibold" : "text-stone-600 font-medium hover:text-brand"}`}>
                 <span className={`size-12 rounded-2xl grid place-items-center transition ${on ? "bg-brand text-white" : "text-stone-600 group-hover:bg-tint group-hover:text-brand"}`}><Icon size={26} aria-hidden /></span>
-                {t(key)}
+                <span className="max-w-full px-1 truncate leading-normal">{word(key)}</span>
               </Link>
             );
           })}
@@ -121,17 +126,17 @@ function Nav() {
         <Logo className="size-11 shrink-0" /><ShopName />
         <span className="ml-auto flex gap-1 whitespace-nowrap">{status}</span>
         <LangSwitch className="border-stone-200 text-stone-700 shrink-0" />
-        <button className="size-10 shrink-0 rounded-full border border-stone-200 text-stone-600 grid place-items-center" aria-label={t("logout")} title={t("logout")} onClick={logout}><SignOutIcon size={20} weight="bold" aria-hidden /></button>
+        <Link href="/settings" className={`size-11 shrink-0 rounded-full border grid place-items-center ${path === "/settings" ? "bg-brand border-brand text-white" : "border-stone-200 text-stone-600"}`} aria-label={t("navSettings")} title={t("navSettings")}><GearSixIcon size={24} aria-hidden /></Link>
       </header>
       {/* Phones: bottom tabs */}
       <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-5 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
-        {LINKS.map(([href, key, Icon]) => {
+        {LINKS.slice(0, 5).map(([href, key, Icon]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-brand font-semibold" : "text-stone-500"}`}>
               <span className={`px-4 py-1 rounded-full transition ${on ? "bg-brand text-white" : ""}`}><Icon size={24} aria-hidden /></span>
-              {t(key)}
+              <span className="max-w-full px-0.5 truncate leading-normal">{word(key)}</span>
             </Link>
           );
         })}

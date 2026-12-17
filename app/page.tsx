@@ -4,6 +4,7 @@ import { ArrowRight, Banknote, Check, Eye, EyeOff, MessageCircle, Pencil, Printe
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
+import { usePrefs } from "@/lib/prefs";
 import { EDIT_KEY, Food, Modal, Receipt, Rupee, UpiQr, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 import { usePrint } from "./printer";
@@ -35,6 +36,7 @@ export default function Billing() {
   const bar = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const today = useToday();
+  const { hideTop } = usePrefs();
   useEffect(() => { // "/" jumps to the search box on a computer keyboard
     const key = (e: KeyboardEvent) => { if (e.key === "/" && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); search.current?.focus(); } };
     window.addEventListener("keydown", key);
@@ -127,8 +129,8 @@ export default function Billing() {
 
   if (done) return <Done bill={done} onNew={() => { setDone(null); stopEditing(); }} />;
 
-  // Most sold: the 6 best sellers that are on the menu now; hidden while searching.
-  const best = query ? [] : top.map((n) => menu.find((p) => p.name_en === n)).filter((p): p is Product => !!p).slice(0, 6);
+  // Most sold: the 6 best sellers that are on the menu now; hidden while searching, or by choice in Settings.
+  const best = query || hideTop ? [] : top.map((n) => menu.find((p) => p.name_en === n)).filter((p): p is Product => !!p).slice(0, 6);
   const groups: [string, string, Product[]][] = [
     ...(best.length ? [["top", t("mostSold"), best] as [string, string, Product[]]] : []),
     ...cats.map((s) => [s.id, nameIn(lang, s), found.filter((p) => p.category === s.id)] as [string, string, Product[]])];

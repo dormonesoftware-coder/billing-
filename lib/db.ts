@@ -157,7 +157,7 @@ const withEnv = (s: Partial<Shop> | null): Shop =>
 
 /** Read anywhere while rendering. Filled from this device's cache at once, then from Supabase by loadShop(). */
 export const SHOP: Shop = withEnv(typeof localStorage === "undefined" ? null : JSON.parse(localStorage.getItem(SKEY) ?? "null"));
-const keep = (s: Shop) => { localStorage.setItem(SKEY, JSON.stringify(s)); Object.assign(SHOP, withEnv(s)); };
+const keep = (s: Shop) => { localStorage.setItem(SKEY, JSON.stringify(s)); Object.assign(SHOP, withEnv(s)); window.dispatchEvent(new Event("shop")); };
 
 export async function loadShop() {
   const { data } = await supabase.from("shop").select("name, address, phone, upi_id, fssai, gstin, gst_scheme, gst_on").single();
