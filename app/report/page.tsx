@@ -82,9 +82,9 @@ export default function Report() {
         <div className="text-5xl font-semibold"><Rupee />{Math.round(r.total).toLocaleString("en-IN")}</div>
         <div className="mt-3 h-2.5 rounded-full bg-stone-100 overflow-hidden flex gap-0.5" aria-hidden>
           <span className="bg-brand" style={{ width: `${r.total ? (r.cash / r.total) * 100 : 0}%` }} />
-          <span className="bg-brand/35" style={{ width: `${r.total ? (r.upi / r.total) * 100 : 0}%` }} />
+          <span className="bg-accent" style={{ width: `${r.total ? (r.upi / r.total) * 100 : 0}%` }} />
         </div>
-        <div className="mt-1 flex justify-between text-sm text-stone-600"><span>{t("cash")} {inr(r.cash)}</span><span>UPI {inr(r.upi)}</span></div>
+        <div className="mt-1 flex justify-between text-sm text-stone-600"><span><i className="inline-block size-2.5 rounded-full bg-brand mr-1.5" />{t("cash")} {inr(r.cash)}</span><span><i className="inline-block size-2.5 rounded-full bg-accent mr-1.5" />UPI {inr(r.upi)}</span></div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         {card(Banknote, t("cash"), inr(r.cash))}

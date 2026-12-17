@@ -76,6 +76,22 @@ function NamesCard() {
   );
 }
 
+/** A theme as a tiny app: dark menu, picked section, light box and the main button. */
+function Preview({ colour, on }: { colour: string; on: boolean }) {
+  const s = shades(colour);
+  return (
+    <span className="relative flex h-16 rounded-xl overflow-hidden border border-stone-200" style={{ background: s.canvas }} aria-hidden>
+      <span className="w-1/4 flex flex-col items-center gap-1 pt-2" style={{ background: s.deep }}><i className="size-2.5 rounded bg-white" /><i className="size-2.5 rounded bg-white/35" /><i className="size-2.5 rounded bg-white/35" /></span>
+      <span className="flex-1 flex flex-col gap-1.5 p-1.5">
+        <span className="flex gap-1"><i className="h-3 flex-1 rounded" style={{ background: s.brand }} /><i className="h-3 flex-1 rounded bg-white" /></span>
+        <i className="flex-1 rounded" style={{ background: s.line }} />
+        <i className="h-3.5 rounded" style={{ background: s.action }} />
+      </span>
+      {on && <span className="absolute inset-0 m-auto size-8 rounded-full bg-white shadow-md grid place-items-center text-stone-900"><Check className="size-5" strokeWidth={3} /></span>}
+    </span>
+  );
+}
+
 /** The app's colour: ready-made ones, or any of the 16.7 million. Seen at once, saved a moment later. */
 function ThemeCard() {
   const { lang, t } = useLang();
@@ -100,14 +116,15 @@ function ThemeCard() {
         {THEMES.map(([c, en, mr]) => (
           <button key={c} type="button" aria-pressed={now === c} onClick={() => pick(c)}
             className={`rounded-2xl border p-2 text-sm font-medium transition active:scale-95 ${now === c ? "border-brand ring-1 ring-brand" : "border-stone-200"}`}>
-            <span className="h-12 rounded-xl grid place-items-center text-white" style={{ background: c }}>{now === c && <Check className="size-6" strokeWidth={3} aria-hidden />}</span>
+            <Preview colour={c} on={now === c} />
             <span className="block pt-1.5 truncate leading-normal">{lang === "mr" ? mr : en}</span>
           </button>
         ))}
       </div>
       {/* The browser's own colour palette opens from anywhere on this row. */}
       <label className={`relative flex items-center gap-3 rounded-2xl border p-2 pr-4 cursor-pointer ${own ? "border-brand ring-1 ring-brand" : "border-stone-200"}`}>
-        <span className="size-12 shrink-0 rounded-xl grid place-items-center text-white" style={{ background: own ? shades(now).brand : "conic-gradient(from 90deg, #e5484d, #d9a400, #3fa34d, #0aa5a5, #3b6fe0, #9a4fd8, #e5484d)" }}>{own ? <Check className="size-6" strokeWidth={3} aria-hidden /> : <Palette className="size-6" aria-hidden />}</span>
+        {own ? <span className="w-24 shrink-0"><Preview colour={now} on /></span>
+          : <span className="size-12 shrink-0 rounded-xl grid place-items-center text-white" style={{ background: "conic-gradient(from 90deg, #e5484d, #d9a400, #3fa34d, #0aa5a5, #3b6fe0, #9a4fd8, #e5484d)" }}><Palette className="size-6" aria-hidden /></span>}
         <span className="leading-tight"><b className="block font-semibold">{t("anyColour")}</b><span className="text-sm text-stone-600">{t("anyColourNote")}</span></span>
         <input type="color" className="absolute inset-0 size-full opacity-0 cursor-pointer" aria-label={t("anyColour")} value={now} onChange={(e) => pick(e.target.value, 700)} />
       </label>
@@ -132,7 +149,7 @@ function TopSwitch() {
     <section className="card p-4 space-y-3">
       <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={flip} className="w-full min-h-12 flex items-center gap-4 text-left disabled:opacity-60">
         <span className="flex-1"><b className="block text-lg font-semibold">{t("showTop")}</b><span className="text-stone-600">{t("showTopNote")}</span></span>
-        <span className={`w-14 h-8 shrink-0 rounded-full p-1 transition ${on ? "bg-brand" : "bg-stone-300"}`} aria-hidden><span className={`block size-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : ""}`} /></span>
+        <span className={`w-14 h-8 shrink-0 rounded-full p-1 transition ${on ? "bg-action" : "bg-stone-300"}`} aria-hidden><span className={`block size-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : ""}`} /></span>
       </button>
       {err && <Alert kind="error">{err}</Alert>}
     </section>

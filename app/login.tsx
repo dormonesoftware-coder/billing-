@@ -25,13 +25,13 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
   const features: Key[] = ["f1", "f2", "f3"];
   return (
     <div className="min-h-full flex-1 flex">
-      <aside className="hidden lg:flex w-[44%] flex-col justify-between p-12 text-white bg-brand">
+      <aside className="hidden lg:flex w-[44%] flex-col justify-between p-12 text-white bg-deep">
         <div className="flex items-center gap-3 text-2xl font-semibold"><Logo light className="size-12" />{SHOP.name}</div>
         <div>
           <div className="flex -space-x-6" aria-hidden><Food id={28} className="w-44" /><Food id={20} className="w-44" /><Food id={11} className="w-44" /></div>
           <h2 className="mt-6 text-4xl font-bold leading-tight">{t("tagline")}</h2>
           <ul className="mt-8 space-y-3 text-lg">
-            {features.map((k) => <li key={k} className="flex gap-3"><Check className="size-6 shrink-0" aria-hidden />{t(k)}</li>)}
+            {features.map((k) => <li key={k} className="flex gap-3"><Check className="size-6 shrink-0 text-accent" aria-hidden />{t(k)}</li>)}
           </ul>
         </div>
         <p className="text-sm text-white/80">© {new Date().getFullYear()} {SHOP.name}</p>

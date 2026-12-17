@@ -1,8 +1,15 @@
-// One colour in, the whole app's shades out. Worked out in OKLCH, where equal steps look equal for every hue.
-/** Ready-made themes: [colour, English, मराठी]. The first is the app's own look (globals.css). */
-export const THEMES: [string, string, string][] = [
-  ["#b2360f", "Brick red", "विटकरी"], ["#8c1d40", "Maroon", "मरून"], ["#c2255c", "Rose", "गुलाबी"], ["#7a3fc0", "Purple", "जांभळा"], ["#2f5be0", "Royal blue", "निळा"],
-  ["#0b6f8a", "Ocean", "समुद्री"], ["#0c7a64", "Teal", "मोरपंखी"], ["#3a7d22", "Green", "हिरवा"], ["#a85b00", "Saffron", "केशरी"], ["#33414f", "Charcoal", "राखाडी"],
+// A theme is a set of colours, each with one job:
+//   deep   the frame: side menu, phone top bar, sign-in panel
+//   brand  what is picked or tappable: section, item, tab, link
+//   tint   light backgrounds: icons, total box, picked payment
+//   action the one button that finishes the job (Save, Print, Add), in a colour that stands apart from brand
+// The amber highlight (globals.css --color-accent) is the same in every theme.
+// All are worked out in OKLCH, where equal steps look equal for every hue.
+const GREEN = "#15803d", ORANGE = "#b84d08", INDIGO = "#4a44b8";
+/** Ready-made themes: [brand, English, मराठी, action]. The first is the app's own look (globals.css). */
+export const THEMES: [string, string, string, string][] = [
+  ["#b2360f", "Brick red", "विटकरी", GREEN], ["#8c1d40", "Maroon", "मरून", "#0f766e"], ["#c2255c", "Rose", "गुलाबी", INDIGO], ["#7a3fc0", "Purple", "जांभळा", GREEN], ["#2f5be0", "Royal blue", "निळा", ORANGE],
+  ["#0b6f8a", "Ocean", "समुद्री", ORANGE], ["#0c7a64", "Teal", "मोरपंखी", INDIGO], ["#3a7d22", "Green", "हिरवा", ORANGE], ["#a85b00", "Saffron", "केशरी", GREEN], ["#33414f", "Charcoal", "राखाडी", "#1f64c8"],
 ];
 type LCH = [number, number, number];
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -25,6 +32,8 @@ export function contrast(x: string, y: string) {
   return Math.max(a, b) / Math.min(a, b);
 }
 
+const apart = (a: LCH, b: LCH) => Math.hypot(a[0] - b[0], a[1] * Math.cos(a[2]) - b[1] * Math.cos(b[2]), a[1] * Math.sin(a[2]) - b[1] * Math.sin(b[2]));
+
 /** `brand` carries white text and is itself text on `tint`, so it is darkened until both read well (4.5 : 1).
  *  Yellow only goes muddy olive that way, so as it darkens it also turns towards amber. */
 export function shades(colour: string) {
@@ -37,17 +46,23 @@ export function shades(colour: string) {
   turn();
   while (contrast(hex([L, C, h]), soft(0.962, 0.018)) < 4.5) { L -= 0.005; turn(); }
   const tint = soft(0.962, 0.018);
-  return { brand: hex([L, C, h]), dark: hex([L - 0.1, C, h]), tint, canvas: soft(0.97, 0.004), gold: soft(0.82, 0.12), cream: soft(0.988, 0.008), line: soft(0.9, 0.05), moved: Math.abs(L - l) > 0.04 };
+  const brand = hex([L, C, h]), me = lch(brand);
+  // Green is the colour people expect on Save; a theme too close to it gets orange, or else indigo.
+  const action = THEMES.find((x) => x[0] === colour)?.[3] ?? [GREEN, ORANGE].find((x) => apart(me, lch(x)) > 0.15) ?? INDIGO;
+  const [al, ac, ah] = lch(action);
+  return { brand, dark: hex([L - 0.1, C, h]), deep: hex([Math.min(0.3, L - 0.08), Math.min(C, 0.085), h]), action, press: hex([al - 0.08, ac, ah]), tint, canvas: soft(0.97, 0.006), gold: soft(0.82, 0.12), cream: soft(0.988, 0.008), line: soft(0.9, 0.05), moved: Math.abs(L - l) > 0.04 };
 }
-/** Paints the app (and the PDF bill) in this colour; nothing, or the first theme, gives the app's own look back. */
+const VARS = { brand: "--color-brand", dark: "--color-brand-dark", deep: "--color-deep", action: "--color-action", press: "--color-action-dark", tint: "--color-tint", canvas: "--color-canvas" } as const;
+const PDF = ["brand", "dark", "tint", "gold", "cream", "line"] as const;
+/** Paints the app (and the PDF bill) in this theme; nothing, or the first theme, gives the app's own look back. */
 export function applyTheme(colour?: string) {
   const css = document.documentElement.style;
   const own = !colour || !/^#[0-9a-f]{6}$/i.test(colour) || colour === THEMES[0][0];
   const s = own ? null : shades(colour);
-  for (const k of ["brand", "dark", "tint", "canvas", "gold", "cream", "line"] as const) {
-    const name = { brand: "--color-brand", dark: "--color-brand-dark", tint: "--color-tint", canvas: "--color-canvas" }[k as string] ?? `--pdf-${k}`;
-    for (const n of [name, `--pdf-${k}`]) { if (s) css.setProperty(n, s[k]); else css.removeProperty(n); }
-  }
+  const set = (name: string, v?: string) => (v ? css.setProperty(name, v) : css.removeProperty(name));
+  for (const k of Object.keys(VARS) as (keyof typeof VARS)[]) set(VARS[k], s?.[k]);
+  for (const k of PDF) set(`--pdf-${k}`, s?.[k]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", (s ?? shades(THEMES[0][0])).deep); // the phone's own status bar
 }
 
 /** Run: node --experimental-strip-types lib/theme.ts */
@@ -59,6 +74,9 @@ export function selfCheck() {
     const s = shades(c);
     for (const v of Object.values(s)) ok(typeof v === "boolean" || /^#[0-9a-f]{6}$/.test(v), `${c} gives ${v}`);
     ok(contrast(s.brand, "#ffffff") >= 4.5 && contrast(s.brand, s.tint) >= 4.5 && contrast(s.brand, s.canvas) >= 4.5, `${c}: ${s.brand} is hard to read`);
+    ok(contrast(s.action, "#ffffff") >= 4.5 && contrast(s.press, "#ffffff") >= 4.5, `${c}: button ${s.action} is hard to read`);
+    ok(contrast(s.deep, "#ffffff") >= 9, `${c}: menu ${s.deep} is not dark`);
+    ok(apart(lch(s.action), lch(s.brand)) > 0.12, `${c}: button ${s.action} looks like ${s.brand}`);
     ok(contrast(s.dark, "#ffffff") >= contrast(s.brand, "#ffffff"), `${c}: pressed shade is not darker`);
   }
   for (const [c] of THEMES) ok(!shades(c).moved, `${c} is a theme, so it must be used as it is`);

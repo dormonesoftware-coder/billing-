@@ -176,7 +176,7 @@ export default function Billing() {
         </button>
         {/* Same box as the picture, lying over it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto max-w-48 aspect-square">
-          {n !== undefined && <span key={n} className={`pop absolute top-0 right-0 min-w-9 h-9 px-2.5 rounded-full grid place-items-center bg-white shadow-md font-bold whitespace-nowrap text-brand`}>{weight ? qtyLabel("250g", n) : `×${n}`}</span>}
+          {n !== undefined && <span key={n} className={`pop absolute top-0 right-0 min-w-9 h-9 px-2.5 rounded-full grid place-items-center bg-accent text-stone-900 shadow-md font-bold whitespace-nowrap`}>{weight ? qtyLabel("250g", n) : `×${n}`}</span>}
           <div className="food-pill absolute -bottom-2 left-1/2 flex items-center h-11 rounded-full bg-white shadow-lg" inert={n === undefined}>
             <button type="button" className={`pointer-events-auto size-11 shrink-0 rounded-full text-2xl leading-none font-bold active:scale-90 transition text-brand`}
               aria-label={`${name}: ${n && n > (weight ? 50 : 1) ? t("less") : t("remove")}`} onClick={() => less(p)}>−</button>
@@ -249,7 +249,7 @@ export default function Billing() {
       {/* Phones and small tablets: bar with the running total; tapping it opens the bill. */}
       {cart.length > 0 && !showCart && (
         <button onClick={() => setShowCart(true)}
-          className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-3 rounded-2xl bg-brand text-white px-5 py-3.5 shadow-xl active:scale-[0.98] transition">
+          className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-3 rounded-2xl bg-action text-white px-5 py-3.5 shadow-xl active:scale-[0.98] transition">
           <span className="text-2xl font-semibold"><Rupee />{total}</span>
           <span className="text-white/85">{count} {t("itemsN")}</span>
           <span className="ml-auto flex items-center gap-1.5 text-lg font-semibold">{t("viewBill")}<ArrowRight className="size-5" aria-hidden /></span>
@@ -313,7 +313,7 @@ export default function Billing() {
           )}
         </ul>
         <div className="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 border-t border-stone-100">
-          <div className="rounded-2xl bg-canvas px-4 py-3 space-y-1.5">
+          <div className="rounded-2xl bg-tint px-4 py-3 space-y-1.5">
             {cart.length > 0 && <div className="flex justify-between gap-2 text-sm text-stone-600"><span>{cart.length} {t("itemsN")}</span><span>{qtyText}</span></div>}
             {money.tax > 0 && money.rows.map((g) => <div key={g.rate} className="flex justify-between text-sm text-stone-600"><span>{t("inclGst")} {g.rate}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
             <div className={`flex justify-between items-baseline ${cart.length ? "border-t border-dashed border-stone-300 pt-1.5" : ""}`}>

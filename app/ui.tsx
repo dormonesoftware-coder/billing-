@@ -61,13 +61,13 @@ export function Logo({ className = "size-10", light = false }: { className?: str
   );
 }
 
-/** The shop's name: first word strong, the rest quiet below it. */
+/** The shop's name on the dark menu: first word strong, the rest quiet below it. */
 function ShopName({ className = "" }: { className?: string }) {
   const [first, ...rest] = SHOP.name.trim().split(/\s+/);
   return (
     <span className={`block min-w-0 leading-tight ${className}`}>
       <span className="block truncate text-lg font-semibold tracking-tight">{first}</span>
-      {rest.length > 0 && <span className="block truncate text-[0.8125rem] text-stone-500">{rest.join(" ")}</span>}
+      {rest.length > 0 && <span className="block truncate text-[0.8125rem] text-white/75">{rest.join(" ")}</span>}
     </span>
   );
 }
@@ -75,7 +75,7 @@ function ShopName({ className = "" }: { className?: string }) {
 /** ₹ before a big amount: smaller and quieter than the number. */
 export const Rupee = () => <span className="rupee">₹</span>;
 
-/** Computers and tablets: slim white side menu. Phones: top bar + bottom tabs. */
+/** Computers and tablets: slim dark side menu. Phones: top bar + bottom tabs. */
 function Nav() {
   const { lang, t } = useLang();
   const names = usePrefs().names?.[lang];
@@ -100,33 +100,33 @@ function Nav() {
   return (
     <>
       {/* Side menu */}
-      <aside className="no-print hidden md:flex w-28 shrink-0 flex-col bg-white border-r border-stone-200 pt-5 pb-3 overflow-y-auto no-scrollbar">
-        <div className="px-2 flex flex-col items-center gap-2 text-center"><Logo className="size-13" /><ShopName className="max-w-full" /></div>
+      <aside className="no-print hidden md:flex w-28 shrink-0 flex-col bg-deep text-white pt-5 pb-3 overflow-y-auto no-scrollbar">
+        <div className="px-2 flex flex-col items-center gap-2 text-center"><Logo light className="size-13" /><ShopName className="max-w-full" /></div>
         <div className="flex flex-col items-center gap-1 mt-2">{status}</div>
         <nav className="my-4 flex flex-col gap-1">
           {LINKS.map(([href, key, Icon]) => {
             const on = path === href;
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`group flex flex-col items-center gap-1 py-2 text-sm ${on ? "text-brand font-semibold" : "text-stone-600 font-medium hover:text-brand"}`}>
-                <span className={`size-12 rounded-2xl grid place-items-center transition ${on ? "bg-brand text-white" : "text-stone-600 group-hover:bg-tint group-hover:text-brand"}`}><Icon size={26} aria-hidden /></span>
+                className={`group flex flex-col items-center gap-1 py-2 text-sm ${on ? "font-semibold" : "text-white/80 font-medium hover:text-white"}`}>
+                <span className={`size-12 rounded-2xl grid place-items-center transition ${on ? "bg-white text-brand" : "group-hover:bg-white/15"}`}><Icon size={26} aria-hidden /></span>
                 <span className="max-w-full px-1 truncate leading-normal">{word(key)}</span>
               </Link>
             );
           })}
         </nav>
         <div className="mt-auto px-3 pt-3 flex flex-col items-center gap-1">
-          <LangSwitch className="w-full border-stone-200 text-stone-700 py-2 text-sm" />
-          <button className="flex items-center justify-center gap-1.5 min-h-11 text-sm font-medium text-stone-600 hover:text-brand" onClick={logout}><SignOutIcon size={18} weight="bold" aria-hidden />{t("logout")}</button>
+          <LangSwitch className="w-full border-white/35 text-white py-2 text-sm" />
+          <button className="flex items-center justify-center gap-1.5 min-h-11 text-sm font-medium text-white/80 hover:text-white" onClick={logout}><SignOutIcon size={18} weight="bold" aria-hidden />{t("logout")}</button>
         </div>
       </aside>
 
       {/* Phones: top bar */}
-      <header className="no-print md:hidden flex items-center gap-2.5 bg-white border-b border-stone-200 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
-        <Logo className="size-11 shrink-0" /><ShopName />
+      <header className="no-print md:hidden flex items-center gap-2.5 bg-deep text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
+        <Logo light className="size-11 shrink-0" /><ShopName />
         <span className="ml-auto flex gap-1 whitespace-nowrap">{status}</span>
-        <LangSwitch className="border-stone-200 text-stone-700 shrink-0" />
-        <Link href="/settings" className={`size-11 shrink-0 rounded-full border grid place-items-center ${path === "/settings" ? "bg-brand border-brand text-white" : "border-stone-200 text-stone-600"}`} aria-label={t("navSettings")} title={t("navSettings")}><GearSixIcon size={24} aria-hidden /></Link>
+        <LangSwitch className="border-white/35 text-white shrink-0" />
+        <Link href="/settings" className={`size-11 shrink-0 rounded-full border grid place-items-center ${path === "/settings" ? "bg-white border-white text-brand" : "border-white/35"}`} aria-label={t("navSettings")} title={t("navSettings")}><GearSixIcon size={24} aria-hidden /></Link>
       </header>
       {/* Phones: bottom tabs */}
       <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-5 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
