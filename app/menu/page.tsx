@@ -49,11 +49,11 @@ export default function Menu() {
                       <Food id={r.id} className={`w-16 shrink-0 ${r.active ? "" : "grayscale"}`} />
                       <span className="flex-1 min-w-0">
                         <span className="block text-lg font-semibold truncate">{nameIn(lang, r)}</span>
-                        <span className="block text-sm text-neutral-500 truncate">{nameIn(other, r)}</span>
+                        <span className="block text-sm text-stone-500 truncate">{nameIn(other, r)}</span>
                       </span>
                       <span className="text-right shrink-0">
                         <span className="inline-block text-lg font-semibold">₹{r.price}<span className="text-sm font-normal text-stone-500"> / {t(r.unit)}</span></span>
-                        {!r.active && <span className="inline-block text-xs font-bold px-2 rounded-full bg-neutral-200">{t("hiddenTag")}</span>}
+                        {!r.active && <span className="inline-block text-xs font-bold px-2 rounded-full bg-stone-200">{t("hiddenTag")}</span>}
                       </span>
                       <span className="text-2xl text-stone-300" aria-hidden>›</span>
                     </button>
@@ -185,7 +185,7 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
               <button key={u} type="button" aria-pressed={r.unit === u} className={`${pick} ${r.unit === u ? on : ""}`} onClick={() => set({ unit: u })}>/ {t(u)}</button>
             ))}
           </div>
-          {r.unit === "250g" && <p className="text-sm text-neutral-500 pt-1">{t("unitNote")}</p>}
+          {r.unit === "250g" && <p className="text-sm text-stone-500 pt-1">{t("unitNote")}</p>}
         </div>
         <div>
           <span className="font-bold">{t("section")}</span>
@@ -213,7 +213,7 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
         </div>
         <div>
           <span className="font-bold">{t("gstPct")}</span>
-          {!chargesGst(SHOP) && <p className="text-sm text-neutral-500">{t("gstShopOff")}</p>}
+          {!chargesGst(SHOP) && <p className="text-sm text-stone-500">{t("gstShopOff")}</p>}
           <div className="flex gap-2" role="group" aria-label={t("gstPct")}>
             {[0, 5, 12, 18, 28].map((g) => (
               <button key={g} type="button" aria-pressed={r.gst_rate === g} className={`${pick} ${r.gst_rate === g ? on : ""}`} onClick={() => set({ gst_rate: g })}>{g}%</button>

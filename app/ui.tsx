@@ -100,16 +100,16 @@ function Nav() {
   return (
     <>
       {/* Side menu */}
-      <aside className="no-print hidden md:flex w-28 shrink-0 flex-col bg-deep text-white pt-5 pb-3 overflow-y-auto no-scrollbar">
+      <aside className="no-print hidden md:flex w-28 shrink-0 flex-col frame pt-5 pb-3 overflow-y-auto no-scrollbar">
         <div className="px-2 flex flex-col items-center gap-2 text-center"><Logo light className="size-13" /><ShopName className="max-w-full" /></div>
         <div className="flex flex-col items-center gap-1 mt-2">{status}</div>
-        <nav className="my-4 flex flex-col gap-1">
+        <nav className="my-5 flex flex-col gap-2">
           {LINKS.map(([href, key, Icon]) => {
             const on = path === href;
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`group flex flex-col items-center gap-1 py-2 text-sm ${on ? "font-semibold" : "text-white/80 font-medium hover:text-white"}`}>
-                <span className={`size-12 rounded-2xl grid place-items-center transition ${on ? "bg-white text-brand" : "group-hover:bg-white/15"}`}><Icon size={26} aria-hidden /></span>
+                className="tab">
+                <Icon size={26} weight={on ? "fill" : "regular"} aria-hidden />
                 <span className="max-w-full px-1 truncate leading-normal">{word(key)}</span>
               </Link>
             );
@@ -122,7 +122,7 @@ function Nav() {
       </aside>
 
       {/* Phones: top bar */}
-      <header className="no-print md:hidden flex items-center gap-2.5 bg-deep text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
+      <header className="no-print md:hidden flex items-center gap-2.5 frame [--glow:90%] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
         <Logo light className="size-11 shrink-0" /><ShopName />
         <span className="ml-auto flex gap-1 whitespace-nowrap">{status}</span>
         <LangSwitch className="border-white/35 text-white shrink-0" />

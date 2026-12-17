@@ -163,8 +163,8 @@ export default function Billing() {
         <button {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
           className="w-full h-full select-none rounded-3xl pb-1 text-center flex flex-col items-center focus-visible:outline-3 focus-visible:outline-brand">
           <span className="relative block w-full max-w-48 aspect-square">
-            <span className={`food-disc absolute inset-0 rounded-full bg-brand`} />
-            {n !== undefined && <span key={n} className={`food-ring absolute inset-0 rounded-full border-2 text-brand`} />}
+            <span className={`food-disc absolute inset-0 rounded-full bg-accent`} />
+            {n !== undefined && <span key={n} className={`food-ring absolute inset-0 rounded-full border-2 text-accent`} />}
             <span className="food-pic absolute inset-0 grid place-items-center">
               <span className="food-shadow absolute inset-x-[12%] bottom-[12%] h-[13%]" />
               <Food id={p.id} className="relative w-[94%]" />
@@ -176,7 +176,7 @@ export default function Billing() {
         </button>
         {/* Same box as the picture, lying over it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto max-w-48 aspect-square">
-          {n !== undefined && <span key={n} className={`pop absolute top-0 right-0 min-w-9 h-9 px-2.5 rounded-full grid place-items-center bg-accent text-stone-900 shadow-md font-bold whitespace-nowrap`}>{weight ? qtyLabel("250g", n) : `×${n}`}</span>}
+          {n !== undefined && <span key={n} className={`pop absolute top-0 right-0 min-w-9 h-9 px-2.5 rounded-full grid place-items-center bg-brand text-white shadow-md font-bold whitespace-nowrap`}>{weight ? qtyLabel("250g", n) : `×${n}`}</span>}
           <div className="food-pill absolute -bottom-2 left-1/2 flex items-center h-11 rounded-full bg-white shadow-lg" inert={n === undefined}>
             <button type="button" className={`pointer-events-auto size-11 shrink-0 rounded-full text-2xl leading-none font-bold active:scale-90 transition text-brand`}
               aria-label={`${name}: ${n && n > (weight ? 50 : 1) ? t("less") : t("remove")}`} onClick={() => less(p)}>−</button>
@@ -211,7 +211,7 @@ export default function Billing() {
         <div ref={bar} className="sticky top-0 z-[2] bg-canvas py-3">
           {/* Sections as picture cards. Four fit a phone side by side; more scroll. */}
           {!query && groups.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto no-scrollbar scroll-px-3 md:scroll-px-0 -mx-3 px-3 md:mx-0 md:px-0 pt-4 -mt-1 md:pt-0 md:mt-0" role="group" aria-label={t("section")}>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar scroll-px-3 md:scroll-px-0 -mx-3 px-3 md:mx-0 md:px-0 pt-4 -mt-1 md:pt-0 md:mt-0 pb-4 -mb-4" role="group" aria-label={t("section")}>
               {groups.map(([id, label, items]) => (
                 <button key={id} id={`chip-${id}`} type="button" className="cat" aria-pressed={shown === id} aria-label={label} onClick={() => jump(id)}>
                   <Food id={(id === "top" ? items[0] : items.find((p) => !best.includes(p)) ?? items[0])?.id ?? 0} className="cat-pic" />
@@ -257,7 +257,7 @@ export default function Billing() {
       )}
 
       {/* Current bill: right panel on big screens, full-screen sheet on phones */}
-      <aside className={`${showCart ? "fixed inset-0 z-[6] flex rise" : "hidden"} lg:static lg:z-auto lg:flex lg:w-96 lg:m-4 lg:ml-0 lg:rounded-3xl bg-white lg:border border-stone-200 flex-col min-h-0 lg:overflow-hidden`}>
+      <aside className={`${showCart ? "fixed inset-0 z-[6] flex rise" : "hidden"} lg:static lg:z-auto lg:flex lg:w-96 lg:m-4 lg:ml-0 lg:rounded-3xl bg-white lg:border border-stone-200/60 lg:shadow-soft flex-col min-h-0 lg:overflow-hidden`}>
         <div className="flex items-center gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] lg:pt-5 pb-2">
           <h2 className="text-xl font-semibold">{t("currentBill")}</h2>
           {cart.length > 0 && <button className="ml-auto flex items-center gap-1.5 min-h-11 px-2 font-medium text-brand" onClick={stopEditing}><Trash2 className="size-4" aria-hidden />{t("clear")}</button>}
@@ -428,7 +428,7 @@ function QtySheet({ p, qty, rate, onSet, onClose }: { p: Product; qty: number; r
         <button className="btn h-20 w-20 text-4xl" aria-label={t("less")} disabled={qty <= 0} onClick={() => onSet(Math.max(0, qty - step))}>−</button>
         <div className="min-w-32 text-center" aria-live="polite">
           <div className="text-4xl font-bold">{qty ? (weight ? qtyLabel("250g", qty) : qty) : 0}</div>
-          <div className="text-lg text-neutral-500">{qty ? `₹${lineAmount(p.unit, rate, qty)}` : t("notInBill")}</div>
+          <div className="text-lg text-stone-500">{qty ? `₹${lineAmount(p.unit, rate, qty)}` : t("notInBill")}</div>
         </div>
         <button className="btn h-20 w-20 text-4xl" aria-label={t("more")} onClick={() => onSet(qty + step)}>+</button>
       </div>

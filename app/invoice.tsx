@@ -8,8 +8,8 @@ import { nameIn, useLang } from "@/lib/i18n";
 import { docTitle } from "./ui";
 
 // Fixed colours (not Tailwind classes): the bill is turned into an image, so it must look the same everywhere.
-// A theme chosen in Settings sets the variables; without one the bill keeps its saffron look.
-const C = { saffron: "var(--pdf-brand, #c2410c)", maroon: "var(--pdf-dark, #7f1d1d)", gold: "var(--pdf-gold, #fbbf24)", cream: "var(--pdf-cream, #fffbeb)", stripe: "var(--pdf-tint, #fef3c7)", ink: "#292524", soft: "#78716c", line: "var(--pdf-line, #fde68a)" };
+// In the app's theme (lib/theme.ts sets these on the page).
+const C = { brand: "var(--color-brand)", deep: "var(--color-deep)", pick: "var(--color-accent)", cream: "var(--color-canvas)", stripe: "var(--color-tint)", ink: "#292524", soft: "#78716c", line: "var(--color-line)" };
 const cell = { padding: "8px 10px" } as const;
 const right = { ...cell, textAlign: "right" } as const;
 
@@ -28,7 +28,7 @@ function Invoice({ bill }: { bill: Bill }) {
   return (
     <div style={{ width: 600, fontFamily: "var(--font-noto)", background: C.cream, color: C.ink, fontSize: 14, lineHeight: 1.35 }}>
       {/* Header band */}
-      <div style={{ background: `linear-gradient(135deg, ${C.saffron}, ${C.maroon})`, color: "#fff", padding: "22px 26px 18px", display: "flex", gap: 16 }}>
+      <div style={{ background: `linear-gradient(135deg, ${C.brand}, ${C.deep})`, color: "#fff", padding: "22px 26px 18px", display: "flex", gap: 16 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, letterSpacing: 6, opacity: 0.9 }}>🪔 🍬 🥮</div>
           <div style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.15 }}>{SHOP.name}</div>
@@ -38,7 +38,7 @@ function Invoice({ bill }: { bill: Bill }) {
           </div>
         </div>
         <div style={{ textAlign: "right", flexShrink: 0 }}>
-          <div style={{ display: "inline-block", background: C.gold, color: C.maroon, fontWeight: 700, fontSize: 12, letterSpacing: 1.5, padding: "4px 10px", borderRadius: 999, textTransform: "uppercase" }}>
+          <div style={{ display: "inline-block", background: C.pick, color: C.deep, fontWeight: 700, fontSize: 12, letterSpacing: 1.5, padding: "4px 10px", borderRadius: 999, textTransform: "uppercase" }}>
             {t(docTitle())}
           </div>
           <div style={{ fontSize: 22, fontWeight: 700, marginTop: 8 }}>{no}</div>
@@ -47,14 +47,14 @@ function Invoice({ bill }: { bill: Bill }) {
         </div>
       </div>
       {/* Toran: festive zig-zag under the header */}
-      <div style={{ height: 14, background: `linear-gradient(-45deg, transparent 7px, ${C.gold} 0) 0 0 / 14px 14px, linear-gradient(45deg, transparent 7px, ${C.gold} 0) 0 0 / 14px 14px`, backgroundRepeat: "repeat-x" }} />
+      <div style={{ height: 14, background: `linear-gradient(-45deg, transparent 7px, ${C.pick} 0) 0 0 / 14px 14px, linear-gradient(45deg, transparent 7px, ${C.pick} 0) 0 0 / 14px 14px`, backgroundRepeat: "repeat-x" }} />
 
       <div style={{ padding: "14px 26px 0" }}>
         {bill.order_type && <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{t(bill.order_type)}</div>}
         {bill.customer_phone && <div style={{ fontSize: 12, color: C.soft, marginBottom: 8 }}>{t("customer")}: {bill.customer_phone}</div>}
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ color: C.maroon, fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5, borderBottom: `2px solid ${C.maroon}` }}>
+            <tr style={{ color: C.deep, fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5, borderBottom: `2px solid ${C.deep}` }}>
               <th style={{ ...cell, textAlign: "left" }}>{t("item")}</th>
               <th style={right}>{t("qty")}</th>
               <th style={right}>{t("rate")}</th>
@@ -91,7 +91,7 @@ function Invoice({ bill }: { bill: Bill }) {
               <Row label="SGST" value={`₹${rs(gst.reduce((s, g) => s + g.sgst, 0))}`} />
               {off !== 0 && <Row label={t("roundOff")} value={rs(off)} />}
             </>}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: C.maroon, color: "#fff", borderRadius: 12, padding: "10px 14px", marginTop: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: C.deep, color: "#fff", borderRadius: 12, padding: "10px 14px", marginTop: 6 }}>
               <span style={{ fontSize: 14 }}>{t("total")}</span>
               <span style={{ fontSize: 26, fontWeight: 700 }}>₹{bill.total}</span>
             </div>
@@ -106,7 +106,7 @@ function Invoice({ bill }: { bill: Bill }) {
         {gst.length > 0 && (
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 14, border: `1px solid ${C.line}` }}>
             <thead>
-              <tr style={{ background: C.stripe, color: C.maroon }}>
+              <tr style={{ background: C.stripe, color: C.deep }}>
                 <th style={{ ...cell, textAlign: "left" }}>GST %</th><th style={right}>{t("taxable")}</th><th style={right}>CGST</th><th style={right}>SGST</th><th style={right}>{t("totalTax")}</th>
               </tr>
             </thead>
@@ -124,14 +124,14 @@ function Invoice({ bill }: { bill: Bill }) {
 
       {/* Footer */}
       <div style={{ textAlign: "center", padding: "18px 26px 8px" }}>
-        <div style={{ fontSize: 20, fontWeight: 700, color: C.saffron }}>धन्यवाद! पुन्हा भेट द्या 🙏</div>
+        <div style={{ fontSize: 20, fontWeight: 700, color: C.brand }}>धन्यवाद! पुन्हा भेट द्या 🙏</div>
         <div style={{ fontSize: 13, color: C.soft }}>Thank you, visit again!</div>
       </div>
       <div style={{ borderTop: `1px dashed ${C.line}`, margin: "0 26px", padding: "8px 0 16px", fontSize: 10.5, color: C.soft, textAlign: "center" }}>
         {[gst.length > 0 && bill.total === sub + tax && t("inclGst"), SHOP.gstin && !gstOn && t("compositionNote"), SHOP.fssai && `FSSAI Lic. No. ${SHOP.fssai}`, t("computerBill")]
           .filter(Boolean).join("  ·  ")}
       </div>
-      <div style={{ height: 8, background: `linear-gradient(90deg, ${C.saffron}, ${C.gold}, ${C.maroon})` }} />
+      <div style={{ height: 8, background: `linear-gradient(90deg, ${C.brand}, ${C.pick}, ${C.deep})` }} />
     </div>
   );
 }

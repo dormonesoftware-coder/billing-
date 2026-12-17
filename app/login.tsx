@@ -25,7 +25,7 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
   const features: Key[] = ["f1", "f2", "f3"];
   return (
     <div className="min-h-full flex-1 flex">
-      <aside className="hidden lg:flex w-[44%] flex-col justify-between p-12 text-white bg-deep">
+      <aside className="hidden lg:flex w-[44%] flex-col justify-between p-12 frame">
         <div className="flex items-center gap-3 text-2xl font-semibold"><Logo light className="size-12" />{SHOP.name}</div>
         <div>
           <div className="flex -space-x-6" aria-hidden><Food id={28} className="w-44" /><Food id={20} className="w-44" /><Food id={11} className="w-44" /></div>
@@ -41,13 +41,13 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
         <div className="flex justify-between items-center p-4">
           <span className="lg:invisible flex items-center gap-2 text-xl font-bold text-brand">
             <Logo className="size-11" />{SHOP.name}</span>
-          <LangSwitch className="border-neutral-300 bg-white" />
+          <LangSwitch className="border-stone-300 bg-white" />
         </div>
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="rise w-full max-w-sm bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 space-y-5">
             <div>
               <h1 className="text-2xl font-bold">{title}</h1>
-              <p className="text-neutral-500 mt-1">{subtitle}</p>
+              <p className="text-stone-500 mt-1">{subtitle}</p>
             </div>
             {children}
           </div>
@@ -181,7 +181,7 @@ export function Login() {
       <button type="button" className="btn w-full flex items-center justify-center gap-3" onClick={google}>
         <GoogleIcon />{t("google")}
       </button>
-      <div className="flex items-center gap-3 text-sm text-neutral-400"><hr className="flex-1" />{t("orEmail")}<hr className="flex-1" /></div>
+      <div className="flex items-center gap-3 text-sm text-stone-400"><hr className="flex-1" />{t("orEmail")}<hr className="flex-1" /></div>
       <form className="space-y-4" onSubmit={signIn}>
         {emailField}
         <Field label={t("password")}
@@ -193,7 +193,7 @@ export function Login() {
           {busy && <Spinner />}{busy ? t("signingIn") : t("login")}
         </button>
       </form>
-      <p className="text-sm text-neutral-500 text-center">{t("noAccount")}</p>
+      <p className="text-sm text-stone-500 text-center">{t("noAccount")}</p>
     </AuthLayout>
   );
 }

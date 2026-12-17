@@ -49,7 +49,7 @@ const S = {
   showTop: ["Show most sold items", "सर्वाधिक विकले गेलेले पदार्थ दाखवा"],
   showTopNote: ["At the top of the billing screen", "बिलिंग स्क्रीनवर सर्वात वर"],
   theme: ["Colour theme", "रंगसंगती"],
-  themeNote: ["Each theme is a matched set: a dark menu, a main colour for what you pick, light backgrounds, and a different colour for Save. Tap one to try it.", "प्रत्येक रंगसंगती जुळणाऱ्या रंगांचा संच आहे: गडद मेनू, निवडलेल्यासाठी मुख्य रंग, फिकट पार्श्वभूमी आणि जतन बटणासाठी वेगळा रंग. पाहण्यासाठी एकावर टॅप करा."],
+  themeNote: ["Each theme is one colour from dark to light, for the whole app and the PDF bill. Tap one to try it.", "प्रत्येक रंगसंगतीत एकाच रंगाच्या गडद ते फिकट छटा आहेत: संपूर्ण अॅप आणि PDF बिलासाठी. पाहण्यासाठी एकावर टॅप करा."],
   anyColour: ["Choose any colour", "कोणताही रंग निवडा"],
   anyColourNote: ["Match your own logo or board", "तुमच्या लोगो किंवा बोर्डशी जुळवा"],
   themeMoved: ["Made a little darker or lighter than you picked, so the words stay easy to read.", "अक्षरे नीट वाचता यावीत म्हणून निवडलेला रंग थोडा गडद किंवा फिकट केला आहे."],

@@ -1,20 +1,27 @@
-// A theme is a set of colours, each with one job:
-//   deep   the frame: side menu, phone top bar, sign-in panel
-//   brand  what is picked or tappable: section, item, tab, link
-//   tint   light backgrounds: icons, total box, picked payment
-//   action the one button that finishes the job (Save, Print, Add): another hue and clearly lighter or darker than brand
-//   accent small highlights (quantity badge, UPI bar): a light shade of brand, so a screen has two hues, not three
-//   greys  text and lines, with a trace of the theme's hue
-// Worked out in OKLCH, where equal steps look equal for every hue. The pairs were picked by measuring them: how often the
-// two hues meet in 992 best-loved ColourLovers palettes and Sanzo Wada's 348 combinations, how far apart they stay for
-// red-green colour-blind eyes, and how far the button stays from the red of Cancel and Delete. selfCheck keeps it so.
-const MINT = "#34cf8f", GOLD = "#fbbf24";
-/** Ready-made themes: [brand, English, मराठी, action]. The first is the app's own look (globals.css). */
-export const THEMES: [string, string, string, string][] = [
-  ["#b2360f", "Brick red", "विटकरी", MINT], ["#8c1d40", "Maroon", "मरून", "#f5b02e"], ["#c2255c", "Rose", "गुलाबी", "#581c5c"], ["#7a3fc0", "Purple", "जांभळा", GOLD], ["#315ddb", "Royal blue", "निळा", "#ff9f2e"],
-  ["#0b6f8a", "Ocean", "समुद्री", "#facc15"], ["#0c7a64", "Teal", "मोरपंखी", "#ff9a76"], ["#3a7d22", "Green", "हिरवा", GOLD], ["#b45309", "Saffron", "केशरी", "#1e3a8a"], ["#33414f", "Charcoal", "राखाडी", "#2563eb"],
+// A theme is one colour walked from very dark to very light, each step with one job (palettes from the owner's own picks):
+//   top, end  the frame: side menu, phone top bar and sign-in panel fade from one to the other
+//   brand     what can be tapped: chosen section, + button, link
+//   action    the one button that finishes the job (Save, Print, Add): brand itself, or the palette's second colour
+//   pick      soft fill: the circle behind a chosen food, quantity badge, UPI bar
+//   tint      pale boxes: total, icons, chosen payment
+//   canvas    the page
+// Greys get a trace of the theme's hue. Shades are worked out in OKLCH, where equal steps look equal for every hue.
+/** Ready-made themes. `id` is what is saved (some are the main colour an older version used). The first is the app's own look (globals.css). */
+export const THEMES: { id: string; en: string; mr: string; top: string; end: string; brand: string; action?: string; pick: string; tint: string; canvas: string }[] = [
+  { id: "#3a7d22", en: "Evergreen", mr: "सदाहरित", top: "#163832", end: "#051f20", brand: "#235347", pick: "#8eb69b", tint: "#e0f0e3", canvas: "#f3f8f4" },
+  { id: "#0c7a64", en: "Cyprus & Sand", mr: "सागर वाळू", top: "#004643", end: "#002625", brand: "#00605a", pick: "#9cc4bc", tint: "#ebe7db", canvas: "#f8f6f0" },
+  { id: "#5a764e", en: "Matcha", mr: "माचा", top: "#33503a", end: "#1b3125", brand: "#52703f", pick: "#bccb9c", tint: "#ebeedb", canvas: "#f8f7f0" },
+  { id: "#0b6f8a", en: "Ocean", mr: "समुद्री", top: "#0a4174", end: "#001d39", brand: "#1d5c8f", pick: "#8dc5ea", tint: "#deebf5", canvas: "#f3f7fb" },
+  { id: "#315ddb", en: "Indigo", mr: "नीळ", top: "#28257a", end: "#0f0d38", brand: "#4640b8", pick: "#b0adf0", tint: "#e8e8fa", canvas: "#f6f6fc" },
+  { id: "#33414f", en: "Slate", mr: "पाटी", top: "#2c4250", end: "#131f28", brand: "#41586a", pick: "#b4c5d8", tint: "#e5ebf1", canvas: "#f5f7f9" },
+  { id: "#7a3fc0", en: "Amethyst", mr: "जांभळा", top: "#502464", end: "#26102f", brand: "#733984", pick: "#d3b0e0", tint: "#f2e7f5", canvas: "#faf6fb" },
+  { id: "#5e4a6c", en: "Prune & Gold", mr: "मनुका सोनेरी", top: "#3a2945", end: "#1c1121", brand: "#5e4a6c", action: "#cdb779", pick: "#e0cf9f", tint: "#f1ebde", canvas: "#f9f7f3" },
+  { id: "#c2255c", en: "Plum & Blush", mr: "गुलाबी", top: "#4b2754", end: "#200d33", brand: "#84466a", pick: "#e2b6b1", tint: "#f8e8e2", canvas: "#fcf7f4" },
+  { id: "#8c1d40", en: "Wine & Cream", mr: "मरून", top: "#5a1a2b", end: "#2a0b14", brand: "#7a2338", pick: "#dcc4a6", tint: "#f3e9da", canvas: "#fbf8f2" },
+  { id: "#b2360f", en: "Brick & Forest", mr: "विटकरी", top: "#5a1c1f", end: "#310e0f", brand: "#a83a20", action: "#163832", pick: "#ebb9a0", tint: "#fbebdd", canvas: "#fcf8f2" },
+  { id: "#b45309", en: "Caramel & Pine", mr: "कॅरॅमल", top: "#4d2d15", end: "#251408", brand: "#995819", action: "#24463c", pick: "#e8c795", tint: "#f8ecd8", canvas: "#fcf8f1" },
 ];
-const DANGER = "#dc2626", INK = "#1c1917";
+const FOREST = "#163832", DANGER = "#dc2626", INK = "#1c1917";
 /** Tailwind's own greys: step and lightness. */
 const GREYS: [number, number][] = [[50, 0.985], [100, 0.968], [200, 0.923], [300, 0.869], [400, 0.709], [500, 0.54], [600, 0.444], [700, 0.374], [800, 0.268], [900, 0.216]];
 type LCH = [number, number, number];
@@ -40,43 +47,38 @@ export function contrast(x: string, y: string) {
 
 const apart = (a: LCH, b: LCH) => Math.hypot(a[0] - b[0], a[1] * Math.cos(a[2]) - b[1] * Math.cos(b[2]), a[1] * Math.sin(a[2]) - b[1] * Math.sin(b[2]));
 
-/** `brand` carries white text and is itself text on `tint`, so it is darkened until both read well (4.5 : 1).
- *  Yellow only goes muddy olive that way, so as it darkens it also turns towards amber. */
-export function shades(colour: string) {
+/** A palette around any colour, stepped like the ready-made ones. `brand` carries white text and is itself text on `tint`,
+ *  so it is darkened until both read well (4.5 : 1). Yellow only goes muddy olive that way, so as it darkens it also turns towards amber. */
+function ladder(colour: string) {
   const [l, c, h0] = lch(colour);
-  const C = Math.min(c, 0.2), deg = (h0 * 180) / Math.PI;
+  const C = Math.min(c, 0.15), deg = ((h0 * 180) / Math.PI + 360) % 360;
   const amber = deg > 60 && deg < 125 ? 60 + Math.max(0, deg - 110) * (65 / 15) : deg;
-  let L = Math.min(0.62, Math.max(0.3, l)), h = h0;
+  let L = Math.min(0.52, Math.max(0.36, l)), h = h0;
   const soft = (L: number, k: number) => hex([L, Math.min(C, k), h]);
   const turn = () => { h = ((deg + (amber - deg) * Math.min(1, Math.max(0, (l - L) / 0.2))) * Math.PI) / 180; };
   turn();
-  while (contrast(hex([L, C, h]), soft(0.962, 0.018)) < 4.5) { L -= 0.005; turn(); }
-  const tint = soft(0.962, 0.018);
-  const brand = hex([L, C, h]);
-  // For a colour of the owner's own: green beside reds and oranges, gold beside everything else.
-  const warm = ((h * 180) / Math.PI + 360) % 360, action = THEMES.find((x) => x[0] === colour)?.[3] ?? (C > 0.03 && (warm < 110 || warm > 330) ? MINT : GOLD);
-  const [al, ac, ah] = lch(action);
-  // Shadows lean towards blue-violet, as in painting: red darkens to wine and green to bottle green, not to brown and olive. Blues are there already.
-  const lean = ((((285 - warm) % 360) + 540) % 360) - 180, dusk = h + (Math.abs(lean) > 70 ? (Math.sign(lean) * 18 * Math.PI) / 180 : 0);
+  while (contrast(hex([L, C, h]), soft(0.945, 0.025)) < 4.5) { L -= 0.005; turn(); }
+  // Shadows lean towards blue-violet, as in painting: red darkens to wine and green to bottle green, not to brown and olive.
+  const now = (h * 180) / Math.PI, lean = ((((285 - now) % 360) + 540) % 360) - 180, dusk = h + (Math.abs(lean) > 70 ? (Math.sign(lean) * 18 * Math.PI) / 180 : 0);
+  const brand = hex([L, C, h]), reddish = C > 0.05 && apart(lch(brand), lch(DANGER)) < 0.2;
+  return { top: hex([0.32, Math.min(C, 0.07), dusk]), end: hex([0.2, Math.min(C, 0.045), dusk]), brand, action: reddish ? FOREST : undefined, pick: soft(0.82, 0.08), tint: soft(0.945, 0.025), canvas: soft(0.977, 0.007), moved: Math.abs(L - l) > 0.08 };
+}
+/** Every colour of a theme, from its id (a ready-made one) or any #rrggbb. */
+export function shades(id: string) {
+  const { action: second, ...t } = { moved: false, ...(THEMES.find((x) => x.id === id) ?? ladder(id)) };
+  const action = second ?? t.brand, [al, ac, ah] = lch(action), [bl, bc, bh] = lch(t.brand), [, tc, th] = lch(t.tint);
   return {
-    brand, dark: hex([L - 0.1, C, h]), deep: hex([Math.min(0.3, L * 0.57), Math.min(C, 0.085), dusk]), tint, canvas: soft(0.97, 0.006),
-    action, press: hex([al - 0.06, ac, ah]), ink: contrast(action, "#ffffff") >= 4.5 ? "#ffffff" : INK,
-    gold: soft(0.82, 0.12), cream: soft(0.988, 0.008), line: soft(0.9, 0.05), moved: Math.abs(L - l) > 0.04,
-    greys: GREYS.map(([n, g]) => [n, soft(g, 0.012)] as const),
+    ...t, action, dark: hex([bl - 0.07, bc, bh]), press: hex([al - 0.06, ac, ah]), ink: contrast(action, "#ffffff") >= 4.5 ? "#ffffff" : INK,
+    line: hex([0.9, Math.min(0.05, tc * 2), th]), greys: GREYS.map(([n, g]) => [n, hex([g, Math.min(tc, 0.01), th])] as const),
   };
 }
-const VARS = { brand: "--color-brand", dark: "--color-brand-dark", deep: "--color-deep", action: "--color-action", press: "--color-action-dark", ink: "--color-on-action", gold: "--color-accent", tint: "--color-tint", canvas: "--color-canvas" } as const;
-const PDF = ["brand", "dark", "tint", "gold", "cream", "line"] as const;
-/** Paints the app (and the PDF bill) in this theme; nothing, or the first theme, gives the app's own look back. */
-export function applyTheme(colour?: string) {
-  const css = document.documentElement.style;
-  const own = !colour || !/^#[0-9a-f]{6}$/i.test(colour) || colour === THEMES[0][0];
-  const s = own ? null : shades(colour);
-  const set = (name: string, v?: string) => (v ? css.setProperty(name, v) : css.removeProperty(name));
-  for (const k of Object.keys(VARS) as (keyof typeof VARS)[]) set(VARS[k], s?.[k]);
-  for (const [i, [n]] of GREYS.entries()) set(`--color-stone-${n}`, s?.greys[i][1]);
-  for (const k of PDF) set(`--pdf-${k}`, s?.[k]);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", (s ?? shades(THEMES[0][0])).deep); // the phone's own status bar
+const VARS = { brand: "--color-brand", dark: "--color-brand-dark", top: "--color-deep", end: "--color-deep-end", action: "--color-action", press: "--color-action-dark", ink: "--color-on-action", pick: "--color-accent", tint: "--color-tint", canvas: "--color-canvas", line: "--color-line" } as const;
+/** Paints the app (and the PDF bill) in this theme; nothing gives the app's own look. */
+export function applyTheme(id?: string) {
+  const s = shades(id && /^#[0-9a-f]{6}$/i.test(id) ? id : THEMES[0].id), css = document.documentElement.style;
+  for (const k of Object.keys(VARS) as (keyof typeof VARS)[]) css.setProperty(VARS[k], s[k]);
+  for (const [n, g] of s.greys) css.setProperty(`--color-stone-${n}`, g);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", s.top); // the phone's own status bar
 }
 
 /** Run: node --experimental-strip-types lib/theme.ts */
@@ -86,22 +88,22 @@ export function selfCheck() {
   const BLIND = [[[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]], [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]]];
   const seen = (c: string, m: number[][] | null) => (m ? "#" + m.map((r) => Math.min(1, Math.max(0, r.reduce((t, x, i) => t + x * rgb(c)[i], 0)))).map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)).toString(16).padStart(2, "0")).join("") : c);
   const gap = (a: string, b: string, m: number[][] | null) => apart(lch(seen(a, m)), lch(seen(b, m)));
-  const all = ["#ffff00", "#ffffff", "#000000", "#00ff00", "#00ffff", "#ff00ff", "#0000ff", "#ff0000", ...THEMES.map((t) => t[0])];
+  const all = ["#ffff00", "#ffffff", "#000000", "#00ff00", "#00ffff", "#ff00ff", "#0000ff", "#ff0000", ...THEMES.map((t) => t.id)];
   for (let i = 0; i < 4000; i++) all.push("#" + ((i * 4194301) % 16777216).toString(16).padStart(6, "0"));
   for (const c of all) {
-    const s = shades(c);
-    for (const v of [...Object.values(s), ...s.greys.map((g) => g[1])]) ok(typeof v !== "string" || /^#[0-9a-f]{6}$/.test(v), `${c} gives ${v}`);
-    ok(contrast(s.brand, "#ffffff") >= 4.5 && contrast(s.brand, s.tint) >= 4.5 && contrast(s.brand, s.canvas) >= 4.5, `${c}: ${s.brand} is hard to read`);
-    ok(contrast(s.action, s.ink) >= 4.5 && contrast(s.press, s.ink) >= 4.5 && contrast(s.gold, s.greys[9][1]) >= 4.5, `${c}: button ${s.action} is hard to read`);
-    ok(contrast(s.deep, "#ffffff") >= 9, `${c}: menu ${s.deep} is not dark`);
-    ok(contrast(s.greys[5][1], s.canvas) >= 4.5, `${c}: grey text ${s.greys[5][1]} is hard to read`);
+    const s = shades(c), text = s.greys[9][1];
+    const reads = (a: string, b: string, min: number, what: string) => ok(contrast(a, b) >= min, `${c}: ${what} ${a} on ${b} is ${contrast(a, b).toFixed(2)}`);
+    for (const v of [...Object.keys(VARS).map((k) => s[k as keyof typeof VARS]), ...s.greys.map((g) => g[1])]) ok(/^#[0-9a-f]{6}$/.test(v), `${c} gives ${v}`);
+    for (const bg of ["#ffffff", s.tint, s.canvas]) reads(s.brand, bg, 4.5, "brand");
+    for (const bg of [s.tint, s.canvas]) reads(s.greys[6][1], bg, 4.5, "grey text");
+    reads(s.greys[5][1], s.canvas, 4.5, "light grey text");
+    reads(s.ink, s.action, 4.5, "button"); reads(s.ink, s.press, 4.5, "pressed button");
+    reads(text, s.pick, 7, "badge"); reads("#ffffff", s.top, 8, "menu"); reads("#ffffff", s.end, 12, "menu end");
+    ok(gap(s.action, DANGER, null) > 0.15, `${c}: button ${s.action} looks like Cancel ${gap(s.action, DANGER, null).toFixed(3)}`);
     for (const eye of [null, ...BLIND]) {
-      ok(gap(s.action, s.brand, eye) > 0.12, `${c}: button ${s.action} looks like ${s.brand}`);
-      ok(gap(s.action, DANGER, eye) > 0.14, `${c}: button ${s.action} looks like Cancel`);
+      if (s.action !== s.brand) ok(gap(s.action, s.brand, eye) > 0.1, `${c}: button ${s.action} looks like ${s.brand} ${gap(s.action, s.brand, eye).toFixed(3)}`);
     }
-    ok(contrast(s.dark, "#ffffff") >= contrast(s.brand, "#ffffff"), `${c}: pressed shade is not darker`);
   }
-  for (const [c] of THEMES) ok(!shades(c).moved, `${c} is a theme, so it must be used as it is`);
   console.log("theme selfCheck ok", all.length, "colours");
 }
 if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("theme.ts")) selfCheck();

@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
-/* Each colour has one job (see lib/theme.ts): deep = menu, brand = picked, tint = soft backgrounds, action = the main button, accent = small highlights. */
-@theme { --color-brand: #b2360f; --color-brand-dark: #8f2a0a; --color-tint: #fbf0ea; --color-canvas: #f6f5f3;
-  --color-deep: #4e151b; --color-action: #34cf8f; --color-action-dark: #04bb7d; --color-on-action: #1c1917; --color-accent: #ffac96; }
+/* Each colour has one job (see lib/theme.ts): deep → deep-end = menu, brand = tappable, action = the main button, accent = soft fill, tint = pale boxes. */
+@theme static { --color-brand: #235347; --color-brand-dark: #0d4035; --color-deep: #163832; --color-deep-end: #051f20; --color-action: #235347; --color-action-dark: #104337;
+  --color-on-action: #ffffff; --color-accent: #8eb69b; --color-tint: #e0f0e3; --color-canvas: #f3f8f4; --color-line: #c8e8ce;
+  --shadow-soft: 0 1px 2px color-mix(in oklab, var(--color-deep) 7%, transparent), 0 14px 30px -20px color-mix(in oklab, var(--color-deep) 45%, transparent); }
 
 html { font-family: var(--font-rupee), var(--font-app), sans-serif; -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: #d6d3d1 transparent; }
 * { scrollbar-width: inherit; }
@@ -14,9 +15,9 @@ html { font-family: var(--font-rupee), var(--font-app), sans-serif; -webkit-tap-
 .rise { animation: rise .35s ease-out both; }
 
 /* A picked item: the circle springs up behind the food, the food lifts, a ring ripples out, the − / + pill slides in. */
-.food-disc { background-image: radial-gradient(circle at 35% 15%, rgb(255 255 255 / .16), transparent 65%); transform: scale(0); transition: transform .28s ease-in; }
+.food-disc { background-image: radial-gradient(circle at 35% 15%, rgb(255 255 255 / .45), transparent 70%); transform: scale(0); transition: transform .28s ease-in; }
 .food-pic { transition: transform .5s cubic-bezier(.34, 1.56, .64, 1); }
-.food-shadow { background: radial-gradient(closest-side, rgb(60 30 10 / .38), transparent); transition: opacity .3s; }
+.food-shadow { background: radial-gradient(closest-side, color-mix(in oklab, var(--color-deep-end) 45%, transparent), transparent); transition: opacity .3s; }
 .food-pill { opacity: 0; transform: translate(-50%, 10px) scale(.6); transition: transform .25s ease-in, opacity .2s; }
 .food[data-on] .food-disc { transform: none; transition: transform .55s cubic-bezier(.34, 1.56, .64, 1); }
 .food[data-on] .food-pic { transform: translateY(-4%) scale(.87); }
@@ -28,17 +29,25 @@ html { font-family: var(--font-rupee), var(--font-app), sans-serif; -webkit-tap-
 @media (prefers-reduced-motion: reduce) { .food *, .pop, .rise { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
 
 @layer components {
+  /* The dark frame: light falls on it from the top corner. */
+  .frame { @apply text-white; background: radial-gradient(130% 22rem at 15% 0%, color-mix(in oklab, var(--color-deep) var(--glow, 78%), var(--color-accent)), transparent), linear-gradient(175deg, var(--color-deep), var(--color-deep-end)); }
+  /* Side menu: the open page's tab is cut from the page itself and flows into it. */
+  .tab { @apply relative ml-2.5 py-2.5 flex flex-col items-center gap-1 rounded-l-2xl text-sm font-medium text-white/80 transition-colors hover:text-white; }
+  .tab[aria-current] { @apply bg-canvas text-brand font-semibold; }
+  .tab[aria-current]::before, .tab[aria-current]::after { content: ""; position: absolute; right: 0; width: 1rem; height: 1rem; background: radial-gradient(circle at 0 0, transparent 1rem, var(--color-canvas) 1.03rem); }
+  .tab[aria-current]::before { bottom: 100%; }
+  .tab[aria-current]::after { top: 100%; transform: scaleY(-1); }
   .btn { @apply min-h-13 px-4 rounded-xl text-base font-semibold border border-stone-300 bg-white active:scale-95 transition disabled:opacity-40; }
-  .btn-primary { @apply bg-action border-action text-on-action hover:bg-action-dark; }
+  .btn-primary { @apply bg-action border-action text-on-action hover:bg-action-dark; box-shadow: 0 10px 20px -12px var(--color-action); }
   .btn-danger { @apply bg-red-600 border-red-600 text-white; }
-  .card { @apply bg-white rounded-2xl border border-stone-200; }
+  .card { @apply bg-white rounded-2xl border border-stone-200/60 shadow-soft; }
   .seg { @apply flex gap-1 p-1 rounded-xl bg-stone-200/80; }
   .seg > button { @apply flex-1 min-h-11 px-1 inline-flex items-center justify-center gap-2 rounded-lg font-semibold text-stone-600 leading-tight transition active:scale-95; }
   .seg > button[aria-pressed="true"] { @apply bg-white text-brand shadow-sm; }
   .chip { @apply shrink-0 inline-flex items-center gap-1.5 min-h-12 px-5 rounded-full border border-stone-200 bg-white font-medium text-stone-700 active:scale-95 transition whitespace-nowrap; }
   .chip[aria-pressed="true"] { @apply bg-brand border-brand text-white; }
   /* Menu sections: the food pops out over the card's top edge on phones, sits at its left on wider screens. */
-  .cat { @apply flex-1 min-w-[5.1rem] md:min-w-max flex flex-col md:flex-row items-center md:gap-2 px-1 pb-2 md:p-1.5 md:pr-3 md:py-2 rounded-2xl border border-stone-200 bg-white text-center md:text-left transition active:scale-95; }
+  .cat { @apply flex-1 min-w-[5.1rem] md:min-w-max flex flex-col md:flex-row items-center md:gap-2 px-1 pb-2 md:p-1.5 md:pr-3 md:py-2 rounded-2xl border border-stone-200/60 shadow-soft bg-white text-center md:text-left transition active:scale-95; }
   .cat-pic { @apply w-16 md:w-13 -mt-4 md:mt-0 shrink-0 transition-transform duration-300; }
   .cat-n { @apply text-stone-500; }
   .cat[aria-pressed="true"] { @apply border-brand text-white; background: var(--color-brand); }

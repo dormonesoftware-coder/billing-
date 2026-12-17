@@ -81,10 +81,10 @@ function Preview({ colour, on }: { colour: string; on: boolean }) {
   const s = shades(colour);
   return (
     <span className="relative flex h-16 rounded-xl overflow-hidden border border-stone-200" style={{ background: s.canvas }} aria-hidden>
-      <span className="w-1/4 flex flex-col items-center gap-1 pt-2" style={{ background: s.deep }}><i className="size-2.5 rounded bg-white" /><i className="size-2.5 rounded bg-white/35" /><i className="size-2.5 rounded bg-white/35" /></span>
+      <span className="w-1/4 flex flex-col items-center gap-1 pt-2" style={{ background: `linear-gradient(${s.top}, ${s.end})` }}><i className="size-2.5 rounded bg-white" /><i className="size-2.5 rounded bg-white/35" /><i className="size-2.5 rounded bg-white/35" /></span>
       <span className="flex-1 flex flex-col gap-1.5 p-1.5">
         <span className="flex gap-1"><i className="h-3 flex-1 rounded" style={{ background: s.brand }} /><i className="h-3 flex-1 rounded bg-white" /></span>
-        <i className="flex-1 rounded" style={{ background: s.line }} />
+        <i className="flex-1 rounded" style={{ background: s.pick }} />
         <i className="h-3.5 rounded" style={{ background: s.action }} />
       </span>
       {on && <span className="absolute inset-0 m-auto size-8 rounded-full bg-white shadow-md grid place-items-center text-stone-900"><Check className="size-5" strokeWidth={3} /></span>}
@@ -95,16 +95,16 @@ function Preview({ colour, on }: { colour: string; on: boolean }) {
 /** The app's colour: ready-made ones, or any of the 16.7 million. Seen at once, saved a moment later. */
 function ThemeCard() {
   const { lang, t } = useLang();
-  const saved = usePrefs().theme ?? THEMES[0][0], why = useWhy();
+  const saved = usePrefs().theme ?? THEMES[0].id, why = useWhy();
   const [trying, setTrying] = useState<string | null>(null); // picked, not saved yet
   const [err, setErr] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const now = trying ?? saved, own = !THEMES.some(([c]) => c === now);
+  const now = trying ?? saved, own = !THEMES.some((x) => x.id === now);
   function pick(c: string, wait = 0) {
     setTrying(c); setErr(""); applyTheme(c);
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
-      const e = await savePrefs({ theme: c === THEMES[0][0] ? undefined : c });
+      const e = await savePrefs({ theme: c === THEMES[0].id ? undefined : c });
       setTrying((x) => (x === c ? null : x));
       if (e) setErr(why(e));
     }, wait);
@@ -112,12 +112,12 @@ function ThemeCard() {
   return (
     <section className="card p-4 space-y-4">
       <div><h2 className="text-lg font-semibold">{t("theme")}</h2><p className="text-stone-600">{t("themeNote")}</p></div>
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2" role="group" aria-label={t("theme")}>
-        {THEMES.map(([c, en, mr]) => (
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" role="group" aria-label={t("theme")}>
+        {THEMES.map(({ id: c, en, mr }) => (
           <button key={c} type="button" aria-pressed={now === c} onClick={() => pick(c)}
-            className={`rounded-2xl border p-2 text-sm font-medium transition active:scale-95 ${now === c ? "border-brand ring-1 ring-brand" : "border-stone-200"}`}>
+            className={`rounded-2xl border p-2 flex flex-col text-sm font-medium transition active:scale-95 ${now === c ? "border-brand ring-1 ring-brand" : "border-stone-200"}`}>
             <Preview colour={c} on={now === c} />
-            <span className="block pt-1.5 truncate leading-normal">{lang === "mr" ? mr : en}</span>
+            <span className="block pt-1.5 text-balance leading-tight">{lang === "mr" ? mr : en}</span>
           </button>
         ))}
       </div>
@@ -126,7 +126,7 @@ function ThemeCard() {
         {own ? <span className="w-24 shrink-0"><Preview colour={now} on /></span>
           : <span className="size-12 shrink-0 rounded-xl grid place-items-center text-white" style={{ background: "conic-gradient(from 90deg, #e5484d, #d9a400, #3fa34d, #0aa5a5, #3b6fe0, #9a4fd8, #e5484d)" }}><Palette className="size-6" aria-hidden /></span>}
         <span className="leading-tight"><b className="block font-semibold">{t("anyColour")}</b><span className="text-sm text-stone-600">{t("anyColourNote")}</span></span>
-        <input type="color" className="absolute inset-0 size-full opacity-0 cursor-pointer" aria-label={t("anyColour")} value={now} onChange={(e) => pick(e.target.value, 700)} />
+        <input type="color" className="absolute inset-0 size-full opacity-0 cursor-pointer" aria-label={t("anyColour")} value={own ? now : shades(now).brand} onChange={(e) => pick(e.target.value, 700)} />
       </label>
       {own && shades(now).moved && <p className="text-sm text-stone-600">{t("themeMoved")}</p>}
       {err && <Alert kind="error">{err}</Alert>}
@@ -226,9 +226,9 @@ function GstSwitch({ onNeedGstin }: { onNeedGstin: () => void }) {
       <h2 className="text-lg font-semibold">{t("gstOnBills")}</h2>
       <div className="flex gap-2" role="group" aria-label={t("gstOnBills")}>
         <button className={`${btn} ${shown ? "bg-brand border-brand text-white" : "bg-white"}`} aria-pressed={shown} onClick={() => flip(true)}>{t("gstOn")}</button>
-        <button className={`${btn} ${!shown ? "bg-neutral-700 border-neutral-700 text-white" : "bg-white"}`} aria-pressed={!shown} onClick={() => flip(false)}>{t("gstOff")}</button>
+        <button className={`${btn} ${!shown ? "bg-stone-700 border-stone-700 text-white" : "bg-white"}`} aria-pressed={!shown} onClick={() => flip(false)}>{t("gstOff")}</button>
       </div>
-      <p className="text-neutral-600">{canOn ? t(on ? "gstOnNote" : "gstOffNote") : t("gstNeedsGstin")}</p>
+      <p className="text-stone-600">{canOn ? t(on ? "gstOnNote" : "gstOffNote") : t("gstNeedsGstin")}</p>
       {err && <p role="alert" className="bg-red-100 border-2 border-red-300 rounded-xl p-2">{err}</p>}
     </section>
   );

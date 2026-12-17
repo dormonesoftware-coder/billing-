@@ -74,7 +74,7 @@ export default function Report() {
   return (
     <div id="report" className="py-3 px-[max(0.75rem,calc(50%-23.25rem))] overflow-y-auto space-y-4 w-full">
       <div className="card p-3"><PeriodPicker p={p} range /></div>
-      {state === "loading" && <p className="text-neutral-500">{t("loading")}</p>}
+      {state === "loading" && <p className="text-stone-500">{t("loading")}</p>}
       {state === "offline" && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
       {r.pending > 0 && <p className="alert bg-yellow-50 border-yellow-300">{r.pending} {t("pendingIncluded")}</p>}
       <div className="card p-5">
@@ -127,12 +127,12 @@ export default function Report() {
       {periods.length > 1 && (
         <section className="card p-4 space-y-2">
           <h2 className="text-lg font-bold">{t(unit === "month" ? "byMonth" : "byDay")}</h2>
-          <p className="text-sm text-neutral-500">{t("tapToOpen")}</p>
+          <p className="text-sm text-stone-500">{t("tapToOpen")}</p>
           {periods.map((p) => (
             <button key={p.period} onClick={() => open(p.period)} className="block w-full text-left rounded-xl p-2 hover:bg-tint active:bg-tint">
               <div className="flex justify-between gap-2">
                 <span className="font-semibold">{label(p.period)}</span>
-                <span className="whitespace-nowrap"><span className="text-neutral-500">{p.bills} {t("bills")}</span> · <b>₹{p.total}</b></span>
+                <span className="whitespace-nowrap"><span className="text-stone-500">{p.bills} {t("bills")}</span> · <b>₹{p.total}</b></span>
               </div>
               <div className="h-2.5 rounded-full bg-tint mt-1"><div className="h-2.5 rounded-full bg-brand" style={{ width: `${(p.total / Math.max(...periods.map((x) => x.total), 1)) * 100}%` }} /></div>
             </button>
@@ -140,7 +140,7 @@ export default function Report() {
         </section>
       )}
       {state !== "loading" && <MostSold items={r.items.slice(0, 10)} />}
-      <p className="text-sm text-neutral-500">{t("reportNote")}</p>
+      <p className="text-sm text-stone-500">{t("reportNote")}</p>
     </div>
   );
 }
@@ -158,7 +158,7 @@ function MostSold({ items }: { items: ItemSale[] }) {
             <li key={i.name + i.unit}>
               <div className="flex justify-between gap-2">
                 <span className="font-semibold">{`${n + 1}.`} {nameIn(lang, { name_en: i.name, name_mr: i.name_mr })}</span>
-                <span className="whitespace-nowrap"><span className="text-neutral-500">{i.unit === "250g" ? qtyLabel("250g", i.qty) : `× ${i.qty}`}</span> · <b>₹{i.amount}</b></span>
+                <span className="whitespace-nowrap"><span className="text-stone-500">{i.unit === "250g" ? qtyLabel("250g", i.qty) : `× ${i.qty}`}</span> · <b>₹{i.amount}</b></span>
               </div>
               <div className="h-2.5 rounded-full bg-tint mt-1"><div className="h-2.5 rounded-full bg-brand" style={{ width: `${(i.amount / top) * 100}%` }} /></div>
             </li>
