@@ -381,7 +381,7 @@ function ItemSheet({ item, onClose, onDone }: { item: ExpenseItem; onClose: () =
   }
   const check = (k: "ask" | "active", label: Key) => (
     <label className="flex items-center gap-3 min-h-14 rounded-xl border border-stone-300 px-3 text-lg font-semibold">
-      <input type="checkbox" className="size-7 accent-green-700" checked={r[k]} onChange={(e) => setR({ ...r, [k]: e.target.checked })} />{t(label)}
+      <input type="checkbox" className="size-7 accent-brand" checked={r[k]} onChange={(e) => setR({ ...r, [k]: e.target.checked })} />{t(label)}
     </label>
   );
   return (

@@ -1,4 +1,5 @@
 "use client";
+import { Check, Palette } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { GSTIN_RE, type Shop } from "@/lib/bill";
@@ -6,6 +7,7 @@ import { SHOP, saveShop, supabase } from "@/lib/db";
 import { useLang, type Key } from "@/lib/i18n";
 import { useInstall } from "@/lib/install";
 import { savePrefs, usePrefs } from "@/lib/prefs";
+import { THEMES, applyTheme, shades } from "@/lib/theme";
 import { Alert, Field, PasswordInput, resetLink } from "../login";
 import { PrinterCard } from "../printer";
 import { LINKS } from "../ui";
@@ -22,6 +24,7 @@ export default function Settings() {
     <div className="flex-1 py-4 px-[max(0.75rem,calc(50%-23.25rem))] overflow-y-auto space-y-4 w-full">
       <h1 className="text-xl font-semibold">{t("navSettings")}</h1>
       <NamesCard key={lang} />
+      <ThemeCard />
       <TopSwitch />
       <PasswordCard />
       <PrinterCard />
@@ -70,6 +73,47 @@ function NamesCard() {
       {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
       <button className="btn btn-primary w-full sm:w-auto sm:px-10" disabled={busy}>{t("save")}</button>
     </form>
+  );
+}
+
+/** The app's colour: ready-made ones, or any of the 16.7 million. Seen at once, saved a moment later. */
+function ThemeCard() {
+  const { lang, t } = useLang();
+  const saved = usePrefs().theme ?? THEMES[0][0], why = useWhy();
+  const [trying, setTrying] = useState<string | null>(null); // picked, not saved yet
+  const [err, setErr] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const now = trying ?? saved, own = !THEMES.some(([c]) => c === now);
+  function pick(c: string, wait = 0) {
+    setTrying(c); setErr(""); applyTheme(c);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
+      const e = await savePrefs({ theme: c === THEMES[0][0] ? undefined : c });
+      setTrying((x) => (x === c ? null : x));
+      if (e) setErr(why(e));
+    }, wait);
+  }
+  return (
+    <section className="card p-4 space-y-4">
+      <div><h2 className="text-lg font-semibold">{t("theme")}</h2><p className="text-stone-600">{t("themeNote")}</p></div>
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2" role="group" aria-label={t("theme")}>
+        {THEMES.map(([c, en, mr]) => (
+          <button key={c} type="button" aria-pressed={now === c} onClick={() => pick(c)}
+            className={`rounded-2xl border p-2 text-sm font-medium transition active:scale-95 ${now === c ? "border-brand ring-1 ring-brand" : "border-stone-200"}`}>
+            <span className="h-12 rounded-xl grid place-items-center text-white" style={{ background: c }}>{now === c && <Check className="size-6" strokeWidth={3} aria-hidden />}</span>
+            <span className="block pt-1.5 truncate leading-normal">{lang === "mr" ? mr : en}</span>
+          </button>
+        ))}
+      </div>
+      {/* The browser's own colour palette opens from anywhere on this row. */}
+      <label className={`relative flex items-center gap-3 rounded-2xl border p-2 pr-4 cursor-pointer ${own ? "border-brand ring-1 ring-brand" : "border-stone-200"}`}>
+        <span className="size-12 shrink-0 rounded-xl grid place-items-center text-white" style={{ background: own ? shades(now).brand : "conic-gradient(from 90deg, #e5484d, #d9a400, #3fa34d, #0aa5a5, #3b6fe0, #9a4fd8, #e5484d)" }}>{own ? <Check className="size-6" strokeWidth={3} aria-hidden /> : <Palette className="size-6" aria-hidden />}</span>
+        <span className="leading-tight"><b className="block font-semibold">{t("anyColour")}</b><span className="text-sm text-stone-600">{t("anyColourNote")}</span></span>
+        <input type="color" className="absolute inset-0 size-full opacity-0 cursor-pointer" aria-label={t("anyColour")} value={now} onChange={(e) => pick(e.target.value, 700)} />
+      </label>
+      {own && shades(now).moved && <p className="text-sm text-stone-600">{t("themeMoved")}</p>}
+      {err && <Alert kind="error">{err}</Alert>}
+    </section>
   );
 }
 

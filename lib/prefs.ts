@@ -2,17 +2,19 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "./db";
 import type { Key, Lang } from "./i18n";
+import { applyTheme } from "./theme";
 
 /** The owner's own choices. Kept with their login (Supabase user_metadata), so every device signed in to it follows; cached here for a quick, offline start. */
-export type Prefs = { names?: Partial<Record<Lang, Partial<Record<Key, string>>>>; hideTop?: boolean };
+export type Prefs = { names?: Partial<Record<Lang, Partial<Record<Key, string>>>>; hideTop?: boolean; theme?: string };
 const KEY = "prefs", NONE: Prefs = {};
 let now: Prefs | null = null;
 const listeners = new Set<() => void>();
 const read = () => (now ??= JSON.parse(localStorage.getItem(KEY) ?? "{}") as Prefs);
 function keep(p: Prefs) {
   if (JSON.stringify(p) === JSON.stringify(read())) return;
-  now = p; localStorage.setItem(KEY, JSON.stringify(p)); listeners.forEach((f) => f());
+  now = p; localStorage.setItem(KEY, JSON.stringify(p)); applyTheme(p.theme); listeners.forEach((f) => f());
 }
+if (typeof document !== "undefined") applyTheme(read().theme); // before the first screen shows, sign-in page included
 export const usePrefs = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, read, () => NONE);
 
 export async function loadPrefs() {
@@ -23,6 +25,6 @@ export async function loadPrefs() {
 export async function savePrefs(change: Prefs): Promise<string | undefined> {
   const p = { ...read(), ...change };
   const { error } = await supabase.auth.updateUser({ data: { app_prefs: p } });
-  if (!error) keep(p);
+  if (!error) keep(p); else applyTheme(read().theme); // a colour being tried out goes back
   return error?.message;
 }

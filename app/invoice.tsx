@@ -8,7 +8,8 @@ import { nameIn, useLang } from "@/lib/i18n";
 import { docTitle } from "./ui";
 
 // Fixed colours (not Tailwind classes): the bill is turned into an image, so it must look the same everywhere.
-const C = { saffron: "#c2410c", maroon: "#7f1d1d", gold: "#fbbf24", cream: "#fffbeb", stripe: "#fef3c7", ink: "#292524", soft: "#78716c", line: "#fde68a" };
+// A theme chosen in Settings sets the variables; without one the bill keeps its saffron look.
+const C = { saffron: "var(--pdf-brand, #c2410c)", maroon: "var(--pdf-dark, #7f1d1d)", gold: "var(--pdf-gold, #fbbf24)", cream: "var(--pdf-cream, #fffbeb)", stripe: "var(--pdf-tint, #fef3c7)", ink: "#292524", soft: "#78716c", line: "var(--pdf-line, #fde68a)" };
 const cell = { padding: "8px 10px" } as const;
 const right = { ...cell, textAlign: "right" } as const;
 
@@ -150,7 +151,7 @@ export function PdfButton({ bill, className = "btn" }: { bill: Bill; className?:
     try {
       const [{ toCanvas }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
       await document.fonts.ready;
-      const canvas = await toCanvas(ref.current!, { pixelRatio: 2, backgroundColor: C.cream });
+      const canvas = await toCanvas(ref.current!, { pixelRatio: 2, backgroundColor: "#fff" });
       const w = 148; // A5 width in mm; the page is as long as the bill
       const h = (w * canvas.height) / canvas.width;
       const pdf = new jsPDF({ unit: "mm", format: [w, h], orientation: h >= w ? "portrait" : "landscape" });

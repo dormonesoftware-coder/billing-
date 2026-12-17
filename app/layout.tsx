@@ -19,7 +19,7 @@ export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" 
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${font.variable} ${rupee.variable} ${noto.variable} h-dvh antialiased`}>
+    <html lang="en" suppressHydrationWarning /* theme colours are set on it before React starts */ className={`${font.variable} ${rupee.variable} ${noto.variable} h-dvh antialiased`}>
       <body className="h-dvh flex flex-col overflow-hidden bg-canvas text-stone-900">
         <Shell>{children}</Shell>
       </body>

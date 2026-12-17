@@ -221,7 +221,7 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
           </div>
         </div>
         <label className="flex items-center gap-3 min-h-14 rounded-xl border-2 px-3 text-lg font-semibold">
-          <input type="checkbox" className="w-7 h-7 accent-green-700" checked={r.active} onChange={(e) => set({ active: e.target.checked })} />
+          <input type="checkbox" className="w-7 h-7 accent-brand" checked={r.active} onChange={(e) => set({ active: e.target.checked })} />
           {t("showOnBilling")}
         </label>
         <label className="block"><span className="font-bold">{t("order")}</span>
