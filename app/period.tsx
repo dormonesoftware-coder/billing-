@@ -53,14 +53,14 @@ export function PeriodPicker({ p, range = false }: { p: ReturnType<typeof usePer
     <div className="space-y-2">
       <div className="flex gap-1.5 items-center">
         <span className={`relative ${p.mode === "range" ? "flex-1" : "w-27 sm:w-36"} shrink-0`}>
-          <select className="inp appearance-none pl-3 pr-8 font-bold text-[#a3330f] bg-orange-50 border-orange-300 cursor-pointer" aria-label={t("period")} value={p.mode} onChange={(e) => p.setMode(e.target.value as Mode)}>
+          <select className="inp appearance-none pl-3 pr-8 font-bold text-brand bg-tint border-brand/25 cursor-pointer" aria-label={t("period")} value={p.mode} onChange={(e) => p.setMode(e.target.value as Mode)}>
             {(["day", "week", "month", "year", ...(range ? ["range"] : [])] as Mode[]).map((m) => <option key={m} value={m}>{t(NAME[m])}</option>)}
           </select>
-          <svg viewBox="0 0 24 24" className="size-5 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#a3330f]" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+          <svg viewBox="0 0 24 24" className="size-5 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-brand" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
         </span>
         {p.mode !== "range" && <>
           <button className="round w-11" aria-label={t("prevPeriod")} onClick={() => p.go(shift(p.value, -p.step))}>‹</button>
-          <label className="relative flex-1 min-w-0 h-12 rounded-xl border border-stone-300 bg-white grid place-items-center px-1 text-center font-bold leading-tight focus-within:ring-2 focus-within:ring-orange-300">
+          <label className="relative flex-1 min-w-0 h-12 rounded-xl border border-stone-300 bg-white grid place-items-center px-1 text-center font-bold leading-tight focus-within:ring-2 focus-within:ring-brand/25">
             <span aria-hidden>{p.mode === "day" && p.value === p.today ? `${t("today")}, ${periodLabel(p.value, lang).split(", ").pop()}` : p.mode === "week" ? weekLabel(p.a, p.b, lang) : periodLabel(p.value, lang)}</span>
             {p.mode === "year"
               ? <select className={cover} aria-label={t("modeYear")} value={p.value} onChange={(e) => p.go(e.target.value)}>{(years.includes(p.value) ? years : [...years, p.value]).map((y) => <option key={y}>{y}</option>)}</select>

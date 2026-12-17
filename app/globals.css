@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
-html { -webkit-tap-highlight-color: transparent; }
+/* One brand colour on a quiet neutral page; everything else is white, grey or a food picture. */
+@theme { --color-brand: #b2360f; --color-brand-dark: #8f2a0a; --color-tint: #fbf0ea; --color-canvas: #f6f5f3; }
+
+html { -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: #d6d3d1 transparent; }
+* { scrollbar-width: inherit; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0 } 70% { transform: scale(1.1) } 100% { transform: scale(1); opacity: 1 } }
@@ -23,24 +27,25 @@ html { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) { .food *, .pop, .rise { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
 
 @layer components {
-  /* Flat theme: brick-red side menu, white cards on warm grey, dark chips. */
-  .btn { @apply min-h-14 px-4 rounded-xl text-lg font-bold border border-stone-300 bg-white active:scale-95 transition disabled:opacity-40; }
-  .btn-primary { @apply bg-orange-700 border-orange-700 text-white hover:bg-orange-800; }
+  .btn { @apply min-h-13 px-4 rounded-xl text-base font-semibold border border-stone-300 bg-white active:scale-95 transition disabled:opacity-40; }
+  .btn-primary { @apply bg-brand border-brand text-white hover:bg-brand-dark; }
   .btn-danger { @apply bg-red-600 border-red-600 text-white; }
-  .card { @apply bg-white rounded-xl border border-stone-200; }
+  .card { @apply bg-white rounded-2xl border border-stone-200; }
   .seg { @apply flex gap-1 p-1 rounded-xl bg-stone-200/80; }
-  .seg > button { @apply flex-1 min-h-11 px-1 rounded-lg font-bold text-stone-600 leading-tight transition active:scale-95; }
-  .seg > button[aria-pressed="true"] { @apply bg-white text-stone-900 shadow-sm; }
-  .chip { @apply shrink-0 inline-flex items-center gap-1.5 min-h-11 px-5 rounded-full border border-stone-300 bg-white font-semibold text-stone-800 active:scale-95 transition whitespace-nowrap; }
-  .chip[aria-pressed="true"] { @apply bg-[#a3330f] border-[#a3330f] text-white shadow-md; }
+  .seg > button { @apply flex-1 min-h-11 px-1 inline-flex items-center justify-center gap-2 rounded-lg font-semibold text-stone-600 leading-tight transition active:scale-95; }
+  .seg > button[aria-pressed="true"] { @apply bg-white text-brand shadow-sm; }
+  .chip { @apply shrink-0 inline-flex items-center gap-1.5 min-h-12 px-5 rounded-full border border-stone-200 bg-white font-medium text-stone-700 active:scale-95 transition whitespace-nowrap; }
+  .chip[aria-pressed="true"] { @apply bg-brand border-brand text-white; }
   .round { @apply inline-flex items-center justify-center size-12 shrink-0 rounded-xl border border-stone-300 bg-white text-stone-800 text-2xl font-bold active:scale-90 transition disabled:opacity-30; }
-  .label { @apply text-xs font-bold uppercase tracking-wider text-stone-500; }
+  .label { @apply text-sm font-medium text-stone-500; }
   .alert { @apply rounded-xl p-3 border; }
-  .inp { @apply min-h-12 px-4 rounded-xl border border-stone-300 bg-white text-lg w-full focus:outline-none focus:border-orange-700 focus:ring-2 focus:ring-orange-200; }
+  .inp { @apply min-h-12 px-4 rounded-xl border border-stone-300 bg-white text-base w-full focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25; }
 }
 
+input[type="search"].inp { padding-left: 2.9rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.8-3.8'/%3E%3C/svg%3E") 1rem center / 1.2rem no-repeat; }
+
 /* Receipt only exists for printing. 58 mm roll; for 80 mm change size to 80mm and width to 72mm. */
-#receipt { display: none; }
+#receipt { display: none; font-family: var(--font-noto); }
 @media print {
   @page { size: 58mm auto; margin: 0; }
   body * { visibility: hidden; }

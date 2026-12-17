@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Banknote, Check, Eye, EyeOff, IndianRupee, MessageCircle, Pencil, Printer, ReceiptText, ShoppingBag, Smartphone, Split, Trash2, Utensils, X } from "lucide-react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { EDIT_KEY, Food, Modal, SectionIcon, Receipt, UpiQr, toneOf, useSections, whatsappLink } from "./ui";
+import { EDIT_KEY, Food, Modal, SectionIcon, Receipt, UpiQr, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 import { usePrint } from "./printer";
 
@@ -152,34 +153,33 @@ export default function Billing() {
   /** One item: just the food, its name and price. In the bill, a circle springs up behind it with the amount and a − / + pill. */
   const tile = (p: Product) => {
     const n = inCart.get(p.id);
-    const tone = toneOf(p.category);
     const weight = p.unit === "250g";
     const name = nameIn(lang, p);
     const amount = cart.reduce((s, l) => s + (l.product_id === p.id ? l.amount : 0), 0);
     return (
       <div key={p.id} className="food relative" data-on={n !== undefined || undefined}>
         <button {...hold(p, () => tap(p))} style={{ WebkitTouchCallout: "none" }}
-          className="w-full h-full select-none rounded-3xl pb-1 text-center flex flex-col items-center focus-visible:outline-3 focus-visible:outline-orange-700">
+          className="w-full h-full select-none rounded-3xl pb-1 text-center flex flex-col items-center focus-visible:outline-3 focus-visible:outline-brand">
           <span className="relative block w-full max-w-48 aspect-square">
-            <span className={`food-disc absolute inset-0 rounded-full ${tone.on}`} />
-            {n !== undefined && <span key={n} className={`food-ring absolute inset-0 rounded-full border-2 ${tone.ink}`} />}
+            <span className={`food-disc absolute inset-0 rounded-full bg-brand`} />
+            {n !== undefined && <span key={n} className={`food-ring absolute inset-0 rounded-full border-2 text-brand`} />}
             <span className="food-pic absolute inset-0 grid place-items-center">
               <span className="food-shadow absolute inset-x-[12%] bottom-[12%] h-[13%]" />
               <Food id={p.id} className="relative w-[94%]" />
             </span>
           </span>
-          <span className={`mt-3 text-[1.0625rem] font-semibold leading-tight transition-colors duration-300 ${n ? tone.ink : ""}`}>{name}</span>
+          <span className={`mt-3 text-[1.0625rem] font-semibold leading-tight transition-colors duration-300 ${n ? "text-brand" : ""}`}>{name}</span>
           <span className="text-sm leading-snug text-stone-600">{nameIn(other, p)}</span>
           <span className="mt-0.5 whitespace-nowrap"><b className="text-lg">₹{p.price}</b><span className="text-sm text-stone-600"> / {t(p.unit)}</span></span>
         </button>
         {/* Same box as the picture, lying over it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto max-w-48 aspect-square">
-          {n !== undefined && <span key={n} className={`pop absolute top-0 right-0 min-w-9 h-9 px-2.5 rounded-full grid place-items-center bg-white shadow-md font-bold whitespace-nowrap ${tone.ink}`}>{weight ? qtyLabel("250g", n) : `×${n}`}</span>}
+          {n !== undefined && <span key={n} className={`pop absolute top-0 right-0 min-w-9 h-9 px-2.5 rounded-full grid place-items-center bg-white shadow-md font-bold whitespace-nowrap text-brand`}>{weight ? qtyLabel("250g", n) : `×${n}`}</span>}
           <div className="food-pill absolute -bottom-2 left-1/2 flex items-center h-11 rounded-full bg-white shadow-lg" inert={n === undefined}>
-            <button type="button" className={`pointer-events-auto size-11 shrink-0 rounded-full text-2xl leading-none font-bold active:scale-90 transition ${tone.ink}`}
+            <button type="button" className={`pointer-events-auto size-11 shrink-0 rounded-full text-2xl leading-none font-bold active:scale-90 transition text-brand`}
               aria-label={`${name}: ${n && n > (weight ? 50 : 1) ? t("less") : t("remove")}`} onClick={() => less(p)}>−</button>
             <span className="min-w-12 px-0.5 text-center font-bold tabular-nums" aria-hidden>{n ? `₹${amount}` : ""}</span>
-            <button type="button" className={`pointer-events-auto size-11 shrink-0 rounded-full text-2xl leading-none font-bold text-white active:scale-90 transition ${tone.on}`}
+            <button type="button" className={`pointer-events-auto size-11 shrink-0 rounded-full text-2xl leading-none font-bold text-white active:scale-90 transition bg-brand`}
               aria-label={`${name}: ${t("more")}`} onClick={() => setItemQty(p, (n ?? 0) + (weight ? 50 : 1))}>+</button>
           </div>
         </div>
@@ -191,21 +191,21 @@ export default function Billing() {
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-0">
       {/* Items: one long list; the section buttons stay on top and follow the scroll. */}
-      <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] overflow-y-auto px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
+      <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] overflow-y-auto overflow-x-hidden px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
         <div className="xl:hidden pt-3"><TodayStrip {...today} /></div>
-        <div ref={bar} className="sticky top-0 z-[2] bg-[#F8ECD9] pt-3 md:pt-5 pb-3 space-y-3">
+        <div ref={bar} className="sticky top-0 z-[2] bg-canvas pt-3 md:pt-4 pb-3 space-y-3 md:space-y-4">
           <div className="flex gap-3 items-center">
             <form className="flex-1 min-w-48" role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) tap(found[0]); }}>
-              <input ref={search} className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
+              <input ref={search} className="inp" type="search" placeholder={`${t("search")}`} aria-label={t("search")} value={query}
                 onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
             </form>
-            <div className="hidden xl:block"><TodayStrip {...today} wide /></div>
+            <div className="hidden xl:block"><TodayStrip {...today} /></div>
           </div>
           {!query && groups.length > 1 && (
             <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0" role="group" aria-label={t("section")}>
               {groups.map(([id, label]) => (
-                <button key={id} id={`chip-${id}`} type="button" className="chip pl-2" aria-pressed={shown === id} onClick={() => jump(id)}>
-                  <span className={`size-8 rounded-full grid place-items-center ${shown === id ? "bg-white/20" : id === "top" ? "bg-yellow-100 text-yellow-700" : toneOf(id).icon}`}><SectionIcon id={id} /></span>{label}
+                <button key={id} id={`chip-${id}`} type="button" className="chip pl-2 pr-5" aria-pressed={shown === id} onClick={() => jump(id)}>
+                  <span className={`size-9 rounded-full grid place-items-center transition ${shown === id ? "bg-white text-brand" : "bg-tint text-brand"}`}><SectionIcon id={id} /></span>{label}
                 </button>
               ))}
             </div>
@@ -216,9 +216,7 @@ export default function Billing() {
           {/* The last section fills the screen below the sticky bar (about 7.75rem), so even a short one can reach the top. */}
           {groups.map(([id, label, items], n) => (
             <div key={id} id={`sec-${id}`} className={!query && n > 0 && n === groups.length - 1 ? "min-h-[calc(100cqh-7.75rem)]" : ""}>
-              <h2 className="flex items-center gap-2 text-lg font-bold mb-2 text-stone-800">
-                <span className={`size-8 rounded-lg grid place-items-center ${id === "top" ? "bg-yellow-100 text-yellow-700" : toneOf(id).icon}`}><SectionIcon id={id} /></span>{label}
-              </h2>
+              <h2 className="flex items-baseline gap-2 text-xl font-semibold mb-2">{label}<span className="text-sm font-normal text-stone-500">{items.length} {t("itemsN")}</span></h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-x-3 gap-y-3 md:gap-y-5">{items.map(tile)}</div>
             </div>
           ))}
@@ -230,50 +228,50 @@ export default function Billing() {
       {undo && undo.after === cart && !showCart && (
         <div role="status" className="rise fixed inset-x-3 md:left-40 lg:right-auto bottom-[calc(9.5rem+env(safe-area-inset-bottom))] md:bottom-24 lg:bottom-4 z-[5] flex items-center gap-3 rounded-xl bg-white border border-stone-300 px-4 py-1 shadow-lg">
           <span className="text-lg">{nameIn(lang, undo.p)} {t("removed")}</span>
-          <button className="ml-auto min-h-11 px-3 text-lg font-bold text-orange-700 underline underline-offset-4" onClick={() => { setCart(undo.before); setUndo(null); }}>{t("undo")}</button>
+          <button className="ml-auto min-h-11 px-3 text-lg font-bold text-brand underline underline-offset-4" onClick={() => { setCart(undo.before); setUndo(null); }}>{t("undo")}</button>
         </div>
       )}
 
       {/* Phones and small tablets: bar with the running total; tapping it opens the bill. */}
       {cart.length > 0 && !showCart && (
         <button onClick={() => setShowCart(true)}
-          className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-3 rounded-xl bg-orange-700 text-white px-4 py-3 shadow-xl active:scale-[0.98] transition">
-          <span className="text-lg">{count} {t("itemsN")}</span>
-          <span className="text-2xl font-bold">₹{total}</span>
-          <span className="ml-auto text-lg font-bold">{t("viewBill")} →</span>
+          className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-3 rounded-2xl bg-brand text-white px-5 py-3.5 shadow-xl active:scale-[0.98] transition">
+          <span className="text-2xl font-semibold">₹{total}</span>
+          <span className="text-white/85">{count} {t("itemsN")}</span>
+          <span className="ml-auto flex items-center gap-1.5 text-lg font-semibold">{t("viewBill")}<ArrowRight className="size-5" aria-hidden /></span>
         </button>
       )}
 
       {/* Current bill: right panel on big screens, full-screen sheet on phones */}
-      <aside className={`${showCart ? "fixed inset-0 z-[6] flex rise" : "hidden"} lg:static lg:z-auto lg:flex lg:w-[26rem] bg-white lg:border-l border-stone-200 flex-col min-h-0`}>
-        <div className="flex items-center gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] lg:pt-6 pb-2">
-          <h2 className="text-2xl font-bold">{t("currentBill")}</h2>
-          {cart.length > 0 && <button className="ml-auto text-lg font-semibold text-orange-700 underline underline-offset-4" onClick={stopEditing}>{t("clear")}</button>}
-          <button className={`lg:hidden size-11 rounded-full bg-stone-100 text-xl active:scale-90 ${cart.length ? "" : "ml-auto"}`} aria-label={t("close")} onClick={() => setShowCart(false)}>✕</button>
+      <aside className={`${showCart ? "fixed inset-0 z-[6] flex rise" : "hidden"} lg:static lg:z-auto lg:flex lg:w-96 lg:m-4 lg:ml-0 lg:rounded-3xl bg-white lg:border border-stone-200 flex-col min-h-0 lg:overflow-hidden`}>
+        <div className="flex items-center gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] lg:pt-5 pb-2">
+          <h2 className="text-xl font-semibold">{t("currentBill")}</h2>
+          {cart.length > 0 && <button className="ml-auto flex items-center gap-1.5 min-h-11 px-2 font-medium text-brand" onClick={stopEditing}><Trash2 className="size-4" aria-hidden />{t("clear")}</button>}
+          <button className={`lg:hidden size-11 rounded-full bg-stone-100 text-xl active:scale-90 ${cart.length ? "" : "ml-auto"}`} aria-label={t("close")} onClick={() => setShowCart(false)}><X className="size-5 mx-auto" aria-hidden /></button>
         </div>
         {editing && (
           <div className="mx-5 my-1 rounded-xl bg-yellow-50 border border-yellow-300 p-2 flex items-center gap-2">
-            <div className="flex-1 leading-tight"><b>✏️ {t("editing")} #{editing.bill_no} (₹{editing.total})</b><div className="text-sm">{t("editNote")}</div></div>
+            <div className="flex-1 leading-tight"><b className="flex items-center gap-1.5"><Pencil className="size-4" aria-hidden />{t("editing")} #{editing.bill_no} (₹{editing.total})</b><div className="text-sm">{t("editNote")}</div></div>
             <button className="btn min-h-11 text-sm" onClick={stopEditing}>{t("stopEdit")}</button>
           </div>
         )}
         <div className="px-5 py-2">
           <div className="seg" role="group" aria-label={t("orderType")}>
             {(["dine_in", "takeaway"] as const).map((o) => (
-              <button key={o} aria-pressed={orderType === o} onClick={() => pickOrder(o)}>{o === "dine_in" ? "🍽️" : "🛍️"} {t(o)}</button>
+              <button key={o} aria-pressed={orderType === o} onClick={() => pickOrder(o)}>{o === "dine_in" ? <Utensils className="size-4" aria-hidden /> : <ShoppingBag className="size-4" aria-hidden />}{t(o)}</button>
             ))}
           </div>
         </div>
-        <ul className="flex-1 overflow-y-auto px-5 divide-y divide-stone-200">
+        <ul className="flex-1 overflow-y-auto px-5 divide-y divide-stone-100">
           {cart.map((l, i) => {
             const weight = l.unit === "250g", step = weight ? 50 : 1, unit = weight ? " 50 g" : "";
             return (
               <li key={i} className="py-3 flex items-center gap-3">
-                <span className="size-16 shrink-0 rounded-full bg-[#F8ECD9] grid place-items-center"><Food id={l.product_id} className="w-[94%]" /></span>
+                <span className="size-16 shrink-0 rounded-2xl bg-canvas grid place-items-center"><Food id={l.product_id} className="w-[94%]" /></span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline gap-2">
-                    <span className="flex-1 min-w-0 text-lg font-semibold leading-tight truncate">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</span>
-                    <span className="text-lg font-bold">₹{l.amount}</span>
+                    <span className="flex-1 min-w-0 font-medium leading-normal truncate">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</span>
+                    <span className="font-semibold">₹{l.amount}</span>
                   </div>
                   <div className="mt-1 flex items-center gap-1">
                     <span className="flex-1 min-w-0 text-sm text-stone-500 leading-tight">₹{l.rate} / {t(l.unit)}
@@ -282,10 +280,10 @@ export default function Billing() {
                     <span className="flex items-center rounded-full bg-stone-100">
                       <button className="size-11 rounded-full text-2xl leading-none font-bold active:scale-90 transition" aria-label={`${t("less")}${unit}`} onClick={() => bump(i, -step)}>−</button>
                       {weight
-                        ? <button className="min-w-14 h-11 px-1 font-bold underline decoration-dashed decoration-orange-400 underline-offset-4 active:scale-95"
+                        ? <button className="min-w-14 h-11 px-1 font-bold underline decoration-dashed decoration-brand/50 underline-offset-4 active:scale-95"
                             aria-label={`${qtyLabel("250g", l.qty)}: ${t("changeWeight")}`} onClick={() => setReweigh(i)}>{qtyLabel("250g", l.qty)}</button>
                         : <span className="min-w-8 text-center text-lg font-bold tabular-nums">{l.qty}</span>}
-                      <button className="size-11 rounded-full bg-[#a3330f] text-white text-2xl leading-none font-bold active:scale-90 transition" aria-label={`${t("more")}${unit}`} onClick={() => bump(i, step)}>+</button>
+                      <button className="size-11 rounded-full bg-brand text-white text-2xl leading-none font-bold active:scale-90 transition" aria-label={`${t("more")}${unit}`} onClick={() => bump(i, step)}>+</button>
                     </span>
                   </div>
                 </div>
@@ -293,29 +291,32 @@ export default function Billing() {
             );
           })}
           {cart.length === 0 && (
-            <li className="py-12 text-center text-stone-400 space-y-2">
-              <div className="text-5xl opacity-60" aria-hidden>🛒</div>
-              <p className="text-lg">{t("tapItem")}</p>
-              <p className="text-sm">💡 {t("holdHint")}</p>
+            <li className="py-14 text-center text-stone-500 space-y-2">
+              <span className="mx-auto mb-4 size-20 rounded-full bg-canvas grid place-items-center text-stone-400"><ReceiptText className="size-9" strokeWidth={1.4} aria-hidden /></span>
+              <p className="text-lg font-medium text-stone-700">{t("tapItem")}</p>
+              <p className="text-sm">{t("holdHint")}</p>
             </li>
           )}
         </ul>
-        <div className="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 border-t border-stone-200">
-          {cart.length > 0 && <div className="flex justify-between gap-2 text-stone-500 text-sm"><span>{t("itemsLabel")}: <b className="text-stone-800">{cart.length}</b></span><span>{t("qtyWord")}: <b className="text-stone-800">{qtyText}</b></span></div>}
-          {money.tax > 0 && money.rows.map((g) => <div key={g.rate} className="flex justify-between text-stone-500"><span>{t("inclGst")} {g.rate}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
-          <div className="flex justify-between items-baseline">
-            <span className="text-lg">{t("total")}</span>
-            <span className="text-5xl font-bold">₹{total}</span>
+        <div className="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 border-t border-stone-100">
+          <div className="rounded-2xl bg-canvas px-4 py-3 space-y-1.5">
+            {cart.length > 0 && <div className="flex justify-between gap-2 text-sm text-stone-600"><span>{cart.length} {t("itemsN")}</span><span>{qtyText}</span></div>}
+            {money.tax > 0 && money.rows.map((g) => <div key={g.rate} className="flex justify-between text-sm text-stone-600"><span>{t("inclGst")} {g.rate}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
+            <div className={`flex justify-between items-baseline ${cart.length ? "border-t border-dashed border-stone-300 pt-1.5" : ""}`}>
+              <span className="font-medium">{t("total")}</span>
+              <span className="text-3xl font-semibold tabular-nums">₹{total}</span>
+            </div>
           </div>
           <div className="grid grid-cols-3 gap-2" role="group">
             {(["cash", "upi", "split"] as const).map((m) => (
               <button key={m} aria-pressed={method === m} onClick={() => setMethod(m)}
-                className={`min-h-13 rounded-xl text-lg font-bold transition active:scale-95 ${method === m ? "border-2 border-green-700 bg-green-50 text-green-800" : "border border-stone-300 bg-white"}`}>
-                {m === "cash" ? t("cash") : m === "upi" ? "UPI" : t("split")}{method === m && " ✓"}
+                className={`min-h-16 rounded-2xl border flex flex-col items-center justify-center gap-1 text-sm font-medium transition active:scale-95 ${method === m ? "border-brand bg-tint text-brand ring-1 ring-brand" : "border-stone-200 bg-white text-stone-600"}`}>
+                {m === "cash" ? <Banknote className="size-5" aria-hidden /> : m === "upi" ? <Smartphone className="size-5" aria-hidden /> : <Split className="size-5" aria-hidden />}
+                {m === "cash" ? t("cash") : m === "upi" ? "UPI" : t("split")}
               </button>
             ))}
           </div>
-          <button className="btn btn-primary w-full h-16 text-xl" disabled={!cart.length || saving} onClick={saveAndPrint}>{t("saveAndPrint")}</button>
+          <button className="btn btn-primary w-full h-15 text-lg flex items-center justify-center gap-2.5" disabled={!cart.length || saving} onClick={saveAndPrint}><Printer className="size-5" aria-hidden />{t("saveAndPrint")}</button>
           <button className="block w-full text-center text-sm text-stone-500 underline disabled:opacity-40" disabled={!cart.length} onClick={() => setPaying("cash")}>{t("moreOptions")}</button>
         </div>
       </aside>
@@ -355,27 +356,18 @@ function useToday() {
   return { sum, hidden, toggle };
 }
 
-function TodayStrip({ sum, hidden, toggle, wide }: ReturnType<typeof useToday> & { wide?: boolean }) {
+function TodayStrip({ sum, hidden, toggle }: ReturnType<typeof useToday>) {
   const { t } = useLang();
   if (!sum) return null;
   const n = (x: number) => (hidden ? "••••" : `₹${Math.round(x).toLocaleString("en-IN")}`);
   return (
-    <div className={`relative overflow-hidden h-full rounded-2xl bg-linear-to-br from-emerald-500 via-emerald-500 to-teal-500 text-white px-4 py-3 shadow-md flex items-center gap-x-4 gap-y-2 ${wide ? "" : "flex-wrap"}`}>
-      <span className="absolute -right-6 -top-10 size-32 rounded-full bg-white/10" aria-hidden />
-      <span className="absolute right-16 -bottom-12 size-24 rounded-full bg-amber-300/15" aria-hidden />
-      <span className="relative size-12 shrink-0 rounded-xl bg-white/15 ring-1 ring-white/25 grid place-items-center text-2xl font-bold text-amber-200" aria-hidden>₹</span>
-      <div className="relative leading-tight">
-        <div className="text-sm font-semibold text-white/90 flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-amber-300 animate-pulse" aria-hidden />{t("todayIncome")}
-        </div>
-        <div className="text-3xl font-bold whitespace-nowrap tracking-tight">{n(sum.total)}</div>
+    <div className="card flex items-center gap-3 pl-3 pr-2 py-2">
+      <span className="size-10 shrink-0 rounded-xl bg-tint text-brand grid place-items-center" aria-hidden><IndianRupee className="size-5" /></span>
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="flex items-baseline gap-2 whitespace-nowrap"><span className="text-lg font-semibold tabular-nums">{n(sum.total)}</span><span className="text-sm text-stone-600 truncate">{t("todayIncome")}</span></div>
+        <div className="text-xs text-stone-500 truncate">{sum.bills} {t("bills")} · {t("cash")} {n(sum.cash)} · UPI {n(sum.upi)}</div>
       </div>
-      <div className={`relative flex gap-1.5 ${wide ? "flex-col text-sm" : "order-last basis-full flex-wrap text-sm"}`}>
-        <span className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5">🧾 {sum.bills} {t("bills")}</span>
-        <span className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5">💵 {t("cash")} {n(sum.cash)}</span>
-        <span className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5">📱 UPI {n(sum.upi)}</span>
-      </div>
-      <button className="relative ml-auto shrink-0 rounded-full bg-white/15 hover:bg-white/25 font-semibold min-h-10 px-3 text-sm" onClick={toggle}>{hidden ? `👁 ${t("show")}` : `🙈 ${t("hide")}`}</button>
+      <button className="size-11 shrink-0 rounded-full grid place-items-center text-stone-500 hover:bg-canvas" aria-label={t(hidden ? "show" : "hide")} title={t(hidden ? "show" : "hide")} onClick={toggle}>{hidden ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}</button>
     </div>
   );
 }
@@ -423,7 +415,7 @@ function QtySheet({ p, qty, rate, onSet, onClose }: { p: Product; qty: number; r
       </div>
       <div className="grid grid-cols-4 gap-2">
         {quick.map((q) => (
-          <button key={q} aria-pressed={qty === q} className={`btn px-1 ${qty === q ? "bg-green-700 border-green-700 text-white" : ""}`} onClick={() => onSet(q)}>
+          <button key={q} aria-pressed={qty === q} className={`btn px-1 ${qty === q ? "bg-brand border-brand text-white" : ""}`} onClick={() => onSet(q)}>
             {weight ? qtyLabel("250g", q) : q}
           </button>
         ))}
@@ -435,7 +427,7 @@ function QtySheet({ p, qty, rate, onSet, onClose }: { p: Product; qty: number; r
         </form>
       )}
       <div className="flex gap-2">
-        <button className="btn btn-danger flex-1 leading-tight" disabled={qty <= 0} onClick={() => { onSet(0); onClose(); }}>🗑 {t("removeFromBill")}</button>
+        <button className="btn btn-danger flex-1 leading-tight" disabled={qty <= 0} onClick={() => { onSet(0); onClose(); }}>{t("removeFromBill")}</button>
         <button className="btn btn-primary flex-1" onClick={onClose}>{t("done")}</button>
       </div>
     </Modal>
@@ -452,7 +444,7 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
       {current !== undefined && <p className="text-lg">{t("inBillNow")}: <b>{qtyLabel("250g", current)}</b> · ₹{lineAmount("250g", p.price, current)}</p>}
       <div className="grid grid-cols-2 gap-2">
         {[100, 250, 500, 1000].map((g) => (
-          <button key={g} aria-pressed={current === g} className={`btn h-20 text-2xl ${current === g ? "bg-green-700 border-green-700 text-white" : ""}`} onClick={() => onPick(g)}>
+          <button key={g} aria-pressed={current === g} className={`btn h-20 text-2xl ${current === g ? "bg-brand border-brand text-white" : ""}`} onClick={() => onPick(g)}>
             {qtyLabel("250g", g)}<span className="block text-base font-normal">₹{lineAmount("250g", p.price, g)}</span>
           </button>
         ))}
@@ -483,15 +475,15 @@ function PaySheet({ total, initial, onPaid, onClose }: { total: number; initial:
 
   return (
     <Modal title={t("payTitle")} onClose={onClose}>
-      <div className="rounded-xl bg-[#a3330f] text-white p-4 text-center">
-        <div className="label text-orange-100">{t("total")}</div>
+      <div className="rounded-2xl bg-canvas p-4 text-center">
+        <div className="label">{t("total")}</div>
         <div className="text-5xl font-bold">₹{total}</div>
       </div>
       <div className="grid grid-cols-3 gap-2" role="group">
-        {([["cash", "💵", t("cash")], ["upi", "📱", "UPI"], ["split", "➗", t("split")]] as const).map(([m, icon, label]) => (
+        {([["cash", Banknote, t("cash")], ["upi", Smartphone, "UPI"], ["split", Split, t("split")]] as const).map(([m, Icon, label]) => (
           <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
-            className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-1 text-lg font-bold active:scale-95 transition ${mode === m ? "border-green-600 bg-green-50 text-green-800 shadow-md" : "border-stone-200 bg-white"}`}>
-            <span className="text-3xl" aria-hidden>{icon}</span>{label}
+            className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-1 text-lg font-bold active:scale-95 transition ${mode === m ? "border-brand bg-tint text-brand" : "border-stone-200 bg-white"}`}>
+            <Icon className="size-6" aria-hidden />{label}
           </button>
         ))}
       </div>
@@ -500,7 +492,7 @@ function PaySheet({ total, initial, onPaid, onClose }: { total: number; initial:
         <input className="inp text-2xl" type="number" inputMode="numeric" placeholder={t("cashGiven")} value={given} onChange={(e) => setGiven(e.target.value)} />
         <div className="flex gap-2 flex-wrap">
           {[total, 50, 100, 200, 500, 2000].filter((n, i, a) => n >= total && a.indexOf(n) === i).map((n) => (
-            <button key={n} className={`min-h-12 px-4 rounded-xl border-2 font-bold active:scale-95 transition ${+given === n ? "bg-emerald-600 border-emerald-600 text-white" : "bg-emerald-50 border-emerald-300 text-emerald-900"}`} onClick={() => setGiven(String(n))}>₹{n}</button>
+            <button key={n} className={`min-h-12 px-4 rounded-xl border-2 font-bold active:scale-95 transition ${+given === n ? "bg-brand border-brand text-white" : "bg-white border-stone-200"}`} onClick={() => setGiven(String(n))}>₹{n}</button>
           ))}
         </div>
         {+given > 0 && <p className={`rounded-2xl p-3 text-center text-2xl font-bold ${change < 0 ? "bg-red-50 text-red-600" : "bg-green-50 text-green-700"}`}>
@@ -536,19 +528,19 @@ function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
   return (
     <div className="m-auto w-full max-w-md text-center space-y-5 p-6 overflow-y-auto">
       <div className="pop mx-auto size-28 rounded-full bg-green-100 grid place-items-center">
-        <div className="size-20 rounded-full bg-green-600 text-white text-5xl grid place-items-center">✓</div>
+        <div className="size-20 rounded-full bg-green-600 text-white grid place-items-center"><Check className="size-11" strokeWidth={3} aria-hidden /></div>
       </div>
       <div className="rise">
         <p className="label">{t("bill")} #{bill.bill_no ?? `(${t("syncPending")})`}</p>
         <p className="text-6xl font-bold">₹{bill.total}</p>
-        <p className="text-stone-500 mt-1">{bill.items.length} {t("itemsN")} · {bill.upi ? (bill.cash ? `${t("cash")} + UPI` : "📱 UPI") : `💵 ${t("cash")}`}{bill.order_type && ` · ${t(bill.order_type)}`}</p>
+        <p className="text-stone-500 mt-1">{bill.items.length} {t("itemsN")} · {bill.upi ? (bill.cash ? `${t("cash")} + UPI` : "UPI") : t("cash")}{bill.order_type && ` · ${t(bill.order_type)}`}</p>
       </div>
       {!bill.bill_no && <p className="alert bg-yellow-50 border-yellow-300 text-yellow-800">{t("savedOffline")}</p>}
       {note}
       <div className="grid grid-cols-3 gap-2 rise">
-        <button className={action} onClick={print}>{t("printAgain")}</button>
+        <button className={action} onClick={print}><Printer className="size-6" aria-hidden />{t("printAgain")}</button>
         <PdfButton bill={bill} className={action} />
-        <a className={`${action} text-green-700`} target="_blank" rel="noreferrer" href={whatsappLink(bill, lang, bill.customer_phone)}><span className="text-2xl" aria-hidden>💬</span>WhatsApp</a>
+        <a className={`${action} text-green-700`} target="_blank" rel="noreferrer" href={whatsappLink(bill, lang, bill.customer_phone)}><MessageCircle className="size-6" aria-hidden />WhatsApp</a>
       </div>
       <button className="btn btn-primary w-full text-2xl h-16" autoFocus onClick={onNew}>{t("newBill")}</button>
       <Receipt bill={bill} ref={receipt} />

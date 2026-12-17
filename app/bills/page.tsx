@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Inbox, MessageCircle, Pencil, Printer, X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { qtyLabel, type Bill } from "@/lib/bill";
 import { loadBills, loadRange, localDay, pendingBetween, supabase } from "@/lib/db";
@@ -62,36 +63,36 @@ export default function Bills() {
     load();
   }
 
-  const pay = (b: Bill) => (b.upi ? (b.cash ? `💵+📱 ${t("cash")}+UPI` : "📱 UPI") : `💵 ${t("cash")}`);
-  const payColor = (b: Bill) => (b.upi ? (b.cash ? "bg-sky-100 text-sky-800" : "bg-violet-100 text-violet-800") : "bg-emerald-100 text-emerald-800");
+  const pay = (b: Bill) => (b.upi ? (b.cash ? `${t("cash")} + UPI` : "UPI") : t("cash"));
+  const payColor = (b: Bill) => (b.upi ? (b.cash ? "bg-sky-50 text-sky-800" : "bg-violet-50 text-violet-800") : "bg-emerald-50 text-emerald-800");
   const icon = "card min-h-16 px-2 flex flex-col items-center justify-center gap-0.5 text-sm font-bold active:scale-95 transition";
 
   return (
-    <div className="p-3 overflow-y-auto space-y-3 max-w-3xl w-full mx-auto">
+    <div className="py-3 px-[max(0.75rem,calc(50%-23.25rem))] overflow-y-auto space-y-3 w-full">
       <div className="card p-3 space-y-2">
         <PeriodPicker p={p} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-[#a3330f] text-white p-3"><div className="label text-orange-100">{t("sales")}</div><div className="text-3xl font-bold">₹{sum.total.toLocaleString("en-IN")}</div></div>
-        <div className="card p-3"><div className="label">{t("bills")}</div><div className="text-3xl font-bold">🧾 {sum.bills}</div></div>
+        <div className="card p-4"><div className="label">{t("sales")}</div><div className="text-3xl font-bold">₹{sum.total.toLocaleString("en-IN")}</div></div>
+        <div className="card p-4"><div className="label">{t("bills")}</div><div className="text-3xl font-bold">{sum.bills}</div></div>
       </div>
       {offline && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
       {busy && rows.length === 0 && <p className="text-lg text-stone-500">{t("loading")}</p>}
       {!busy && rows.length === 0 && (
-        <div className="py-12 text-center text-stone-400"><div className="text-6xl opacity-60" aria-hidden>📭</div><p className="text-lg mt-2">{t("noBills")}</p></div>
+        <div className="py-12 text-center text-stone-400"><Inbox className="size-14 mx-auto" strokeWidth={1.2} aria-hidden /><p className="text-lg mt-2">{t("noBills")}</p></div>
       )}
       {rows.map((b, i) => (
         <Fragment key={b.id}>
         {mode !== "day" && (i === 0 || localDay(rows[i - 1].created_at) !== localDay(b.created_at)) && (
-          <button className="block w-full text-left pt-2 text-lg font-bold text-stone-700" onClick={() => p.open(localDay(b.created_at))}>📅 {periodLabel(localDay(b.created_at), lang)} <span className="text-stone-400" aria-hidden>›</span></button>
+          <button className="block w-full text-left pt-2 text-lg font-bold text-stone-700" onClick={() => p.open(localDay(b.created_at))}>{periodLabel(localDay(b.created_at), lang)} <span className="text-stone-400" aria-hidden>›</span></button>
         )}
         <details name="bill" className={`card group overflow-hidden ${b.status === "void" ? "opacity-60" : ""}`}>
           <summary className="flex items-center gap-3 p-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-            <span className={`size-12 shrink-0 rounded-xl grid place-items-center font-bold ${b.status === "void" ? "bg-stone-200 text-stone-500" : "bg-orange-100 text-orange-800"}`}>#{b.bill_no ?? "—"}</span>
+            <span className={`size-12 shrink-0 rounded-xl grid place-items-center text-sm font-semibold ${b.status === "void" ? "bg-stone-200 text-stone-500" : "bg-tint text-brand"}`}>#{b.bill_no ?? "—"}</span>
             <span className="flex-1 min-w-0">
               <span className={`block truncate font-semibold ${b.status === "void" ? "line-through" : ""}`}>{b.items.map((l) => nameIn(lang, { name_en: l.name, name_mr: l.name_mr })).join(", ")}</span>
               <span className="flex flex-wrap items-center gap-1 text-sm text-stone-500">
-                🕒 {new Date(b.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                {new Date(b.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                 {b.order_type && <span className="rounded-full bg-stone-100 px-2">{t(b.order_type)}</span>}
                 {b.status === "pending" && <span className="rounded-full bg-yellow-200 text-yellow-900 px-2">{t("syncPending")}</span>}
                 {b.status === "void" && <span className="rounded-full bg-red-100 text-red-700 px-2">{t("cancelled")}: {b.void_reason}</span>}
@@ -114,11 +115,11 @@ export default function Bills() {
             </ul>
             {printing?.id === b.id && note}
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-              <button className={icon} onClick={() => print(b)}>{t("print")}</button>
+              <button className={icon} onClick={() => print(b)}><Printer className="size-5" aria-hidden />{t("print")}</button>
               <PdfButton bill={b} className={icon} />
-              <a className={`${icon} text-green-700`} target="_blank" rel="noreferrer" href={whatsappLink(b, lang, b.customer_phone)}><span className="text-xl" aria-hidden>💬</span>WhatsApp</a>
-              {b.status === "paid" && <button className={icon} onClick={() => { sessionStorage.setItem(EDIT_KEY, JSON.stringify(b)); router.push("/"); }}>✏️ {t("editBill")}</button>}
-              {b.status === "paid" && <button className={`${icon} text-red-700 bg-red-50 border-red-200`} onClick={() => voidBill(b)}>✖ {t("cancelBill")}</button>}
+              <a className={`${icon} text-green-700`} target="_blank" rel="noreferrer" href={whatsappLink(b, lang, b.customer_phone)}><MessageCircle className="size-5" aria-hidden />WhatsApp</a>
+              {b.status === "paid" && <button className={icon} onClick={() => { sessionStorage.setItem(EDIT_KEY, JSON.stringify(b)); router.push("/"); }}><Pencil className="size-5" aria-hidden />{t("editBill")}</button>}
+              {b.status === "paid" && <button className={`${icon} text-red-700 bg-red-50 border-red-200`} onClick={() => voidBill(b)}><X className="size-5" aria-hidden />{t("cancelBill")}</button>}
             </div>
           </div>
         </details>

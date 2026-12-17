@@ -1,4 +1,5 @@
 "use client";
+import { Pencil, ShoppingBasket } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { matches } from "@/lib/bill";
 import { cachedExpenseItems, cachedExpenses, keepExpenseItems, loadExpenseItems, loadExpenses, saveExpenses, supabase } from "@/lib/db";
@@ -98,20 +99,20 @@ export default function Expenses() {
     <section className="space-y-2">
       <h2 className={heading}>
         <span>{t("list")} <span className="text-sm rounded-full bg-stone-200 px-2.5">{found.length}</span></span>
-        {(query || by) && found.length > 0 && <span className="text-[#a3330f]">{by && methodName(by, t)} {inr(sum(found))}</span>}
+        {(query || by) && found.length > 0 && <span className="text-brand">{by && methodName(by, t)} {inr(sum(found))}</span>}
       </h2>
       {found.length === 0 && !query && !by && (
-        <div className="card py-10 px-4 text-center text-stone-500"><div className="text-5xl" aria-hidden>🧺</div>
+        <div className="card py-10 px-4 text-center text-stone-500"><ShoppingBasket className="size-14 mx-auto text-stone-400" strokeWidth={1.2} aria-hidden />
           <p className="text-lg mt-2">{t(loaded !== a + b ? "loading" : "noExpenses")}</p></div>
       )}
       {(found.length > 0 || query || by) && (
         <table className="card w-full overflow-hidden border-separate border-spacing-0">
-          <thead className="bg-[#a3330f] text-white">
+          <thead className="bg-stone-50 text-stone-600">
             <tr>
               <th scope="col" className="w-12 py-3 pl-2 text-sm leading-tight">{t("srNo")}</th>
               <th scope="col" className="py-2 px-2 text-left w-1/2">
                 <label className="flex items-center gap-2">{t("itemCol")}
-                  <input className="min-w-0 w-full max-w-60 h-10 rounded-lg bg-white px-2 text-base font-normal text-stone-900 placeholder:text-stone-500" type="search" placeholder={`🔍 ${t("searchTable")}`} aria-label={`${t("itemCol")}: ${t("searchTable")}`}
+                  <input className="min-w-0 w-full max-w-60 h-10 rounded-lg border border-stone-300 bg-white px-3 text-base font-normal text-stone-900 placeholder:text-stone-500" type="search" placeholder={`${t("searchTable")}`} aria-label={`${t("itemCol")}: ${t("searchTable")}`}
                     value={query} onChange={(e) => setQuery(e.target.value)} /></label></th>
               <th scope="col" className="py-3 px-2 text-right">{t("qtyOf")}</th>
               <th scope="col" className="py-3 pl-2 pr-3 text-right">{t("amount")}</th>
@@ -121,13 +122,13 @@ export default function Expenses() {
           {days.map(([d, es]) => (
             <tbody key={d}>
               {p.mode !== "day" && (
-                <tr className="bg-orange-50 text-[#a3330f] cursor-pointer" onClick={() => p.open(d)}>
-                  <th scope="rowgroup" colSpan={3} className="px-3 py-2 text-left"><button>📅 {periodLabel(d, lang)} <span aria-hidden>›</span></button></th>
+                <tr className="bg-tint text-brand cursor-pointer" onClick={() => p.open(d)}>
+                  <th scope="rowgroup" colSpan={3} className="px-3 py-2 text-left"><button>{periodLabel(d, lang)} <span aria-hidden>›</span></button></th>
                   <td className="pl-2 pr-3 text-right font-bold">{inr(sum(found.filter((e) => e.day === d)))}</td>
                 </tr>
               )}
               {es.map((e) => (
-                <tr key={e.id} className="cursor-pointer hover:bg-orange-50/60 active:bg-orange-50 [&>td]:border-t [&>td]:border-stone-200 [&>td]:py-2.5" onClick={() => openEntry(e)}>
+                <tr key={e.id} className="cursor-pointer hover:bg-tint active:bg-tint [&>td]:border-t [&>td]:border-stone-200 [&>td]:py-2.5" onClick={() => openEntry(e)}>
                   <td className="pl-2 text-center text-stone-500">{srNo.get(e.id)}</td>
                   <td className="px-2"><button className="text-left text-lg font-semibold leading-tight">{nameIn(lang, e)}</button>{e.kind === "pay" && <span className="block text-sm text-stone-500">{t("creditPaid")}</span>}</td>
                   <td className="px-2 text-right font-semibold">{qtyOf(e, t) || <span className="text-stone-400">–</span>}</td>
@@ -144,9 +145,9 @@ export default function Expenses() {
   const owedList = (
     <section className="space-y-2">
       <h2 className={heading}>{t("owed")}{owed.length > 0 && <span className="text-red-700">{inr(owedSum)}</span>}</h2>
-      <button className="btn w-full border-red-300 text-red-700" onClick={() => setAdding("credit")}>＋ {t("addCredit")}</button>
+      <button className="btn w-full border-red-300 text-red-700" onClick={() => setAdding("credit")}>+ {t("addCredit")}</button>
       <ul className="card divide-y divide-stone-100">
-        {owed.length === 0 && <li className="p-4 text-lg text-stone-600">✅ {t("noDues")}<span className="block pt-1 text-base text-stone-500">{t("creditHelp")}</span></li>}
+        {owed.length === 0 && <li className="p-4 text-lg text-stone-600">{t("noDues")}<span className="block pt-1 text-base text-stone-500">{t("creditHelp")}</span></li>}
         {owed.map((d) => (
           <li key={d.item_id} className="min-h-16 px-3 py-2 flex items-center gap-3">
             <span className="size-12 shrink-0 rounded-xl bg-red-50 border border-red-100 grid place-items-center text-2xl" aria-hidden>{iconOf(d.item_id)}</span>
@@ -176,7 +177,7 @@ export default function Expenses() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label={t("paidBy")}>
             {[null, ...METHODS.map(([m]) => m)].map((m) => (
               <button key={m ?? "all"} aria-pressed={by === m} onClick={() => { setBy(m); setLimit(PAGE); setFind(""); setView("list"); }}
-                className={`min-h-12 px-3 rounded-xl border flex items-center gap-1.5 text-left transition active:scale-95 ${by === m ? "bg-[#a3330f] border-[#a3330f] text-white" : "bg-white border-stone-300"}`}>
+                className={`min-h-12 px-3 rounded-xl border flex items-center gap-1.5 text-left transition active:scale-95 ${by === m ? "bg-brand border-brand text-white" : "bg-white border-stone-300"}`}>
                 {m && <span className={`size-2.5 shrink-0 rounded-full ring-2 ring-white ${DOT[m]}`} aria-hidden />}{m ? methodName(m, t) : t("all")}<b className="ml-auto">{inr(m ? totals[m] : totals.total)}</b>
               </button>
             ))}
@@ -185,8 +186,8 @@ export default function Expenses() {
           {loadErr && <p role="status" className="text-sm text-amber-800">{t("oldCopy")}</p>}
         </div>
         <div className="flex flex-col sm:flex-row-reverse gap-3">
-          <button className="btn btn-primary h-16 sm:h-14 text-xl sm:px-8 whitespace-nowrap" onClick={() => setAdding("cash")}>＋ {t("addExpense")}</button>
-          <input className="inp" type="search" placeholder={`🔍 ${t("searchItems")}`} aria-label={t("searchItems")} value={find} onChange={(e) => setFind(e.target.value)} />
+          <button className="btn btn-primary h-16 sm:h-14 text-xl sm:px-8 whitespace-nowrap" onClick={() => setAdding("cash")}>+ {t("addExpense")}</button>
+          <input className="inp" type="search" placeholder={`${t("searchItems")}`} aria-label={t("searchItems")} value={find} onChange={(e) => setFind(e.target.value)} />
         </div>
         {find.trim() ? <ItemTiles {...pick} query={find} /> : <>
         <div className="seg lg:hidden" role="group">
@@ -236,15 +237,15 @@ function ItemTiles({ items, recent, query, editMode = false, onPick, onNew }: Pi
   }
   return (
     <div className="space-y-3">
-      {name && !exact && <button className="btn w-full border-green-700 text-green-800" disabled={busy} onClick={create}>＋ {t("addNew")}: “{name}”</button>}
+      {name && !exact && <button className="btn w-full border-brand text-brand" disabled={busy} onClick={create}>+ {t("addNew")}: “{name}”</button>}
       {err && <p role="alert" className="alert bg-red-100 border-red-300">{err}</p>}
       {([["recentlyAdded", top], ["otherItems", shown.filter((i) => !top.includes(i))]] as const).map(([title, list]) => list.length > 0 && (
         <section key={title} className="space-y-2">
-          {top.length > 0 && <h3 className="text-[#a3330f] font-bold">{title === "recentlyAdded" && "🕒 "}{t(title)}</h3>}
+          {top.length > 0 && <h3 className="text-brand font-bold">{t(title)}</h3>}
           <div className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2">
             {list.map((i) => (
-              <button key={i.id} className={`relative min-h-28 rounded-2xl border border-[#f3cd96] bg-[#fdf3e3] px-1.5 py-2.5 flex flex-col items-center text-center active:scale-95 transition ${i.active ? "" : "opacity-50"}`} onClick={() => onPick(i)}>
-                {editMode && <span className="absolute top-1 right-1.5 text-sm" aria-hidden>✏️</span>}
+              <button key={i.id} className={`relative min-h-28 rounded-2xl border border-stone-200 bg-white hover:border-brand px-1.5 py-2.5 flex flex-col items-center text-center active:scale-95 transition ${i.active ? "" : "opacity-50"}`} onClick={() => onPick(i)}>
+                {editMode && <Pencil className="absolute top-2 right-2 size-4 text-stone-500" aria-hidden />}
                 <span className="text-3xl" aria-hidden>{i.icon}</span>
                 <span className="my-auto py-1 font-semibold leading-tight break-words max-w-full">{nameIn(lang, i)}{!i.active && <span className="block text-xs font-normal">{t("hiddenTag")}</span>}</span>
                 {i.amount > 0 && <span className="text-sm text-stone-600">{inr(i.amount)}</span>}
@@ -267,15 +268,15 @@ function PickSheet({ title, note, onEdit, onClose, ...pick }: PickProps & { titl
     <Modal title={title} onClose={onClose}>
       {note}
       <form onSubmit={(e) => { e.preventDefault(); const first = query.trim() && shownFor(pick.items, query, editMode)[0]; if (first) onPick(first); }}>
-        <input className="inp" type="search" placeholder={`🔍 ${t("findOrType")}`} aria-label={t("findOrType")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="inp" type="search" placeholder={`${t("findOrType")}`} aria-label={t("findOrType")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </form>
-      {editMode && <p className="alert bg-yellow-50 border-yellow-300">✏️ {t("editItemsOn")}</p>}
+      {editMode && <p className="alert bg-yellow-50 border-yellow-300">{t("editItemsOn")}</p>}
       <div className="h-[48dvh] overflow-y-auto overscroll-contain -mx-1 px-1">
         <ItemTiles {...pick} query={query} editMode={editMode} onPick={onPick} onNew={(i) => { setQuery(""); pick.onNew(i); }} />
       </div>
       <div className="flex gap-2">
-        <button className="btn flex-1 text-base" onClick={() => setEditMode(!editMode)}>{editMode ? `✓ ${t("finished")}` : `✏️ ${t("editItems")}`}</button>
-        {!editMode && <button className="btn btn-primary flex-1" onClick={onClose}>✓ {t("finished")}</button>}
+        <button className="btn flex-1 text-base" onClick={() => setEditMode(!editMode)}>{editMode ? t("finished") : t("editItems")}</button>
+        {!editMode && <button className="btn btn-primary flex-1" onClick={onClose}>{t("finished")}</button>}
       </div>
     </Modal>
   );
@@ -308,7 +309,7 @@ function AmountSheet({ sheet, recent, item, day: startDay, today, onClose, onSav
   const focus = (box: "qty" | "amount") => { if (box !== at) { setAt(box); setFresh(true); } };
   const quick: { amount: number; qty?: number | null; unit?: Unit | null }[] = pay ? (sheet.due ? [{ amount: sheet.due }] : []) : recent.length ? recent : last > 0 ? [{ amount: last }] : [];
   const bought = { qty: counted ? +qty || null : null, unit: counted ? unit : null };
-  const box = (on: boolean) => `flex items-center gap-2 rounded-xl border-2 ${on ? "border-orange-700" : "border-stone-300"}`;
+  const box = (on: boolean) => `flex items-center gap-2 rounded-xl border-2 ${on ? "border-brand" : "border-stone-300"}`;
   return (
     <Modal title={`${sheet.icon} ${nameIn(lang, sheet)}`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (amount > 0) onSave(amount, method, day, bought.qty, bought.unit); }}>
@@ -346,13 +347,13 @@ function AmountSheet({ sheet, recent, item, day: startDay, today, onClose, onSav
         <div className="grid grid-cols-3 gap-2" role="group">
           {METHODS.filter(([m]) => !pay || m !== "credit").map(([m]) => (
             <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}
-              className={`min-h-13 rounded-xl text-lg font-bold transition active:scale-95 ${method === m ? "border-2 border-green-700 bg-green-50 text-green-800" : "border border-stone-300 bg-white"}`}>{methodName(m, t)}{method === m && " ✓"}</button>
+              className={`min-h-13 rounded-xl text-lg font-bold transition active:scale-95 ${method === m ? "border-2 border-brand bg-tint text-brand" : "border border-stone-300 bg-white"}`}>{methodName(m, t)}</button>
           ))}
         </div>
-        <label className="flex items-center gap-3 font-semibold">📅 {t("onDay")}
+        <label className="flex items-center gap-3 font-semibold">{t("onDay")}
           <input className="inp flex-1 min-w-0 text-center" type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
         <button className="btn btn-primary w-full h-16 text-xl" disabled={amount <= 0}>{pay ? t("payNow") : t("save")} {amount > 0 && [qtyOf(bought, t), inr(amount)].filter(Boolean).join(" · ")}</button>
-        {sheet.entry && <button type="button" className="btn w-full border-red-300 text-red-700" onClick={onRemove}>🗑 {t("remove")}</button>}
+        {sheet.entry && <button type="button" className="btn w-full border-red-300 text-red-700" onClick={onRemove}>{t("remove")}</button>}
       </form>
     </Modal>
   );
@@ -399,7 +400,7 @@ function ItemSheet({ item, onClose, onDone }: { item: ExpenseItem; onClose: () =
           <div className="grid grid-cols-6 gap-2" role="group" aria-label={t("picture")}>
             {[...new Set([r.icon, ...ICONS])].slice(0, 18).map((i) => (
               <button key={i} type="button" aria-pressed={r.icon === i} aria-label={i} onClick={() => setR({ ...r, icon: i })}
-                className={`h-12 rounded-xl text-2xl ${r.icon === i ? "border-2 border-green-700 bg-green-50" : "border border-stone-200"}`}>{i}</button>
+                className={`h-12 rounded-xl text-2xl ${r.icon === i ? "border-2 border-brand bg-tint" : "border border-stone-200"}`}>{i}</button>
             ))}
           </div>
         </div>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { BookOpen, ChartColumn, History, LogOut, ReceiptText, Wallet, X, type LucideIcon } from "lucide-react";
 import { SHOP, cachedSections, flushExpenses, flushQueue, loadSections, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
 import { billGst, chargesGst, qtyLabel, rs, type Bill, type Product, type Section } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
@@ -39,9 +40,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const LINKS: [string, Key, string][] = [["/", "navBilling", "🧾"], ["/expenses", "navExpenses", "👛"], ["/bills", "navHistory", "📜"], ["/report", "navReport", "📊"], ["/menu", "navMenu", "📋"]];
+const LINKS: [string, Key, LucideIcon][] = [["/", "navBilling", ReceiptText], ["/expenses", "navExpenses", Wallet], ["/bills", "navHistory", History], ["/report", "navReport", ChartColumn], ["/menu", "navMenu", BookOpen]];
 
-/** Computers and tablets: brick-red side menu. Phones: top bar + bottom tabs. */
 /** The shop's mark: a serving cloche on a cream-and-gold seal. */
 export function Logo({ className = "size-10" }: { className?: string }) {
   return (
@@ -57,6 +57,7 @@ export function Logo({ className = "size-10" }: { className?: string }) {
   );
 }
 
+/** Computers and tablets: slim white side menu. Phones: top bar + bottom tabs. */
 function Nav() {
   const { t } = useLang();
   const path = usePathname();
@@ -79,39 +80,37 @@ function Nav() {
   return (
     <>
       {/* Side menu */}
-      <aside className="no-print hidden md:flex w-36 shrink-0 flex-col bg-[#a3330f] text-white py-5 px-3 gap-1">
-        <div className="flex flex-col items-center gap-2"><Logo className="size-14" /><div className="font-[family-name:var(--font-display)] text-2xl leading-tight text-center break-words tracking-wide">{SHOP.name}</div></div>
+      <aside className="no-print hidden md:flex w-28 shrink-0 flex-col bg-white border-r border-stone-200 py-5 px-3 gap-1.5 overflow-y-auto no-scrollbar">
+        <div className="flex flex-col items-center gap-2"><Logo className="size-14" /><div className="font-[family-name:var(--font-display)] text-lg leading-tight text-center break-words text-brand">{SHOP.name}</div></div>
         <div className="flex flex-col items-center gap-1 mt-1 mb-4">{status}</div>
-        {LINKS.map(([href, key, icon]) => {
+        {LINKS.map(([href, key, Icon]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
-              className={`flex flex-col items-center gap-0.5 rounded-xl py-3 font-semibold transition ${on ? "bg-white text-[#a3330f] shadow" : "text-white/90 hover:bg-white/10"}`}>
-              <span className="text-2xl leading-none" aria-hidden>{icon}</span>{t(key)}
+              className={`flex flex-col items-center gap-1.5 rounded-2xl py-3 text-sm transition ${on ? "bg-brand text-white font-semibold" : "text-stone-600 font-medium hover:bg-tint hover:text-brand"}`}>
+              <Icon className="size-6" strokeWidth={1.8} aria-hidden />{t(key)}
             </Link>
           );
         })}
-        <LangSwitch className="mt-auto border-white/70 py-2" />
-        <button className="py-3 rounded-xl font-semibold text-white/90 hover:bg-white/10" onClick={logout}>⎋ {t("logout")}</button>
+        <LangSwitch className="mt-auto border-stone-200 text-stone-700 py-2 text-sm" />
+        <button className="flex items-center justify-center gap-1.5 py-3 rounded-2xl text-sm font-medium text-stone-600 hover:bg-tint hover:text-brand" onClick={logout}><LogOut className="size-4" aria-hidden />{t("logout")}</button>
       </aside>
 
       {/* Phones: top bar */}
-      <header className="no-print md:hidden flex items-center gap-2 bg-[#a3330f] text-white px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
-        <Logo className="size-10 shrink-0" /><span className="min-w-0 font-[family-name:var(--font-display)] text-[1.45rem] leading-none pt-1 truncate">{SHOP.name}</span>
+      <header className="no-print md:hidden flex items-center gap-2 bg-white border-b border-stone-200 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shrink-0">
+        <Logo className="size-10 shrink-0" /><span className="min-w-0 font-[family-name:var(--font-display)] text-[1.35rem] leading-none pt-1 truncate text-brand">{SHOP.name}</span>
         <span className="ml-auto flex gap-1 whitespace-nowrap">{status}</span>
-        <LangSwitch className="border-white/70 shrink-0" />
-        <button className="size-10 shrink-0 rounded-full bg-white/15 grid place-items-center" aria-label={t("logout")} title={t("logout")} onClick={logout}>
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" /></svg>
-        </button>
+        <LangSwitch className="border-stone-200 text-stone-700 shrink-0" />
+        <button className="size-10 shrink-0 rounded-full border border-stone-200 text-stone-600 grid place-items-center" aria-label={t("logout")} title={t("logout")} onClick={logout}><LogOut className="size-5" aria-hidden /></button>
       </header>
       {/* Phones: bottom tabs */}
       <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-5 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
-        {LINKS.map(([href, key, icon]) => {
+        {LINKS.map(([href, key, Icon]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-[#a3330f] font-bold" : "text-stone-500"}`}>
-              <span className={`text-2xl leading-none px-4 py-1 rounded-full transition ${on ? "bg-orange-100" : ""}`} aria-hidden>{icon}</span>
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-brand font-semibold" : "text-stone-500"}`}>
+              <span className={`px-4 py-1 rounded-full transition ${on ? "bg-brand text-white" : ""}`}><Icon className="size-6" strokeWidth={1.8} aria-hidden /></span>
               {t(key)}
             </Link>
           );
@@ -133,21 +132,6 @@ export function useSections(products: Product[]): [Section[], () => Promise<Sect
   const unknown = [...new Set(products.map((p) => p.category))].filter((c) => list.length > 0 && !list.some((s) => s.id === c));
   return [[...list, ...unknown.map((id) => ({ id, name_en: t("otherSection"), name_mr: t("otherSection") }))], reload];
 }
-/** Section colours: light shades of the brick-red theme; `on` is the dark shade a picked tile turns. */
-const TONE: Record<string, { tile: string; on: string; icon: string; ink: string }> = {
-  nashta: { tile: "bg-[#fbe4dc] border-[#f0c2b0]", on: "bg-[#b5461f] border-[#93360f]", icon: "bg-[#f6cdbd] text-[#a3330f]", ink: "text-[#a3330f]" },
-  farsan: { tile: "bg-[#fdebd0] border-[#f3cd96]", on: "bg-[#c2621a] border-[#9c4c0d]", icon: "bg-[#f9d9a8] text-[#b45309]", ink: "text-[#b45309]" },
-  mithai: { tile: "bg-[#f8dbe8] border-[#eab3cc]", on: "bg-[#ad2b5d] border-[#8a1d47]", icon: "bg-[#f1c0d6] text-[#9d174d]", ink: "text-[#9d174d]" },
-};
-/** Sections added by the owner take these in turn (s1, s2, …). */
-const MORE = [
-  { tile: "bg-[#e3f0dc] border-[#bcd9ad]", on: "bg-[#47762f] border-[#355c22]", icon: "bg-[#cde4c0] text-[#3f6b29]", ink: "text-[#3f6b29]" },
-  { tile: "bg-[#dcebf3] border-[#b0d0e1]", on: "bg-[#2b6a8a] border-[#1f526c]", icon: "bg-[#c0dcea] text-[#245d7a]", ink: "text-[#245d7a]" },
-  { tile: "bg-[#e9e1f4] border-[#cbbbe3]", on: "bg-[#6b4a9c] border-[#54387d]", icon: "bg-[#d8caeb] text-[#5d3f8a]", ink: "text-[#5d3f8a]" },
-  { tile: "bg-[#f5edc6] border-[#e0d08a]", on: "bg-[#7d6710] border-[#62500a]", icon: "bg-[#eadd9b] text-[#6b580c]", ink: "text-[#6b580c]" },
-];
-export const toneOf = (id: string) => TONE[id] ?? MORE[((parseInt(id.slice(1)) || 1) - 1) % MORE.length];
-
 /** Line icons for the sections: a star, a steaming bowl, a chakli spiral, a wrapped sweet; a covered dish for added ones. */
 export function SectionIcon({ id, className = "size-5" }: { id: string; className?: string }) {
   const d = {
@@ -277,8 +261,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <div role="dialog" aria-modal="true" aria-label={title} className="rise bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl p-4 pt-2 sm:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="sm:hidden mx-auto h-1.5 w-12 rounded-full bg-stone-300" aria-hidden />
         <div className="flex justify-between items-center gap-2">
-          <h2 className="text-2xl font-bold min-w-0">{title}</h2>
-          <button className="size-11 shrink-0 rounded-full bg-stone-100 text-xl active:scale-90 transition" aria-label={t("close")} onClick={onClose}>✕</button>
+          <h2 className="text-xl font-semibold min-w-0">{title}</h2>
+          <button className="size-11 shrink-0 rounded-full bg-stone-100 text-xl active:scale-90 transition" aria-label={t("close")} onClick={onClose}><X className="size-5 mx-auto" aria-hidden /></button>
         </div>
         {children}
       </div>

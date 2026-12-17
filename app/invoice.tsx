@@ -1,4 +1,5 @@
 "use client";
+import { FileText } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { billGst, chargesGst, inWords, qtyLabel, rs, type Bill } from "@/lib/bill";
@@ -24,7 +25,7 @@ function Invoice({ bill }: { bill: Bill }) {
   const no = bill.bill_no ? `#${bill.bill_no}` : `(${t("syncPending")})`;
 
   return (
-    <div style={{ width: 600, background: C.cream, color: C.ink, fontSize: 14, lineHeight: 1.35 }}>
+    <div style={{ width: 600, fontFamily: "var(--font-noto)", background: C.cream, color: C.ink, fontSize: 14, lineHeight: 1.35 }}>
       {/* Header band */}
       <div style={{ background: `linear-gradient(135deg, ${C.saffron}, ${C.maroon})`, color: "#fff", padding: "22px 26px 18px", display: "flex", gap: 16 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -173,7 +174,7 @@ export function PdfButton({ bill, className = "btn" }: { bill: Bill; className?:
 
   return (
     <>
-      <button className={className} disabled={making} onClick={make}>{making ? t("makingPdf") : `📄 ${t("pdfBill")}`}</button>
+      <button className={className} disabled={making} onClick={make}>{making ? t("makingPdf") : <><FileText className="size-5" aria-hidden />{t("pdfBill")}</>}</button>
       {making && <div aria-hidden style={{ position: "fixed", left: -10_000, top: 0 }}><div ref={ref}><Invoice bill={bill} /></div></div>}
     </>
   );

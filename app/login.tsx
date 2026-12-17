@@ -1,4 +1,6 @@
 "use client";
+import { Check } from "lucide-react";
+import { Food } from "./ui";
 import { useEffect, useId, useState } from "react";
 import { SHOP, supabase } from "@/lib/db";
 import { setLang, useLang, type Key } from "@/lib/i18n";
@@ -22,21 +24,21 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
   const features: Key[] = ["f1", "f2", "f3"];
   return (
     <div className="min-h-full flex-1 flex">
-      <aside className="hidden lg:flex w-[44%] flex-col justify-between p-12 text-white bg-[#a3330f]">
+      <aside className="hidden lg:flex w-[44%] flex-col justify-between p-12 text-white bg-brand">
         <div className="text-2xl font-bold">{SHOP.name}</div>
         <div>
-          <p className="text-5xl" aria-hidden="true">🍬 🥮 🍩</p>
+          <div className="flex -space-x-6" aria-hidden><Food id={28} className="w-44" /><Food id={20} className="w-44" /><Food id={11} className="w-44" /></div>
           <h2 className="mt-6 text-4xl font-bold leading-tight">{t("tagline")}</h2>
           <ul className="mt-8 space-y-3 text-lg">
-            {features.map((k) => <li key={k} className="flex gap-3"><span aria-hidden="true">✓</span>{t(k)}</li>)}
+            {features.map((k) => <li key={k} className="flex gap-3"><Check className="size-6 shrink-0" aria-hidden />{t(k)}</li>)}
           </ul>
         </div>
-        <p className="text-sm text-orange-100">© {new Date().getFullYear()} {SHOP.name}</p>
+        <p className="text-sm text-white/80">© {new Date().getFullYear()} {SHOP.name}</p>
       </aside>
 
-      <section className="flex-1 flex flex-col bg-[#F8ECD9]">
+      <section className="flex-1 flex flex-col bg-canvas">
         <div className="flex justify-between items-center p-4">
-          <span className="lg:invisible flex items-center gap-2 text-xl font-bold text-orange-900">
+          <span className="lg:invisible flex items-center gap-2 text-xl font-bold text-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icon-192.png" alt="" className="size-10 rounded-xl shadow" />{SHOP.name}</span>
           <LangSwitch className="border-neutral-300 bg-white" />
@@ -89,12 +91,12 @@ function PasswordInput({ id, value, onChange, autoComplete }: { id: string; valu
       <div className="relative">
         <input id={id} className="inp pr-20" type={show ? "text" : "password"} autoComplete={autoComplete} required value={value}
           onChange={(e) => onChange(e.target.value)} onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))} />
-        <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-sm font-semibold text-orange-700"
+        <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-sm font-semibold text-brand"
           aria-pressed={show} onClick={() => setShow(!show)}>
           {show ? t("hide") : t("show")}
         </button>
       </div>
-      {caps && <p className="text-sm text-amber-700">⚠ {t("capsLock")}</p>}
+      {caps && <p className="text-sm text-amber-700">{t("capsLock")}</p>}
     </>
   );
 }
@@ -169,7 +171,7 @@ export function Login() {
             </button>
           </form>
         )}
-        <button type="button" className="text-orange-700 font-semibold" onClick={() => go("signin")}>{t("backToLogin")}</button>
+        <button type="button" className="text-brand font-semibold" onClick={() => go("signin")}>{t("backToLogin")}</button>
       </AuthLayout>
     );
   }
@@ -183,7 +185,7 @@ export function Login() {
       <form className="space-y-4" onSubmit={signIn}>
         {emailField}
         <Field label={t("password")}
-          aside={<button type="button" className="text-sm font-semibold text-orange-700" onClick={() => go("forgot")}>{t("forgot")}</button>}>
+          aside={<button type="button" className="text-sm font-semibold text-brand" onClick={() => go("forgot")}>{t("forgot")}</button>}>
           {(id) => <PasswordInput id={id} value={password} onChange={setPassword} autoComplete="current-password" />}
         </Field>
         {err && <Alert kind="error">{err}</Alert>}

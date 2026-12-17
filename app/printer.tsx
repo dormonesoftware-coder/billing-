@@ -17,7 +17,7 @@ export function usePrint() {
   }, []);
   const note = state && (
     <div role={state === "failed" ? "alert" : "status"} className={`alert text-lg ${state === "failed" ? "bg-red-50 border-red-200 text-red-800" : "bg-green-50 border-green-200 text-green-800"}`}>
-      {state === "busy" ? `🖨️ ${t("printingNow")}` : state === "sent" ? `✓ ${t("printSent")}` : <>
+      {state === "busy" ? t("printingNow") : state === "sent" ? t("printSent") : <>
         {t("printerOff")}
         <span className="mt-2 flex gap-2">
           <button className="btn btn-primary flex-1" onClick={print}>{t("printAgain")}</button>
@@ -53,7 +53,7 @@ export function PrinterCard() {
   }
   return (
     <details className="card overflow-hidden">
-      <summary className="p-4 cursor-pointer text-lg font-bold">🖨️ {t("billPrinter")} <span className={`ml-1 rounded-full px-2.5 py-0.5 text-sm ${ready ? "bg-green-100 text-green-800" : "bg-stone-200 text-stone-700"}`}>{ready ? `✓ ${t("printerReady")}` : t("printerNone")}</span></summary>
+      <summary className="p-4 cursor-pointer text-lg font-bold">{t("billPrinter")} <span className={`ml-1 rounded-full px-2.5 py-0.5 text-sm ${ready ? "bg-green-100 text-green-800" : "bg-stone-200 text-stone-700"}`}>{ready ? t("printerReady") : t("printerNone")}</span></summary>
       <div className="px-4 pb-4 space-y-3">
         {!can ? <p className="text-lg">{t("printerBrowser")}</p> : <>
           {!ready && <ol className="list-decimal pl-6 text-lg space-y-1"><li>{t("printerStep1")}</li><li>{t("printerStep2")}</li><li>{t("printerStep3")}</li></ol>}

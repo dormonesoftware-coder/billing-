@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { GSTIN_RE, chargesGst, matches, type Product, type Section, type Shop } from "@/lib/bill";
 import { SHOP, cachedMenu, loadMenu, saveShop, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
-import { Modal, SectionIcon, toneOf, useSections } from "../ui";
+import { Food, Modal, SectionIcon, useSections } from "../ui";
 import { PrinterCard } from "../printer";
 import { useInstall } from "@/lib/install";
 import { bothNames, toEnglish, toMarathi } from "@/lib/translit";
@@ -33,8 +33,8 @@ export default function Menu() {
 
   return (
     <div className="overflow-y-auto w-full">
-      <div className="sticky top-0 z-[5] bg-[#F8ECD9]/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
-        <input className="inp" type="search" placeholder={`🔍 ${t("search")}`} aria-label={t("search")} value={query}
+      <div className="sticky top-0 z-[5] bg-canvas/95 backdrop-blur p-3 pb-2 flex gap-2 max-w-3xl mx-auto">
+        <input className="inp" type="search" placeholder={`${t("search")}`} aria-label={t("search")} value={query}
           onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
         <button className="btn btn-primary shrink-0 whitespace-nowrap" onClick={() => setEditing({ ...blank })}>{t("newItem")}</button>
       </div>
@@ -42,7 +42,7 @@ export default function Menu() {
         {msg && <p role="status" className="alert bg-green-50 border-green-200 text-green-800 text-lg">{msg}</p>}
         {!query && install && (
           <div className="card p-4 flex flex-wrap items-center gap-3">
-            <span className="flex-1 min-w-52 text-lg"><b className="block">📲 {t("installApp")}</b>{t("installNote")}</span>
+            <span className="flex-1 min-w-52 text-lg"><b className="block">{t("installApp")}</b>{t("installNote")}</span>
             <button className="btn btn-primary flex-1 sm:flex-none" onClick={install}>{t("installNow")}</button>
           </div>
         )}
@@ -54,19 +54,19 @@ export default function Menu() {
           const items = found.filter((r) => r.category === s.id);
           return items.length > 0 && (
             <section key={s.id} className="space-y-2">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-stone-800"><span className={`size-8 rounded-lg grid place-items-center ${toneOf(s.id).icon}`}><SectionIcon id={s.id} /></span>{nameIn(lang, s)} <span className="text-sm rounded-full bg-stone-200 px-2.5">{items.length}</span></h2>
+              <h2 className="flex items-center gap-2 text-lg font-bold text-stone-800"><span className={"size-8 rounded-lg grid place-items-center bg-tint text-brand"}><SectionIcon id={s.id} /></span>{nameIn(lang, s)} <span className="text-sm rounded-full bg-stone-200 px-2.5">{items.length}</span></h2>
               <ul className="card divide-y divide-stone-100 overflow-hidden">
                 {items.map((r) => (
                   <li key={r.id}>
-                    <button className={`w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left hover:bg-orange-50/60 active:bg-orange-50 ${r.active ? "" : "opacity-60"}`}
+                    <button className={`w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left hover:bg-tint active:bg-tint ${r.active ? "" : "opacity-60"}`}
                       onClick={() => setEditing({ ...r, gst_rate: Number(r.gst_rate ?? 0) })}>
-                      <span className={`size-11 shrink-0 rounded-xl grid place-items-center ${toneOf(r.category).icon} ${r.active ? "" : "grayscale opacity-60"}`} aria-hidden><SectionIcon id={r.category} className="size-6" /></span>
+                      <Food id={r.id} className={`w-16 shrink-0 ${r.active ? "" : "grayscale"}`} />
                       <span className="flex-1 min-w-0">
                         <span className="block text-lg font-semibold truncate">{nameIn(lang, r)}</span>
                         <span className="block text-sm text-neutral-500 truncate">{nameIn(other, r)}</span>
                       </span>
                       <span className="text-right shrink-0">
-                        <span className="inline-block rounded-full bg-orange-50 border border-orange-200 px-2.5 text-lg font-bold">₹{r.price}<span className="text-sm font-normal text-stone-500"> / {t(r.unit)}</span></span>
+                        <span className="inline-block text-lg font-semibold">₹{r.price}<span className="text-sm font-normal text-stone-500"> / {t(r.unit)}</span></span>
                         {!r.active && <span className="inline-block text-xs font-bold px-2 rounded-full bg-neutral-200">{t("hiddenTag")}</span>}
                       </span>
                       <span className="text-2xl text-stone-300" aria-hidden>›</span>
@@ -119,12 +119,12 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
   };
   const autoNote = (f: "en" | "mr") => auto === f && (
     <div className="pt-1 space-y-1">
-      <p className="text-sm text-green-800">✨ {t("autoFilled")}</p>
+      <p className="text-sm text-green-800">{t("autoFilled")}</p>
       {others.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {others.map((o) => (
             <button key={o} type="button" aria-pressed={r.name_mr === o} onClick={() => set({ name_mr: o })}
-              className={`px-3 min-h-10 rounded-full border-2 text-lg active:scale-95 ${r.name_mr === o ? "bg-green-700 border-green-700 text-white" : "bg-white"}`}>{o}</button>
+              className={`px-3 min-h-10 rounded-full border-2 text-lg active:scale-95 ${r.name_mr === o ? "bg-brand border-brand text-white" : "bg-white"}`}>{o}</button>
           ))}
         </div>
       )}
@@ -153,7 +153,7 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
   }
   const why = (m: string) => (/fetch|network/i.test(m) ? t("noNet") : m);
   const pick = "btn flex-1 px-1 min-h-12 text-base";
-  const on = "bg-green-700 border-green-700 text-white";
+  const on = "bg-brand border-brand text-white";
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -163,13 +163,13 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
     const row = { ...r, id: undefined, name_en: r.name_en.trim(), name_mr: r.name_mr?.trim() || null };
     const { error } = r.id ? await supabase.from("products").update(row).eq("id", r.id) : await supabase.from("products").insert(row);
     setBusy(false);
-    if (error) setErr(t("notSaved") + why(error.message)); else onDone(`✓ ${nameIn(lang, row)} ${t("saved")}`);
+    if (error) setErr(t("notSaved") + why(error.message)); else onDone(`${nameIn(lang, row)} ${t("saved")}`);
   }
   async function remove() {
     setBusy(true);
     const { error } = await supabase.from("products").delete().eq("id", r.id!);
     setBusy(false);
-    if (error) { setAsking(false); setErr(t("notDeleted") + why(error.message)); } else onDone(`🗑 ${nameIn(lang, item)} ${t("deleted")}`);
+    if (error) { setAsking(false); setErr(t("notDeleted") + why(error.message)); } else onDone(`${nameIn(lang, item)} ${t("deleted")}`);
   }
 
   if (asking) return (
@@ -206,23 +206,23 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("section")}>
             {sections.map(({ id, ...s }) => (
               <button key={id} type="button" aria-pressed={r.category === id} onClick={() => set({ category: id })}
-                className={`${pick} leading-tight ${toneOf(id).tile} ${r.category === id ? "ring-4 ring-green-700" : ""}`}>{r.category === id ? "✓ " : ""}{nameIn(lang, s)}</button>
+                className={`${pick} leading-tight ${r.category === id ? on : ""}`}>{nameIn(lang, s)}</button>
             ))}
-            {naming === null && <button type="button" className={`${pick} leading-tight border-dashed border-2 border-green-700 text-green-800`} onClick={() => setNaming("")}>＋ {t("newSection")}</button>}
+            {naming === null && <button type="button" className={`${pick} leading-tight border-dashed border-2 border-brand text-brand`} onClick={() => setNaming("")}>+ {t("newSection")}</button>}
           </div>
           {naming !== null && (
-            <div className="mt-2 rounded-xl border-2 border-green-700 bg-green-50 p-3 space-y-2">
+            <div className="mt-2 rounded-xl border-2 border-brand bg-tint p-3 space-y-2">
               <label className="block"><span className="font-semibold">{t("sectionName")}</span>
                 <input className="inp" autoFocus maxLength={30} value={naming} onChange={(e) => setNaming(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSection(); } }} /></label>
               <div className="flex gap-2">
                 <button type="button" className="btn flex-1" onClick={() => setNaming(null)}>{t("close")}</button>
-                <button type="button" className="btn btn-primary flex-1" disabled={busy || !naming.trim()} onClick={addSection}>＋ {t("addIt")}</button>
+                <button type="button" className="btn btn-primary flex-1" disabled={busy || !naming.trim()} onClick={addSection}>+ {t("addIt")}</button>
               </div>
             </div>
           )}
           {/^s\d+$/.test(r.category) && isEmpty(r.category) && naming === null && (
-            <button type="button" className="min-h-11 text-red-700 font-semibold underline underline-offset-4" disabled={busy} onClick={() => dropSection(r.category)}>🗑 {t("deleteSection")}</button>
+            <button type="button" className="min-h-11 text-red-700 font-semibold underline underline-offset-4" disabled={busy} onClick={() => dropSection(r.category)}>{t("deleteSection")}</button>
           )}
         </div>
         <div>
@@ -242,7 +242,7 @@ function ItemSheet({ item, sections, reloadSections, isEmpty, onClose, onDone }:
           <input className="inp" type="number" inputMode="numeric" value={r.sort} onChange={(e) => set({ sort: +e.target.value })} /></label>
         {err && <p role="alert" className="bg-red-100 border-2 border-red-300 rounded-xl p-3">{err}</p>}
         <button className="btn btn-primary w-full text-xl" disabled={busy}>{t("save")}</button>
-        {item.id && <button type="button" className="btn w-full border-red-300 text-red-700" onClick={() => setAsking(true)}>🗑 {t("deleteItem")}</button>}
+        {item.id && <button type="button" className="btn w-full border-red-300 text-red-700" onClick={() => setAsking(true)}>{t("deleteItem")}</button>}
       </form>
     </Modal>
   );
@@ -262,12 +262,12 @@ function GstSwitch({ onNeedGstin }: { onNeedGstin: () => void }) {
     const e = await saveShop({ ...SHOP, gst_on: v });
     if (e) { setOn(!v); setErr(t("notSaved") + (/fetch|network/i.test(e) ? t("noNet") : e)); }
   }
-  const btn = "flex-1 min-h-14 rounded-xl border-2 text-xl font-bold active:scale-95 transition disabled:opacity-40";
+  const btn = "flex-1 min-h-13 rounded-xl border border-stone-300 text-lg font-semibold active:scale-95 transition disabled:opacity-40";
   return (
     <section className="card p-4 space-y-2">
-      <h2 className="text-lg font-bold">🧾 {t("gstOnBills")}</h2>
+      <h2 className="text-lg font-bold">{t("gstOnBills")}</h2>
       <div className="flex gap-2" role="group" aria-label={t("gstOnBills")}>
-        <button className={`${btn} ${shown ? "bg-green-700 border-green-700 text-white" : "bg-white"}`} aria-pressed={shown} onClick={() => flip(true)}>{t("gstOn")}</button>
+        <button className={`${btn} ${shown ? "bg-brand border-brand text-white" : "bg-white"}`} aria-pressed={shown} onClick={() => flip(true)}>{t("gstOn")}</button>
         <button className={`${btn} ${!shown ? "bg-neutral-700 border-neutral-700 text-white" : "bg-white"}`} aria-pressed={!shown} onClick={() => flip(false)}>{t("gstOff")}</button>
       </div>
       <p className="text-neutral-600">{canOn ? t(on ? "gstOnNote" : "gstOffNote") : t("gstNeedsGstin")}</p>
@@ -302,13 +302,13 @@ function ShopForm({ wantGst, onSaved }: { wantGst: boolean; onSaved: () => void 
     // The switch above owns gst_on, except right after GST On was tapped: then a valid GSTIN turns GST on.
     const gst_on = wantGst && !!gstin && s.gst_scheme === "regular" ? true : SHOP.gst_on;
     const err = await saveShop({ ...s, gstin, name: s.name.trim() || SHOP.name, gst_on });
-    setMsg(err ? t("notSaved") + (/fetch|network/i.test(err) ? t("noNet") : err) : `✓ ${t("saved")}`);
+    setMsg(err ? t("notSaved") + (/fetch|network/i.test(err) ? t("noNet") : err) : t("saved"));
     if (!err) onSaved();
   }
   return (
     <details className="card overflow-hidden" open={open || wantGst}
       onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen(o); if (o) setS({ ...SHOP }); }}>
-      <summary className="p-3 text-lg font-bold cursor-pointer">🏪 {t("shopDetails")}</summary>
+      <summary className="p-3 text-lg font-bold cursor-pointer">{t("shopDetails")}</summary>
       <form onSubmit={save} className="p-3 pt-0 grid sm:grid-cols-2 gap-3">
         {field("name", t("shopName"), { required: true })}
         {field("phone", t("shopPhone"), { type: "tel", inputMode: "tel" })}

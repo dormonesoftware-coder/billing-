@@ -1,4 +1,5 @@
 "use client";
+import { Banknote, ReceiptText, Smartphone, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { chargesGst, qtyLabel, rs, summarize, type Bill, type GstRow, type ItemSale } from "@/lib/bill";
 import { SHOP, loadExpenses, loadRange, type Period } from "@/lib/db";
@@ -62,34 +63,33 @@ export default function Report() {
 
   const r = summarize(bills);
   const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
-  const card = (icon: string, tint: string, label: string, v: string) => (
+  const card = (Icon: LucideIcon, label: string, v: string) => (
     <div className="card p-3 flex items-center gap-3">
-      <span className={`size-11 shrink-0 rounded-xl grid place-items-center text-xl ${tint}`} aria-hidden>{icon}</span>
+      <span className="size-11 shrink-0 rounded-xl grid place-items-center bg-tint text-brand"><Icon className="size-5" aria-hidden /></span>
       <span className="min-w-0"><span className="block label leading-tight">{label}</span><span className="block text-2xl font-bold">{v}</span></span>
     </div>
   );
 
   return (
-    <div id="report" className="p-3 overflow-y-auto space-y-4 max-w-3xl w-full mx-auto">
+    <div id="report" className="py-3 px-[max(0.75rem,calc(50%-23.25rem))] overflow-y-auto space-y-4 w-full">
       <div className="card p-3"><PeriodPicker p={p} range /></div>
       {state === "loading" && <p className="text-neutral-500">{t("loading")}</p>}
       {state === "offline" && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
       {r.pending > 0 && <p className="alert bg-yellow-50 border-yellow-300">{r.pending} {t("pendingIncluded")}</p>}
-      <div className="relative overflow-hidden rounded-xl bg-[#a3330f] text-white p-5">
-        <span className="absolute -right-8 -top-8 size-32 rounded-full bg-white/10" aria-hidden />
-        <div className="label text-orange-100 relative">📈 {t("sales")}</div>
-        <div className="text-5xl font-bold relative">{inr(r.total)}</div>
-        <div className="mt-3 h-2.5 rounded-full bg-white/25 overflow-hidden flex relative" aria-hidden>
-          <span className="bg-emerald-300" style={{ width: `${r.total ? (r.cash / r.total) * 100 : 0}%` }} />
-          <span className="bg-violet-300" style={{ width: `${r.total ? (r.upi / r.total) * 100 : 0}%` }} />
+      <div className="card p-5">
+        <div className="label">{t("sales")}</div>
+        <div className="text-5xl font-bold">{inr(r.total)}</div>
+        <div className="mt-3 h-2.5 rounded-full bg-stone-100 overflow-hidden flex gap-0.5" aria-hidden>
+          <span className="bg-brand" style={{ width: `${r.total ? (r.cash / r.total) * 100 : 0}%` }} />
+          <span className="bg-brand/35" style={{ width: `${r.total ? (r.upi / r.total) * 100 : 0}%` }} />
         </div>
-        <div className="mt-1 flex justify-between text-sm text-orange-50 relative"><span>💵 {t("cash")} {inr(r.cash)}</span><span>📱 UPI {inr(r.upi)}</span></div>
+        <div className="mt-1 flex justify-between text-sm text-stone-600"><span>{t("cash")} {inr(r.cash)}</span><span>UPI {inr(r.upi)}</span></div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        {card("💵", "bg-emerald-100", t("cash"), inr(r.cash))}
-        {card("📱", "bg-violet-100", "UPI", inr(r.upi))}
-        {card("🧾", "bg-orange-100", t("bills"), String(r.bills))}
-        {card("👛", "bg-red-100", t(mode === "day" && day === p.today ? "todayExpenses" : "spent"), spent === null ? "…" : inr(spent))}
+        {card(Banknote, t("cash"), inr(r.cash))}
+        {card(Smartphone, "UPI", inr(r.upi))}
+        {card(ReceiptText, t("bills"), String(r.bills))}
+        {card(Wallet, t(mode === "day" && day === p.today ? "todayExpenses" : "spent"), spent === null ? "…" : inr(spent))}
       </div>
       {state !== "loading" && graph.length > 1 && (
         <RevenueChart data={graph} unit={unit} current={mode === "day" ? day : ""} label={label} onOpen={open} />
@@ -125,15 +125,15 @@ export default function Report() {
       )}
       {periods.length > 1 && (
         <section className="card p-4 space-y-2">
-          <h2 className="text-lg font-bold">📅 {t(unit === "month" ? "byMonth" : "byDay")}</h2>
+          <h2 className="text-lg font-bold">{t(unit === "month" ? "byMonth" : "byDay")}</h2>
           <p className="text-sm text-neutral-500">{t("tapToOpen")}</p>
           {periods.map((p) => (
-            <button key={p.period} onClick={() => open(p.period)} className="block w-full text-left rounded-xl p-2 hover:bg-orange-50 active:bg-orange-100">
+            <button key={p.period} onClick={() => open(p.period)} className="block w-full text-left rounded-xl p-2 hover:bg-tint active:bg-tint">
               <div className="flex justify-between gap-2">
                 <span className="font-semibold">{label(p.period)}</span>
-                <span className="whitespace-nowrap"><span className="text-neutral-500">🧾 {p.bills}</span> · <b>₹{p.total}</b></span>
+                <span className="whitespace-nowrap"><span className="text-neutral-500">{p.bills} {t("bills")}</span> · <b>₹{p.total}</b></span>
               </div>
-              <div className="h-2.5 rounded-full bg-orange-100 mt-1"><div className="h-2.5 rounded-full bg-orange-700" style={{ width: `${(p.total / Math.max(...periods.map((x) => x.total), 1)) * 100}%` }} /></div>
+              <div className="h-2.5 rounded-full bg-tint mt-1"><div className="h-2.5 rounded-full bg-brand" style={{ width: `${(p.total / Math.max(...periods.map((x) => x.total), 1)) * 100}%` }} /></div>
             </button>
           ))}
         </section>
@@ -150,16 +150,16 @@ function MostSold({ items }: { items: ItemSale[] }) {
   const top = items[0]?.amount || 1;
   return (
     <section className="card p-4 space-y-3">
-      <h2 className="text-lg font-bold">🏆 {t("mostSold")}</h2>
+      <h2 className="text-lg font-bold">{t("mostSold")}</h2>
       {items.length === 0 ? <p>{t("noSalesRange")}</p>
         : <ol className="space-y-2">
           {items.map((i, n) => (
             <li key={i.name + i.unit}>
               <div className="flex justify-between gap-2">
-                <span className="font-semibold">{["🥇", "🥈", "🥉"][n] ?? `${n + 1}.`} {nameIn(lang, { name_en: i.name, name_mr: i.name_mr })}</span>
+                <span className="font-semibold">{`${n + 1}.`} {nameIn(lang, { name_en: i.name, name_mr: i.name_mr })}</span>
                 <span className="whitespace-nowrap"><span className="text-neutral-500">{i.unit === "250g" ? qtyLabel("250g", i.qty) : `× ${i.qty}`}</span> · <b>₹{i.amount}</b></span>
               </div>
-              <div className="h-2.5 rounded-full bg-orange-100 mt-1"><div className="h-2.5 rounded-full bg-orange-700" style={{ width: `${(i.amount / top) * 100}%` }} /></div>
+              <div className="h-2.5 rounded-full bg-tint mt-1"><div className="h-2.5 rounded-full bg-brand" style={{ width: `${(i.amount / top) * 100}%` }} /></div>
             </li>
           ))}
         </ol>}
@@ -192,14 +192,14 @@ function RevenueChart({ data, unit, current, label, onOpen }: {
   return (
     <section className="card p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">📈 {t("revenueGraph")}</h2>
+        <h2 className="text-lg font-bold">{t("revenueGraph")}</h2>
         <div className="seg w-44" role="group">
-          <button aria-pressed={!line} onClick={() => choose("bar")}>▮ {t("chartBars")}</button>
-          <button aria-pressed={line} onClick={() => choose("line")}>〰 {t("chartLine")}</button>
+          <button aria-pressed={!line} onClick={() => choose("bar")}>{t("chartBars")}</button>
+          <button aria-pressed={line} onClick={() => choose("line")}>{t("chartLine")}</button>
         </div>
       </div>
       <div>
-        <p className="text-stone-600 mt-1" aria-live="polite">{label(shown.key)}: <b className="text-stone-900">₹{shown.total.toLocaleString("en-IN")}</b> · 🧾 {shown.bills}</p>
+        <p className="text-stone-600 mt-1" aria-live="polite">{label(shown.key)}: <b className="text-stone-900">₹{shown.total.toLocaleString("en-IN")}</b> · {shown.bills} {t("bills")}</p>
       </div>
       <div className="relative h-52 mt-4 ml-11">
         {[0, 0.5, 1].map((f) => (
@@ -212,11 +212,11 @@ function RevenueChart({ data, unit, current, label, onOpen }: {
           const si = data.indexOf(shown);
           return <>
             <svg className="absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-              <polygon points={`${x(0)},100 ${pts} ${x(data.length - 1)},100`} fill="#a3330f" fillOpacity={0.1} />
-              <polyline points={pts} fill="none" stroke="#a3330f" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-              <line x1={x(si)} x2={x(si)} y1={0} y2={100} stroke="#a3330f" strokeOpacity={0.35} strokeDasharray="3 3" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              <polygon points={`${x(0)},100 ${pts} ${x(data.length - 1)},100`} fill="var(--color-brand)" fillOpacity={0.1} />
+              <polyline points={pts} fill="none" stroke="var(--color-brand)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              <line x1={x(si)} x2={x(si)} y1={0} y2={100} stroke="var(--color-brand)" strokeOpacity={0.35} strokeDasharray="3 3" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             </svg>
-            <span className="absolute size-3.5 rounded-full bg-[#a3330f] ring-2 ring-white -translate-x-1/2 translate-y-1/2 pointer-events-none"
+            <span className="absolute size-3.5 rounded-full bg-brand ring-2 ring-white -translate-x-1/2 translate-y-1/2 pointer-events-none"
               style={{ left: `${x(si)}%`, bottom: `${100 - y(shown.total)}%` }} />
           </>;
         })()}
@@ -226,7 +226,7 @@ function RevenueChart({ data, unit, current, label, onOpen }: {
             return (
               <button key={d.key} className="flex-1 min-w-0 h-full flex items-end" aria-label={`${label(d.key)}: ₹${d.total}`}
                 onMouseEnter={() => setPick(i)} onFocus={() => setPick(i)} onClick={() => (pick === i || on ? onOpen(d.key) : setPick(i))}>
-                {!line && <span className={`w-full max-w-4 mx-auto rounded-t-[4px] transition-colors ${on ? "bg-[#a3330f]" : "bg-[#dc9b84] hover:bg-[#c2603f]"}`}
+                {!line && <span className={`w-full max-w-4 mx-auto rounded-t-[4px] transition-colors ${on ? "bg-brand" : "bg-brand/35 hover:bg-brand/70"}`}
                   style={{ height: `${(d.total / max) * 100}%`, minHeight: d.total ? 3 : 0 }} />}
               </button>
             );
