@@ -6,11 +6,14 @@ import { GSTIN_RE, type Shop } from "@/lib/bill";
 import { SHOP, saveShop, supabase } from "@/lib/db";
 import { useLang, type Key } from "@/lib/i18n";
 import { useInstall } from "@/lib/install";
+import { isCompanyPass, saveApp, useShopApp } from "@/lib/lock";
 import { savePrefs, usePrefs } from "@/lib/prefs";
 import { THEMES, applyTheme, shades } from "@/lib/theme";
 import { Alert, Field, PasswordInput, resetLink } from "../login";
 import { PrinterCard } from "../printer";
-import { LINKS } from "../ui";
+import { ICONS } from "../icons";
+import { AskPass, LocksCard, Switch } from "../lock";
+import { LINKS, Logo, NavIcon } from "../ui";
 
 const useWhy = () => { const { t } = useLang(); return (m: string) => t("notSaved") + (/fetch|network/i.test(m) ? t("noNet") : m); };
 
@@ -24,6 +27,8 @@ export default function Settings() {
     <div className="flex-1 py-4 px-[max(0.75rem,calc(50%-23.25rem))] overflow-y-auto space-y-4 w-full">
       <h1 className="text-xl font-semibold">{t("navSettings")}</h1>
       <NamesCard key={lang} />
+      <IconsCard />
+      <LocksCard />
       <ThemeCard />
       <TopSwitch />
       <PasswordCard />
@@ -63,9 +68,9 @@ function NamesCard() {
       <div><h2 className="text-lg font-semibold">{t("names")}</h2><p className="text-stone-600">{t("namesNote")}</p></div>
       <Field label={t("shopName")}>{(id) => <input id={id} className="inp" required maxLength={40} value={shop} onChange={(e) => setShop(e.target.value)} />}</Field>
       <div className="grid sm:grid-cols-2 gap-3">
-        {LINKS.filter(([, k]) => k !== "navSettings").map(([, k, Icon]) => (
+        {LINKS.filter(([, k]) => k !== "navSettings").map(([, k]) => (
           <label key={k} className="flex items-center gap-3">
-            <span className="size-12 shrink-0 rounded-2xl bg-tint text-brand grid place-items-center"><Icon size={24} aria-hidden /></span>
+            <span className="size-12 shrink-0 rounded-2xl bg-tint text-brand grid place-items-center"><NavIcon k={k} size={24} /></span>
             <input className="inp" maxLength={14} aria-label={t(k)} placeholder={t(k)} value={names[k] ?? ""} onChange={(e) => setNames({ ...names, [k]: e.target.value })} />
           </label>
         ))}
@@ -73,6 +78,64 @@ function NamesCard() {
       {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
       <button className="btn btn-primary w-full sm:w-auto sm:px-10" disabled={busy}>{t("save")}</button>
     </form>
+  );
+}
+
+/** A photo of any size as a small square, on white so a see-through logo shows on the dark menu. */
+async function squarePicture(file: File) {
+  const pic = await createImageBitmap(file), c = document.createElement("canvas"), n = (c.width = c.height = 192), k = n / Math.max(pic.width, pic.height);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = "high";
+  g.drawImage(pic, (n - pic.width * k) / 2, (n - pic.height * k) / 2, pic.width * k, pic.height * k);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+
+/** The shop's logo and the menu icons. Only the software company's password opens it. */
+function IconsCard() {
+  const { lang, t } = useLang();
+  const app = useShopApp(), names = usePrefs().names?.[lang], why = useWhy();
+  const [ok, setOk] = useState(false), [slot, setSlot] = useState<Key | "logo">("logo"), [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const logo = slot === "logo", now = logo ? app.logo : app.icons?.[slot];
+  async function put(v: string | undefined) {
+    setBusy(true); setMsg(null);
+    const e = await saveApp((a) => (logo ? { ...a, logo: v } : { ...a, icons: { ...a.icons, [slot]: v } }));
+    setBusy(false);
+    setMsg(e ? { ok: false, text: why(e) } : { ok: true, text: t("saved") });
+  }
+  async function upload(f: File | undefined) {
+    if (!f) return;
+    const pic = await squarePicture(f).catch(() => null);
+    if (pic) put(pic); else setMsg({ ok: false, text: t("badPicture") });
+  }
+  const tile = (on: boolean) => `rounded-2xl border transition active:scale-95 ${on ? "border-brand ring-1 ring-brand bg-tint text-brand" : "border-stone-200 text-stone-700"}`;
+  return (
+    <details className="card overflow-hidden">
+      <summary className="p-4 cursor-pointer text-lg font-semibold">{t("changeIcons")}</summary>
+      <div className="px-4 pb-4 space-y-4">
+        {!ok ? <><p className="text-stone-600">{t("companyNote")}</p><AskPass label="companyPass" button="unlock" check={isCompanyPass} onOk={() => setOk(true)} /></> : <>
+          <p className="text-stone-600">{t("iconsNote")}</p>
+          <div className="grid grid-cols-4 sm:grid-cols-7 gap-2" role="group" aria-label={t("changeIcons")}>
+            <button type="button" aria-pressed={logo} onClick={() => { setSlot("logo"); setMsg(null); }} className={`${tile(logo)} p-2 flex flex-col items-center gap-1 text-xs font-medium`}><Logo className="size-9" />{t("logo")}</button>
+            {LINKS.map(([, k]) => (
+              <button key={k} type="button" aria-pressed={slot === k} onClick={() => { setSlot(k); setMsg(null); }} className={`${tile(slot === k)} p-2 flex flex-col items-center gap-1 text-xs font-medium min-w-0`}>
+                <span className="size-9 grid place-items-center"><NavIcon k={k} size={26} /></span><span className="max-w-full truncate leading-normal">{names?.[k] || t(k)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {logo && <label className="btn btn-primary relative flex-1 grid place-items-center cursor-pointer whitespace-nowrap">{t("uploadPicture")}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+            <button type="button" className="btn flex-1 whitespace-nowrap" disabled={busy || !now} onClick={() => put(undefined)}>{t("originalIcon")}</button>
+          </div>
+          <div className="grid grid-cols-6 sm:grid-cols-10 gap-2" role="group" aria-label={t("pickIcon")}>
+            {Object.entries(ICONS).map(([name, I]) => (
+              <button key={name} type="button" aria-label={name} title={name} aria-pressed={now === name} disabled={busy} onClick={() => put(name)} className={`${tile(now === name)} aspect-square grid place-items-center`}><I size={26} aria-hidden /></button>
+            ))}
+          </div>
+          {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
+        </>}
+      </div>
+    </details>
   );
 }
 
@@ -149,7 +212,7 @@ function TopSwitch() {
     <section className="card p-4 space-y-3">
       <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={flip} className="w-full min-h-12 flex items-center gap-4 text-left disabled:opacity-60">
         <span className="flex-1"><b className="block text-lg font-semibold">{t("showTop")}</b><span className="text-stone-600">{t("showTopNote")}</span></span>
-        <span className={`w-14 h-8 shrink-0 rounded-full p-1 transition ${on ? "bg-brand" : "bg-stone-300"}`} aria-hidden><span className={`block size-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : ""}`} /></span>
+        <Switch on={on} />
       </button>
       {err && <Alert kind="error">{err}</Alert>}
     </section>

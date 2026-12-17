@@ -4,6 +4,7 @@ import { ArrowRight, Banknote, Check, Eye, EyeOff, MessageCircle, Pencil, Printe
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
+import { isLocked, useShopApp } from "@/lib/lock";
 import { usePrefs } from "@/lib/prefs";
 import { EDIT_KEY, Food, Modal, Receipt, Rupee, UpiQr, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
@@ -36,7 +37,8 @@ export default function Billing() {
   const bar = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const today = useToday();
-  const { hideTop } = usePrefs();
+  const { hideTop } = usePrefs(), app = useShopApp();
+  const secret = isLocked(app, "navReport") || isLocked(app, "navHistory"); // sales are private, so not here either
   useEffect(() => { // "/" jumps to the search box on a computer keyboard
     const key = (e: KeyboardEvent) => { if (e.key === "/" && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); search.current?.focus(); } };
     window.addEventListener("keydown", key);
@@ -207,7 +209,7 @@ export default function Billing() {
         </div>
       </header>
       <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] [--bar:7rem] md:[--bar:5rem] overflow-y-auto overflow-x-hidden px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
-        {!query && <div className="pt-3 md:pt-5"><TodayStrip {...today} /></div>}
+        {!query && !secret && <div className="pt-3 md:pt-5"><TodayStrip {...today} /></div>}
         <div ref={bar} className="sticky top-0 z-[2] bg-canvas py-3">
           {/* Sections as picture cards. Four fit a phone side by side; more scroll. */}
           {!query && groups.length > 1 && (

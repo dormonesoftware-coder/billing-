@@ -4,12 +4,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { ChartBarIcon, ClockCounterClockwiseIcon, ForkKnifeIcon, GearSixIcon, ReceiptIcon, SignOutIcon, WalletIcon, type Icon } from "@phosphor-icons/react";
-import { X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { SHOP, cachedSections, flushExpenses, flushQueue, loadSections, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
 import { billGst, chargesGst, qtyLabel, rs, type Bill, type Product, type Section } from "@/lib/bill";
 import { nameIn, useLang, type Key, type Lang } from "@/lib/i18n";
+import { isLocked, knowsApp, loadApp, useShopApp } from "@/lib/lock";
 import { loadPrefs, usePrefs } from "@/lib/prefs";
 import "@/lib/install"; // listens from the first page, whichever it is
+import { ICONS } from "./icons";
+import { Gate } from "./lock";
 import { LangSwitch, Login, SetPassword } from "./login";
 
 /** Shows a sign-in form until there is a session, then the nav bar + page. */
@@ -19,12 +22,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [, setShopLoads] = useState(0);
   useEffect(() => {
     // Opened from a reset-password email: ask for a new password before showing the app.
-    const apply = (signedIn: boolean) => {
+    let turn = 0;
+    const apply = async (signedIn: boolean) => {
+      const mine = ++turn;
+      const asked = signedIn ? loadApp() : null;
+      if (asked && !knowsApp()) await Promise.race([asked, new Promise((r) => setTimeout(r, 5000))]); // a new phone learns the locks before it shows a page
+      if (mine !== turn) return; // signed out (or in) meanwhile
       setState(!signedIn ? "out" : recovery.active ? "recovery" : "in");
       if (signedIn) { loadShop(); loadPrefs(); }
     };
     supabase.auth.getSession().then(({ data }) => apply(!!data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => apply(!!s));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => { apply(!!s); }); // not returned: Supabase would wait for it and block our own requests
     const sync = () => { flushQueue(); flushExpenses(); };
     const fresh = () => setShopLoads((n) => n + 1); // the top bar shows the shop's name
     window.addEventListener("shop", fresh);
@@ -39,15 +47,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex-1 flex flex-col md:flex-row min-h-0">
       <Nav />
-      <main className="flex-1 flex flex-col min-h-0 min-w-0">{children}</main>
+      <main className="flex-1 flex flex-col min-h-0 min-w-0"><Gate>{children}</Gate></main>
     </div>
   );
 }
 
 export const LINKS: [string, Key, Icon][] = [["/", "navBilling", ReceiptIcon], ["/expenses", "navExpenses", WalletIcon], ["/bills", "navHistory", ClockCounterClockwiseIcon], ["/report", "navReport", ChartBarIcon], ["/menu", "navMenu", ForkKnifeIcon], ["/settings", "navSettings", GearSixIcon]];
 
-/** The shop's mark: two leaves opening into a V, a laddu held between them. `light` is for coloured backgrounds. */
+/** A page's icon in the menu: the shop's own choice, else the usual one. */
+export function NavIcon({ k, ...props }: { k: Key } & React.ComponentProps<Icon>) {
+  const Pick = ICONS[useShopApp().icons?.[k] ?? ""] ?? LINKS.find((l) => l[1] === k)![2];
+  return <Pick aria-hidden {...props} />;
+}
+
+/** The shop's mark: its own picture or icon, else two leaves opening into a V with a laddu held between them. `light` is for coloured backgrounds. */
 export function Logo({ className = "size-10", light = false }: { className?: string; light?: boolean }) {
+  const own = useShopApp().logo;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (own?.startsWith("data:image/")) return <img src={own} alt="" className={`rounded-[27%] bg-white object-cover ${className}`} />;
+  const Pick = ICONS[own ?? ""];
+  if (Pick) return <span className={`rounded-[27%] grid place-items-center ${light ? "bg-white text-brand" : "bg-brand text-white"} ${className}`}><Pick className="size-[62%]" weight="fill" aria-hidden /></span>;
   const [tile, mark] = light ? ["#fff", "var(--color-brand)"] : ["var(--color-brand)", "#fff"];
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden>
@@ -78,7 +97,7 @@ export const Rupee = () => <span className="rupee">₹</span>;
 /** Computers and tablets: slim dark side menu. Phones: top bar + bottom tabs. */
 function Nav() {
   const { lang, t } = useLang();
-  const names = usePrefs().names?.[lang];
+  const names = usePrefs().names?.[lang], app = useShopApp();
   const word = (k: Key) => names?.[k] || t(k);
   const path = usePathname();
   const router = useRouter();
@@ -104,12 +123,13 @@ function Nav() {
         <div className="px-2 flex flex-col items-center gap-2 text-center"><Logo light className="size-13" /><ShopName className="max-w-full" /></div>
         <div className="flex flex-col items-center gap-1 mt-2">{status}</div>
         <nav className="my-5 flex flex-col gap-2">
-          {LINKS.map(([href, key, Icon]) => {
+          {LINKS.map(([href, key]) => {
             const on = path === href;
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
                 className="tab">
-                <Icon size={26} weight={on ? "fill" : "regular"} aria-hidden />
+                <NavIcon k={key} size={26} weight={on ? "fill" : "regular"} />
+                {isLocked(app, key) && <Lock className="absolute right-3 top-2 size-3.5" strokeWidth={2.5} aria-label={t("locked")} />}
                 <span className="max-w-full px-1 truncate leading-normal">{word(key)}</span>
               </Link>
             );
@@ -126,16 +146,17 @@ function Nav() {
         <Logo light className="size-11 shrink-0" /><ShopName />
         <span className="ml-auto flex gap-1 whitespace-nowrap">{status}</span>
         <LangSwitch className="border-white/35 text-white shrink-0" />
-        <Link href="/settings" className={`size-11 shrink-0 rounded-full border grid place-items-center ${path === "/settings" ? "bg-white border-white text-brand" : "border-white/35"}`} aria-label={t("navSettings")} title={t("navSettings")}><GearSixIcon size={24} aria-hidden /></Link>
+        <Link href="/settings" className={`size-11 shrink-0 rounded-full border grid place-items-center ${path === "/settings" ? "bg-white border-white text-brand" : "border-white/35"}`} aria-label={t("navSettings")} title={t("navSettings")}><NavIcon k="navSettings" size={24} /></Link>
       </header>
       {/* Phones: bottom tabs */}
       <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-5 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
-        {LINKS.slice(0, 5).map(([href, key, Icon]) => {
+        {LINKS.slice(0, 5).map(([href, key]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-brand font-semibold" : "text-stone-500"}`}>
-              <span className={`px-4 py-1 rounded-full transition ${on ? "bg-brand text-white" : ""}`}><Icon size={24} aria-hidden /></span>
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-brand font-semibold" : "text-stone-500"}`}>
+              <span className={`px-4 py-1 rounded-full transition ${on ? "bg-brand text-white" : ""}`}><NavIcon k={key} size={24} /></span>
+              {!on && isLocked(app, key) && <Lock className="absolute right-2 top-1 size-3" strokeWidth={2.5} aria-label={t("locked")} />}
               <span className="max-w-full px-0.5 truncate leading-normal">{word(key)}</span>
             </Link>
           );

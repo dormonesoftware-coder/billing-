@@ -13,10 +13,11 @@ const sumGst = (rows: GstRow[]) => {
   return { gross: add((g) => g.gross), taxable: add((g) => g.taxable), cgst: add((g) => g.cgst), sgst: add((g) => g.sgst) };
 };
 import { nameIn, useLang } from "@/lib/i18n";
+import { isLocked, useShopApp } from "@/lib/lock";
 
 export default function Report() {
   const { lang, t } = useLang();
-  const p = usePeriod();
+  const p = usePeriod(), app = useShopApp();
   const { mode, date: day, a, b } = p;
   const [bills, setBills] = useState<Bill[]>([]);
   const [spent, setSpent] = useState<number | null>(null); // null = still loading
@@ -90,7 +91,7 @@ export default function Report() {
         {card(Banknote, t("cash"), inr(r.cash))}
         {card(Smartphone, "UPI", inr(r.upi))}
         {card(ReceiptText, t("bills"), String(r.bills))}
-        {card(Wallet, t(mode === "day" && day === p.today ? "todayExpenses" : "spent"), spent === null ? "…" : inr(spent))}
+        {!isLocked(app, "navExpenses") && card(Wallet, t(mode === "day" && day === p.today ? "todayExpenses" : "spent"), spent === null ? "…" : inr(spent))}
       </div>
       {state !== "loading" && graph.length > 1 && (
         <RevenueChart data={graph} unit={unit} current={mode === "day" ? day : ""} label={label} onOpen={open} />

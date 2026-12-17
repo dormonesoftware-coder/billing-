@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { qtyLabel, type Bill } from "@/lib/bill";
 import { loadBills, loadRange, localDay, pendingBetween, supabase } from "@/lib/db";
 import { nameIn, useLang } from "@/lib/i18n";
+import { isLocked, useShopApp } from "@/lib/lock";
 import { EDIT_KEY, Receipt, whatsappLink } from "../ui";
 import { PdfButton } from "../invoice";
 import { usePrint } from "../printer";
@@ -17,7 +18,7 @@ const join = (a: Bill[], b: Bill[]) => { const have = new Set(b.map((x) => x.id)
 export default function Bills() {
   const { lang, t } = useLang();
   const router = useRouter();
-  const p = usePeriod();
+  const p = usePeriod(), app = useShopApp();
   const { a, b, mode } = p;
   const [rows, setRows] = useState<Bill[]>([]);
   const [more, setMore] = useState(false);             // older bills are still on the server
@@ -72,10 +73,10 @@ export default function Bills() {
       <div className="card p-3 space-y-2">
         <PeriodPicker p={p} />
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      {!isLocked(app, "navReport") && <div className="grid grid-cols-2 gap-2">
         <div className="card p-4"><div className="label">{t("sales")}</div><div className="text-3xl font-bold">₹{sum.total.toLocaleString("en-IN")}</div></div>
         <div className="card p-4"><div className="label">{t("bills")}</div><div className="text-3xl font-bold">{sum.bills}</div></div>
-      </div>
+      </div>}
       {offline && <p role="alert" className="alert bg-red-50 border-red-200 text-red-800">{t("serverDown")}</p>}
       {busy && rows.length === 0 && <p className="text-lg text-stone-500">{t("loading")}</p>}
       {!busy && rows.length === 0 && (

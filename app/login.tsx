@@ -81,15 +81,15 @@ export function Field({ label, aside, children }: { label: string; aside?: React
   );
 }
 
-/** Password box with show/hide and a Caps Lock warning. */
-export function PasswordInput({ id, value, onChange, autoComplete }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string }) {
+/** Password box with show/hide and a Caps Lock warning. `pin`: hidden by dots but not a password to the browser, which would offer to fill it in for staff. */
+export function PasswordInput({ id, value, onChange, autoComplete, pin = false }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string; pin?: boolean }) {
   const { t } = useLang();
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
   return (
     <>
       <div className="relative">
-        <input id={id} className="inp pr-20" type={show ? "text" : "password"} autoComplete={autoComplete} required value={value}
+        <input id={id} className={`inp pr-20 ${pin && !show ? "[-webkit-text-security:disc]" : ""}`} type={show || pin ? "text" : "password"} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={autoComplete} required value={value}
           onChange={(e) => onChange(e.target.value)} onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))} />
         <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-sm font-semibold text-brand"
           aria-pressed={show} onClick={() => setShow(!show)}>
