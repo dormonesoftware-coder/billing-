@@ -1,5 +1,5 @@
 "use client";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Printer, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Phone, Plus, Printer, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { merge, type Expense, type Method } from "@/lib/expense";
@@ -65,7 +65,11 @@ export default function StaffPage() {
   const [pays, setPays] = useState<Expense[]>([]);
   const [err, setErr] = useState("");
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<{ kind: "details" | "month" | "pay" | "advance"; s: Staff } | { kind: "new" } | null>(null);
+  const [open, setOpen] = useState<{ kind: "details" | "pay" | "advance"; s: Staff } | { kind: "new" } | null>(null);
+  // One person's own page. Opening it adds a browser history step, so the phone's back button returns to the list.
+  const [person, setPerson] = useState<number | null>(null);
+  useEffect(() => { const back = () => setPerson(null); addEventListener("popstate", back); return () => removeEventListener("popstate", back); }, []);
+  const openPerson = (id: number) => { history.pushState({ person: id }, ""); setPerson(id); scrollTo(0, 0); };
 
   const load = useCallback(async () => {
     try {
@@ -100,9 +104,13 @@ export default function StaffPage() {
   const q = query.trim().toLowerCase(), found = (s: Staff) => !q || [s.name, s.phone, roleName(s.role, t)].some((x) => x?.toLowerCase().includes(q));
   const shown = staff?.filter((s) => s.active && found(s)) ?? [];
   const working = staff?.filter((s) => s.active) ?? [], left = staff?.filter((s) => !s.active) ?? [];
+  const p = person === null ? undefined : staff?.find((x) => x.id === person);
   const here = working.filter((s) => ["P", "H", "L"].includes(markOf(s.id, day)?.status ?? "")).length;
   return (
-    <main className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 max-w-3xl w-full mx-auto">
+    <main className={`flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 w-full mx-auto ${p ? "max-w-6xl" : "max-w-3xl"}`}>
+      {err && p && <Alert kind="error">{err}</Alert>}
+      {p ? <PersonPage s={p} marks={marks.filter((m) => m.staff_id === p.id)} pays={pays.filter((e) => e.item_id === p.item_id && !e.removed)} due={balance(p, marks, pays)} adv={openAdvance(p, pays)} start={day}
+        onMark={(d, change) => setMark(p.id, d, change)} onEdit={() => setOpen({ kind: "details", s: p })} onPay={(advance) => setOpen({ kind: advance ? "advance" : "pay", s: p })} onBack={() => history.back()} /> : <>
       <section className="card p-3 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-bold">{t("attendanceFor")}</h1>
@@ -127,7 +135,7 @@ export default function StaffPage() {
         return (
           <section key={s.id} className="card p-3 space-y-3">
             <div className="flex items-center gap-3">
-              <button className="flex flex-1 min-w-0 items-center gap-3 text-left" onClick={() => setOpen({ kind: "month", s })}>
+              <button className="flex flex-1 min-w-0 items-center gap-3 text-left" onClick={() => openPerson(s.id)}>
                 <Face s={s} />
                 <span className="min-w-0"><b className="block text-lg leading-tight truncate">{s.name}</b>
                   <span className="text-sm text-stone-600">{s.role && `${roleName(s.role, t)} · `}{inr(dayRate(s))} {t("perDay")} · {inr(monthRate(s))} {t("perMonth")}</span></span>
@@ -164,18 +172,18 @@ export default function StaffPage() {
         <details className="card p-3">
           <summary className="min-h-10 font-semibold text-stone-600 cursor-pointer">{t("leftJob")} ({left.length})</summary>
           <ul className="divide-y divide-stone-200">{left.map((s) => (
-            <li key={s.id}><button className="w-full min-h-14 flex items-center gap-3 text-left" onClick={() => setOpen({ kind: "month", s })}><Face s={s} className="size-10" /><span className="flex-1">{s.name}</span>
+            <li key={s.id}><button className="w-full min-h-14 flex items-center gap-3 text-left" onClick={() => openPerson(s.id)}><Face s={s} className="size-10" /><span className="flex-1">{s.name}</span>
               {balance(s, marks, pays) !== 0 && <span className="text-sm">{inr(balance(s, marks, pays))}</span>}</button></li>
           ))}</ul>
         </details>
       )}
 
+      </>}
+
       {open?.kind === "new" && <DetailsSheet onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
       {open?.kind === "details" && <DetailsSheet s={open.s} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
       {(open?.kind === "pay" || open?.kind === "advance") && <PaySheet s={open.s} advance={open.kind === "advance"} due={balance(open.s, marks, pays)} day={day} onClose={() => setOpen(null)}
         adv={openAdvance(open.s, pays)} onPay={(a, m, d) => { pay(open.s, a, m, d, open.kind === "advance"); setOpen(null); }} />}
-      {open?.kind === "month" && <PersonSheet s={open.s} marks={marks.filter((m) => m.staff_id === open.s.id)} pays={pays} due={balance(open.s, marks, pays)} adv={openAdvance(open.s, pays)} start={day}
-        onMark={(d, change) => setMark(open.s.id, d, change)} onEdit={() => setOpen({ kind: "details", s: open.s })} onClose={() => setOpen(null)} />}
     </main>
   );
 }
@@ -319,22 +327,27 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
   );
 }
 
-/** Everything about one person: this month and last month side by side, the total since pay was counted, and a calendar to mark any day. */
-function PersonSheet({ s, marks, pays, due, adv, start, onMark, onEdit, onClose }: { s: Staff; marks: Mark[]; pays: Expense[]; due: number; adv: number; start: string; onMark: (day: string, change: Partial<Mark> | null) => void; onEdit: () => void; onClose: () => void }) {
+/** One person's own page: who they are, their papers, this month and last month side by side, the total since pay was counted, a calendar to mark any day, and every payment. */
+function PersonPage({ s, marks, pays, due, adv, start, onMark, onEdit, onPay, onBack }: { s: Staff; marks: Mark[]; pays: Expense[]; due: number; adv: number; start: string; onMark: (day: string, change: Partial<Mark> | null) => void; onEdit: () => void; onPay: (advance: boolean) => void; onBack: () => void }) {
   const { lang, t } = useLang();
   const today = localDay(), loc = lang === "mr" ? "mr-IN" : "en-IN";
   const [month, setMonth] = useState(start.slice(0, 7));
   const [picked, setPicked] = useState(start);
+  const [docs, setDocs] = useState<{ aadhaar_photo?: string | null; pan_photo?: string | null }>({});
+  const [big, setBig] = useState<string | null>(null);
+  useEffect(() => { supabase.from("staff").select("aadhaar_photo, pan_photo").eq("id", s.id).single().then(({ data }) => setDocs({ aadhaar_photo: null, pan_photo: null, ...data })); }, [s]);
   const span = (ym: string) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate(); return [`${ym}-01`, `${ym}-${String(d).padStart(2, "0")}`, d] as const; };
   const monthOf = (k: number, from = today.slice(0, 7)) => { const d = new Date(from + "-01T12:00"); d.setMonth(d.getMonth() + k); return localDay(d).slice(0, 7); };
   const nameOf = (ym: string) => new Date(ym + "-01T12:00").toLocaleDateString(loc, { month: "long", year: "numeric" });
+  const date = (d: string | null) => (d ? new Date(d + "T12:00").toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" }) : "–");
   const hm = (min: number) => `${Math.floor(min / 60)} ${t("hrs")}${min % 60 ? ` ${min % 60} ${t("mins")}` : ""}`;
   /** One period's figures. */
   const sum = (a: string, b: string) => {
     const ms = marks.filter((m) => m.day >= a && m.day <= b);
     return { n: count(ms), min: ms.reduce((x, m) => x + minutes(m), 0), got: earned(s, ms), gave: paid(s, pays, a, b, false), lent: paid(s, pays, a, b, true) };
   };
-  const cols = [[t("thisMonth"), sum(...span(monthOf(0)).slice(0, 2) as [string, string])], [t("lastMonth"), sum(...span(monthOf(-1)).slice(0, 2) as [string, string])]] as const;
+  const cur = span(monthOf(0)), prev = span(monthOf(-1));
+  const cols = [[t("thisMonth"), sum(cur[0], cur[1])], [t("lastMonth"), sum(prev[0], prev[1])]] as const;
   const total = sum(s.since, today);
   const [a, b, days] = span(month), shown = sum(a, b), label = nameOf(month);
   const pm = marks.find((m) => m.day === picked);
@@ -358,59 +371,121 @@ function PersonSheet({ s, marks, pays, due, adv, start, onMark, onEdit, onClose 
       <input key={picked + k} type="time" className="inp min-h-11" defaultValue={pm?.[k]?.slice(0, 5) ?? ""} onBlur={(e) => { const v = e.target.value || null; if (v !== (pm?.[k]?.slice(0, 5) ?? null)) onMark(picked, { [k]: v }); }} />
     </label>
   );
+  const tel = (n: string | null) => n && /\d{6}/.test(n.replace(/\D/g, "")) ? <a className="text-brand underline" href={`tel:${n.replace(/[^\d+]/g, "")}`}>{n}</a> : n || "–";
+  const facts: [Key, React.ReactNode][] = [
+    ["staffPhone", tel(s.phone)], ["staffRole", roleName(s.role, t) || "–"],
+    ["wageRate", `${inr(dayRate(s))} ${t("perDay")} · ${inr(monthRate(s))} ${t("perMonth")}`], ["countPayBy", t(s.pay_type === "day" ? "payByDay" : "payByMonth")],
+    ["joined", date(s.joined)], ["since", date(s.since)],
+    ["aadhaarLast4", s.aadhaar_last4 ? `XXXX XXXX ${s.aadhaar_last4}` : "–"], ["pan", s.pan || "–"], ["bank", s.bank || "–"],
+    ["emergency", tel(s.emergency)], ["notes", s.notes || "–"]];
+  const card = "card p-3 sm:p-4 space-y-3";
   return (
-    <Modal title={s.name} onClose={onClose} pic={<Face s={s} className="size-11" />}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-stone-600">{s.role && `${roleName(s.role, t)} · `}{inr(dayRate(s))} {t("perDay")} · {inr(monthRate(s))} {t("perMonth")}</p>
-        <button className="btn min-h-11 px-3 flex items-center gap-1.5 shrink-0" onClick={onEdit}><Pencil className="size-4" aria-hidden />{t("editDetails")}</button>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {adv > 0 && <Owed kind="advanceTaken" n={adv} />}
-        <Owed kind={due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled"} n={due} />
-      </div>
-      <table className="w-full text-right tabular-nums">
-        <thead><tr className="text-sm text-stone-600"><th /><th className="font-semibold px-1">{cols[0][0]}</th><th className="font-semibold px-1">{cols[1][0]}</th><th className="font-semibold pl-1">{t("fromStart")}</th></tr></thead>
-        <tbody className="[&>tr>*]:py-1.5 [&>tr]:border-t [&>tr]:border-stone-200">
-          {rows.map(([k, f]) => <tr key={k}><th className="text-left font-normal text-stone-700">{t(k)}</th><td className="px-1">{f(cols[0][1])}</td><td className="px-1">{f(cols[1][1])}</td><td className="pl-1 bg-stone-50">{f(total)}</td></tr>)}
-        </tbody>
-      </table>
+    <div className="space-y-3">
+      <button className="btn min-h-12 px-4 flex items-center gap-2 font-semibold" onClick={onBack}><ArrowLeft className="size-5" aria-hidden />{t("back")}</button>
+      <div className="grid gap-3 lg:grid-cols-[22rem_1fr] items-start">
+        <section className={card}>
+          <div className="flex flex-col items-center text-center gap-2">
+            <Face s={s} className="size-28 text-4xl" />
+            <h1 className="text-2xl font-bold">{s.name}</h1>
+            {!s.active && <span className="rounded-full bg-stone-200 px-3 py-0.5 text-sm font-semibold">{t("leftJob")}</span>}
+            <div className="flex flex-wrap justify-center gap-2">
+              {adv > 0 && <Owed kind="advanceTaken" n={adv} />}
+              <Owed kind={due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled"} n={due} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button className="btn min-h-12 px-2" onClick={() => onPay(false)}>{t("payWage")}</button>
+            <button className="btn min-h-12 px-2" onClick={() => onPay(true)}>{t("giveAdvance")}</button>
+            {s.phone && <a className="btn min-h-12 px-2 flex items-center justify-center gap-1.5" href={`tel:${s.phone.replace(/[^\d+]/g, "")}`}><Phone className="size-4" aria-hidden />{s.phone}</a>}
+            <button className={`btn min-h-12 px-2 flex items-center justify-center gap-1.5 ${s.phone ? "" : "col-span-2"}`} onClick={onEdit}><Pencil className="size-4" aria-hidden />{t("editDetails")}</button>
+          </div>
+          <dl className="divide-y divide-stone-200">
+            {facts.map(([k, v]) => <div key={k} className="py-2 grid grid-cols-[8rem_1fr] gap-2"><dt className="text-sm text-stone-600">{t(k)}</dt><dd className="font-semibold break-words whitespace-pre-wrap">{v}</dd></div>)}
+          </dl>
+          <div className="grid grid-cols-2 gap-2">
+            {(["aadhaar_photo", "pan_photo"] as const).map((k) => (
+              <figure key={k} className="space-y-1"><figcaption className="text-sm text-stone-600">{t(k === "aadhaar_photo" ? "aadhaarPhoto" : "panPhoto")}</figcaption>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {docs[k] ? <button className="block w-full" onClick={() => setBig(docs[k]!)}><img src={docs[k]!} alt={t(k === "aadhaar_photo" ? "aadhaarPhoto" : "panPhoto")} className="w-full h-24 object-cover rounded-lg border border-stone-200" /></button>
+                  : <p className="h-24 rounded-lg bg-stone-100 grid place-items-center text-stone-400">{k in docs ? "–" : t("loading")}</p>}
+              </figure>
+            ))}
+          </div>
+        </section>
 
-      <div className="flex items-center justify-between gap-2 pt-2">
-        <button className="btn min-h-11 px-3" aria-label="‹" onClick={() => setMonth(monthOf(-1, month))}><ChevronLeft className="size-5" aria-hidden /></button>
-        <b className="text-lg">{label}</b>
-        <button className="btn min-h-11 px-3" aria-label="›" disabled={b >= today} onClick={() => setMonth(monthOf(1, month))}><ChevronRight className="size-5" aria-hidden /></button>
-      </div>
-      <p className="text-sm text-stone-600">{t("tapDay")}</p>
-      <div className="grid grid-cols-7 gap-1 text-center">
-        {Array.from({ length: 7 }, (_, i) => <span key={i} className="text-xs font-semibold text-stone-500">{new Date(2026, 0, 5 + i).toLocaleDateString(loc, { weekday: "narrow" })}</span>)}
-        {Array.from({ length: lead }, (_, i) => <span key={"x" + i} />)}
-        {Array.from({ length: days }, (_, i) => {
-          const d = `${month}-${String(i + 1).padStart(2, "0")}`, m = marks.find((x) => x.day === d);
-          return (
-            <button key={d} disabled={d > today} aria-pressed={picked === d} aria-label={`${i + 1} ${m ? t(STATUS_KEY[m.status]) : t("notMarked")}`} onClick={() => setPicked(d)}
-              className={`h-11 rounded-lg flex flex-col items-center justify-center text-sm font-semibold disabled:opacity-30 ${picked === d ? "ring-2 ring-brand" : ""} ${m ? STATUS_ON[m.status] : "bg-stone-100"}`}>
-              {i + 1}{m?.extra ? <span className="text-[10px] leading-none">{m.extra > 0 ? "+" : ""}{m.extra}</span> : null}
-            </button>
-          );
-        })}
-      </div>
-      <div className="rounded-xl border border-stone-200 p-2 space-y-2">
-        <b>{new Date(picked + "T12:00").toLocaleDateString(loc, { day: "numeric", month: "long" })}{pm && minutes(pm) > 0 && <span className="font-normal text-stone-600"> · {hm(minutes(pm))}</span>}</b>
-        <div className="grid grid-cols-4 gap-1.5">
-          {STATUSES.map((st) => (
-            <button key={st} aria-pressed={pm?.status === st} onClick={() => onMark(picked, pm?.status === st ? null : { status: st })}
-              className={`min-h-11 rounded-xl border-2 text-sm font-bold leading-tight px-1 ${pm?.status === st ? STATUS_ON[st] : "border-stone-200"}`}>{t(STATUS_KEY[st])}</button>
-          ))}
+        <div className="space-y-3 min-w-0">
+          <section className={card}>
+            <table className="w-full text-right tabular-nums">
+              <thead><tr className="text-sm text-stone-600"><th /><th className="font-semibold px-1">{cols[0][0]}</th><th className="font-semibold px-1">{cols[1][0]}</th><th className="font-semibold pl-1">{t("fromStart")}</th></tr></thead>
+              <tbody className="[&>tr>*]:py-2 [&>tr]:border-t [&>tr]:border-stone-200">
+                {rows.map(([k, f]) => <tr key={k}><th className="text-left font-normal text-stone-700">{t(k)}</th><td className="px-1">{f(cols[0][1])}</td><td className="px-1">{f(cols[1][1])}</td><td className="pl-1 bg-stone-50">{f(total)}</td></tr>)}
+              </tbody>
+            </table>
+          </section>
+
+          <section className={card}>
+            <div className="flex items-center justify-between gap-2">
+              <button className="btn min-h-11 px-3" aria-label="‹" onClick={() => setMonth(monthOf(-1, month))}><ChevronLeft className="size-5" aria-hidden /></button>
+              <b className="text-lg">{label}</b>
+              <button className="btn min-h-11 px-3" aria-label="›" disabled={b >= today} onClick={() => setMonth(monthOf(1, month))}><ChevronRight className="size-5" aria-hidden /></button>
+            </div>
+            <p className="text-sm text-stone-600">{t("tapDay")}</p>
+            <div className="grid gap-3 md:grid-cols-[1fr_16rem] items-start">
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {Array.from({ length: 7 }, (_, i) => <span key={i} className="text-xs font-semibold text-stone-500">{new Date(2026, 0, 5 + i).toLocaleDateString(loc, { weekday: "narrow" })}</span>)}
+                {Array.from({ length: lead }, (_, i) => <span key={"x" + i} />)}
+                {Array.from({ length: days }, (_, i) => {
+                  const d = `${month}-${String(i + 1).padStart(2, "0")}`, m = marks.find((x) => x.day === d);
+                  return (
+                    <button key={d} disabled={d > today} aria-pressed={picked === d} aria-label={`${i + 1} ${m ? t(STATUS_KEY[m.status]) : t("notMarked")}`} onClick={() => setPicked(d)}
+                      className={`h-12 rounded-lg flex flex-col items-center justify-center text-sm font-semibold disabled:opacity-30 ${picked === d ? "ring-2 ring-brand" : ""} ${m ? STATUS_ON[m.status] : "bg-stone-100"}`}>
+                      {i + 1}{m && minutes(m) > 0 ? <span className="text-[10px] leading-none">{Math.round(minutes(m) / 6) / 10}h</span> : m?.extra ? <span className="text-[10px] leading-none">{m.extra > 0 ? "+" : ""}{m.extra}</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="rounded-xl border border-stone-200 p-2 space-y-2">
+                <b>{new Date(picked + "T12:00").toLocaleDateString(loc, { day: "numeric", month: "long" })}{pm && minutes(pm) > 0 && <span className="font-normal text-stone-600"> · {hm(minutes(pm))}</span>}</b>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {STATUSES.map((st) => (
+                    <button key={st} aria-pressed={pm?.status === st} onClick={() => onMark(picked, pm?.status === st ? null : { status: st })}
+                      className={`min-h-11 rounded-xl border-2 text-sm font-bold leading-tight px-1 ${pm?.status === st ? STATUS_ON[st] : "border-stone-200"}`}>{t(STATUS_KEY[st])}</button>
+                  ))}
+                </div>
+                <div className="flex gap-2">{time("in_time")}{time("out_time")}</div>
+                {pm && <label className="flex items-center gap-2 text-sm font-semibold">{t("extraDay")}
+                  <input key={picked} className="inp min-h-11 w-24" inputMode="numeric" defaultValue={pm.extra || ""} onBlur={(e) => { const v = Math.round(+e.target.value.replace(/[^\d-]/g, "")) || 0; if (v !== pm.extra) onMark(picked, { extra: v }); }} /></label>}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <a className="btn flex items-center justify-center text-center text-green-700" target="_blank" rel="noreferrer"
+                href={`https://wa.me/${s.phone ? "91" + s.phone.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(lines.join("\n"))}`}>{t("sendSlip")}</a>
+              <button className="btn flex items-center justify-center gap-1.5" onClick={print}><Printer className="size-5" aria-hidden />{t("printSlip")}</button>
+            </div>
+          </section>
+
+          <section className={card}>
+            <h2 className="text-lg font-bold">{t("allPayments")}</h2>
+            {pays.length === 0 ? <p className="text-stone-500">{t("noPayments")}</p> : (
+              <ul className="divide-y divide-stone-200">
+                {pays.map((e) => (
+                  <li key={e.id} className="py-2 flex items-center gap-3">
+                    <span className="flex-1">{date(e.day)} <span className="text-sm text-stone-600">· {e.method === "phonepe" ? "UPI" : t("cash")}</span>
+                      {e.advance && <span className="block text-sm text-sky-700">{t("advanceGiven")}</span>}</span>
+                    <b className="tabular-nums">{inr(e.amount)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
-        <div className="flex gap-2">{time("in_time")}{time("out_time")}</div>
-        {pm && <label className="flex items-center gap-2 text-sm font-semibold">{t("extraDay")}
-          <input key={picked} className="inp min-h-11 w-28" inputMode="numeric" defaultValue={pm.extra || ""} onBlur={(e) => { const v = Math.round(+e.target.value.replace(/[^\d-]/g, "")) || 0; if (v !== pm.extra) onMark(picked, { extra: v }); }} /></label>}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <a className="btn flex items-center justify-center text-center text-green-700" target="_blank" rel="noreferrer"
-          href={`https://wa.me/${s.phone ? "91" + s.phone.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(lines.join("\n"))}`}>{t("sendSlip")}</a>
-        <button className="btn flex items-center justify-center gap-1.5" onClick={print}><Printer className="size-5" aria-hidden />{t("printSlip")}</button>
-      </div>
-    </Modal>
+      {big && (
+        <div className="fixed inset-0 z-20 bg-stone-900/80 grid place-items-center p-3" onClick={() => setBig(null)} role="dialog" aria-modal="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={big} alt="" className="max-h-full max-w-full rounded-xl" />
+        </div>
+      )}
+    </div>
   );
 }

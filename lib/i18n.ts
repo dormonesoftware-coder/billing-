@@ -6,6 +6,7 @@ export type Lang = "en" | "mr";
 // [English, मराठी]. English is the default; Marathi is opt-in per device.
 const S = {
   navStaff: ["Staff", "कर्मचारी"],
+  allPayments: ["All payments", "सर्व पगार व उचल"], noPayments: ["No payments yet", "अजून काही दिले नाही"],
   panPhoto: ["PAN card photo", "पॅन कार्ड फोटो"],
   photoBad: ["This photo could not be read. Take a new one, or pick a JPG/PNG.", "हा फोटो उघडता आला नाही. नवीन फोटो काढा किंवा JPG/PNG निवडा."],
   roleCook: ["Cook", "आचारी"], roleHalwai: ["Sweet maker", "हलवाई"], roleHelper: ["Helper", "मदतनीस"], roleCounter: ["Counter / cashier", "काउंटर / कॅशियर"],
