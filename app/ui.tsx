@@ -300,14 +300,15 @@ export function UpiQr({ amount }: { amount: number }) {
 }
 
 /** Bottom sheet on phones, centred dialog on wide screens. */
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+/** `pic`: a small picture before the title, e.g. the item, so the counter sees at a glance which item is open. */
+export function Modal({ title, onClose, children, pic }: { title: string; onClose: () => void; children: React.ReactNode; pic?: React.ReactNode }) {
   const { t } = useLang();
   return (
     <div className="no-print fixed inset-0 bg-stone-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-3 z-10" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} className="rise bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl p-4 pt-2 sm:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="sm:hidden mx-auto h-1.5 w-12 rounded-full bg-stone-300" aria-hidden />
         <div className="flex justify-between items-center gap-2">
-          <h2 className="text-xl font-semibold min-w-0">{title}</h2>
+          <div className="flex items-center gap-3 min-w-0">{pic}<h2 className="text-xl font-semibold min-w-0">{title}</h2></div>
           <button className="size-11 shrink-0 rounded-full bg-stone-100 text-xl active:scale-90 transition" aria-label={t("close")} onClick={onClose}><X className="size-5 mx-auto" aria-hidden /></button>
         </div>
         {children}

@@ -425,7 +425,7 @@ function QtySheet({ p, qty, rate, onSet, onClose }: { p: Product; qty: number; r
   const step = weight ? 50 : 1;
   const quick = weight ? [100, 250, 500, 1000] : [1, 2, 3, 4, 5, 6, 8, 10];
   return (
-    <Modal title={`${nameIn(lang, p)} · ₹${rate}/${t(p.unit)}`} onClose={onClose}>
+    <Modal title={`${nameIn(lang, p)} · ₹${rate}/${t(p.unit)}`} onClose={onClose} pic={<Food id={p.id} className="w-16 shrink-0" />}>
       <div className="flex items-center justify-center gap-3">
         <button className="btn h-20 w-20 text-4xl" aria-label={t("less")} disabled={qty <= 0} onClick={() => onSet(Math.max(0, qty - step))}>−</button>
         <div className="min-w-32 text-center" aria-live="polite">
@@ -470,7 +470,7 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
   const quick = mode === "price" ? [20, 50, 100, 200, 500] : [100, 250, 500, 1000];
   const pick = (m: "price" | "weight") => { setMode(m); setVal(""); };
   return (
-    <Modal title={nameIn(lang, p)} onClose={onClose}>
+    <Modal title={nameIn(lang, p)} onClose={onClose} pic={<Food id={p.id} className="w-20 shrink-0" />}>
       {/* Rate card in the counter's own words (पाव, अर्धा, किलो), whole rupees only; पाव = the menu board's price, marked */}
       <div className="rounded-2xl bg-tint p-2">
         <p className="px-1 pb-1 text-sm font-semibold text-stone-600">{t("rateCard")}</p>
