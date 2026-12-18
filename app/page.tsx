@@ -469,30 +469,35 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
   const add = () => ok && onPick(grams, mode === "price" ? n : undefined);
   const quick = mode === "price" ? [20, 50, 100, 200, 500] : [100, 250, 500, 1000];
   const pick = (m: "price" | "weight") => { setMode(m); setVal(""); };
+  // Keyboard only where typing is the quick way (a computer); on a phone it would cover the quick buttons.
+  const typing = typeof window !== "undefined" && matchMedia("(pointer: fine)").matches;
+  const img = (m: "price" | "weight", cls: string) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/choice/${m}.webp?v=2`} alt="" width={480} height={240} className={`object-contain ${cls}`} draggable={false} />
+  );
   return (
     <Modal title={nameIn(lang, p)} onClose={onClose} pic={<Food id={p.id} className="w-20 shrink-0" />}>
-      {/* Rate card: common weights in whole rupees only; 250 g = the menu board's price, marked */}
-      <div className="rounded-2xl bg-tint p-2">
-        <p className="px-1 pb-1 text-sm font-semibold text-stone-600">{t("rateCard")}</p>
-        <div className="grid grid-cols-4 gap-1.5 text-center">
-          {[100, 250, 500, 1000].map((g) => (
-            <div key={g} className={`rounded-xl bg-white py-1.5 ${g === 250 ? "ring-2 ring-brand" : ""}`}>
-              <span className="block text-sm font-semibold leading-tight text-stone-700">{qtyLabel("250g", g)}</span>
-              <b className="block text-xl text-brand">₹{lineAmount("250g", p.price, g)}</b>
-            </div>
-          ))}
-        </div>
-      </div>
       {current !== undefined && <p className="text-lg">{t("inBillNow")}: <b>{qtyLabel("250g", current)}</b></p>}
       {!mode ? (
         <>
+          {/* Rate card: common weights in whole rupees only; 250 g = the menu board's price, marked */}
+          <div className="rounded-2xl bg-tint p-2">
+            <p className="px-1 pb-1 text-sm font-semibold text-stone-600">{t("rateCard")}</p>
+            <div className="grid grid-cols-4 gap-1.5 text-center">
+              {[100, 250, 500, 1000].map((g) => (
+                <div key={g} className={`rounded-xl bg-white py-1.5 ${g === 250 ? "ring-2 ring-brand" : ""}`}>
+                  <span className="block text-sm font-semibold leading-tight text-stone-700">{qtyLabel("250g", g)}</span>
+                  <b className="block text-xl text-brand">₹{lineAmount("250g", p.price, g)}</b>
+                </div>
+              ))}
+            </div>
+          </div>
           <p className="text-lg font-semibold text-center">{t("howSell")}</p>
           <div className="grid grid-cols-2 gap-3">
             {(["price", "weight"] as const).map((m) => (
               <button key={m} autoFocus={m === "price"} onClick={() => pick(m)}
                 className="card p-3 flex flex-col items-center gap-2 border-2 active:scale-95 transition hover:border-brand focus-visible:border-brand">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/choice/${m}.webp?v=2`} alt="" width={480} height={240} className="w-full h-20 sm:h-24 object-contain drop-shadow-md" draggable={false} />
+                {img(m, "w-full h-20 sm:h-24 drop-shadow-md")}
                 <span className="text-xl font-bold">{t(m === "price" ? "byPrice" : "byWeight")}</span>
                 <span className="text-sm text-stone-500 leading-tight">{t(m === "price" ? "byPriceHint" : "byWeightHint")}</span>
               </button>
@@ -501,37 +506,50 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
         </>
       ) : (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <div className="flex items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/choice/${mode}.webp?v=2`} alt="" width={480} height={240} className="w-16 h-10 object-contain" />
-            <b className="text-xl flex-1">{t(mode === "price" ? "byPrice" : "byWeight")}</b>
-            <button type="button" className="btn px-3 min-h-11" onClick={() => setMode(null)}>{t("changeWay")}</button>
+          {/* Both ways stay on screen: one tap moves to the other if the first pick was wrong */}
+          <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-stone-100 p-1">
+            {(["price", "weight"] as const).map((m) => (
+              <button type="button" role="tab" key={m} aria-selected={mode === m} onClick={() => mode !== m && pick(m)}
+                className={`min-h-14 rounded-xl flex items-center justify-center gap-2 text-lg font-bold transition active:scale-95 ${mode === m ? "bg-white text-brand shadow ring-2 ring-brand" : "text-stone-500"}`}>
+                {img(m, `h-8 w-12 ${mode === m ? "" : "opacity-60"}`)}{t(m === "price" ? "byPrice" : "byWeight")}
+              </button>
+            ))}
           </div>
-          <label className="block">
-            <span className="label">{t(mode === "price" ? "enterRupees" : "enterGrams")}</span>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-stone-400" aria-hidden>{mode === "price" ? "₹" : "g"}</span>
-              <input autoFocus className="inp text-3xl font-bold h-16 pl-11" type="number" inputMode="numeric" min={1} step={1}
-                value={val} onChange={(e) => setVal(e.target.value)} />
-            </div>
-          </label>
+          <p className="text-center text-stone-600">{t("rateCard")}: <b className="text-brand">250 g = ₹{p.price}</b> · 1 kg = ₹{p.price * 4}</p>
+          {/* Quick buttons first: most orders are one of these. Each shows the other side too. */}
           <div className={`grid gap-2 ${quick.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
             {quick.map((q) => (
               <button type="button" key={q} aria-pressed={n === q} onClick={() => setVal(String(q))}
-                className={`btn px-1 text-lg ${n === q ? "bg-brand border-brand text-white" : ""}`}>
+                className={`btn min-h-16 px-1 text-lg ${n === q ? "bg-brand border-brand text-white" : ""}`}>
                 <span className="block leading-tight">{mode === "price" ? `₹${q}` : qtyLabel("250g", q)}</span>
-                {/* the other side of the same choice, so the counter sees it before tapping */}
                 <span className="block text-xs font-normal opacity-80">{mode === "price" ? qtyLabel("250g", gramsForRupees(p.price, q)) : `₹${lineAmount("250g", p.price, q)}`}</span>
               </button>
             ))}
           </div>
-          {/* The answer, big: what to put on the scale, or what to charge */}
-          <div className={`rounded-2xl border-2 p-3 text-center ${ok ? "border-brand bg-tint" : "border-dashed border-stone-300"}`} aria-live="polite">
-            <span className="label">{t(mode === "price" ? "weighThis" : "amountIs")}</span>
-            <b className="block text-5xl text-brand">{ok ? (mode === "price" ? qtyLabel("250g", grams) : `₹${amount}`) : "—"}</b>
-            {ok && <span className="text-stone-500">{mode === "price" ? `₹${n} = ${qtyLabel("250g", grams)}` : `${qtyLabel("250g", grams)} = ₹${amount}`}</span>}
+          <label className="block">
+            <span className="label">{t(mode === "price" ? "otherRupees" : "otherGrams")}</span>
+            <div className="relative">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-stone-400" aria-hidden>{mode === "price" ? "₹" : "g"}</span>
+              <input autoFocus={typing} className="inp text-3xl font-bold h-16 pl-11" type="number" inputMode="numeric" min={1} step={1}
+                value={val} onChange={(e) => setVal(e.target.value)} onFocus={(e) => e.target.select()} />
+            </div>
+          </label>
+          {/* The answer as one line: what was said → what to do. The part to act on is the big one. */}
+          <div className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border-2 p-3 text-center ${ok ? "border-brand bg-tint" : "border-dashed border-stone-300"}`} aria-live="polite">
+            <div>
+              <span className="label">{t(mode === "price" ? "custPays" : "weightWord")}</span>
+              <b className="block text-2xl text-stone-700">{ok ? (mode === "price" ? `₹${n}` : qtyLabel("250g", grams)) : "—"}</b>
+            </div>
+            <ArrowRight className="size-6 text-stone-400" aria-hidden />
+            <div>
+              <span className="label">{t(mode === "price" ? "weighThis" : "amountIs")}</span>
+              <b className="block text-4xl text-brand">{ok ? (mode === "price" ? qtyLabel("250g", grams) : `₹${amount}`) : "—"}</b>
+            </div>
           </div>
-          <button className="btn btn-primary w-full h-16 text-2xl" disabled={!ok}>{action ?? t("add")}{ok && ` · ₹${amount}`}</button>
+          {/* Stays in view at the bottom, even when the box scrolls on a small phone */}
+          <div className="sticky bottom-0 -mx-4 bg-white px-4 pt-1">
+            <button className="btn btn-primary w-full h-16 text-2xl" disabled={!ok}>{action ?? t("add")}{ok && ` · ₹${amount}`}</button>
+          </div>
         </form>
       )}
     </Modal>
