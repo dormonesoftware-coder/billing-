@@ -150,7 +150,7 @@ export default function Expenses() {
         {owed.length === 0 && <li className="p-4 text-lg text-stone-600">{t("noDues")}<span className="block pt-1 text-base text-stone-500">{t("creditHelp")}</span></li>}
         {owed.map((d) => (
           <li key={d.item_id} className="min-h-16 px-3 py-2 flex items-center gap-3">
-            <span className="size-12 shrink-0 rounded-xl bg-red-50 border border-red-100 grid place-items-center text-2xl" aria-hidden>{iconOf(d.item_id)}</span>
+            <span className="size-12 shrink-0 rounded-xl bg-red-50 border border-red-100 grid place-items-center text-2xl" aria-hidden><Pic icon={iconOf(d.item_id)} className="size-10" /></span>
             <span className="flex-1 min-w-0"><span className="block text-lg font-semibold leading-tight">{nameIn(lang, d)}</span><span className="text-xl font-bold text-red-700">{inr(d.due)}</span></span>
             {d.due > 0 && <button className="btn btn-primary min-h-12" onClick={() => openDue(d)}>{t("payNow")}</button>}
           </li>
@@ -246,7 +246,7 @@ function ItemTiles({ items, recent, query, editMode = false, onPick, onNew }: Pi
             {list.map((i) => (
               <button key={i.id} className={`relative min-h-28 rounded-2xl border border-stone-200 bg-white hover:border-brand px-1.5 py-2.5 flex flex-col items-center text-center active:scale-95 transition ${i.active ? "" : "opacity-50"}`} onClick={() => onPick(i)}>
                 {editMode && <Pencil className="absolute top-2 right-2 size-4 text-stone-500" aria-hidden />}
-                <span className="text-3xl" aria-hidden>{i.icon}</span>
+                <span className="text-3xl" aria-hidden><Pic icon={i.icon} className="size-14" /></span>
                 <span className="my-auto py-1 font-semibold leading-tight break-words max-w-full">{nameIn(lang, i)}{!i.active && <span className="block text-xs font-normal">{t("hiddenTag")}</span>}</span>
                 {i.amount > 0 && <span className="text-sm text-stone-600">{inr(i.amount)}</span>}
               </button>
@@ -311,7 +311,7 @@ function AmountSheet({ sheet, recent, item, day: startDay, today, onClose, onSav
   const bought = { qty: counted ? +qty || null : null, unit: counted ? unit : null };
   const box = (on: boolean) => `flex items-center gap-2 rounded-xl border-2 ${on ? "border-brand" : "border-stone-300"}`;
   return (
-    <Modal title={`${sheet.icon} ${nameIn(lang, sheet)}`} onClose={onClose}>
+    <Modal title={nameIn(lang, sheet)} onClose={onClose} pic={<span className="text-3xl"><Pic icon={sheet.icon} /></span>}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (amount > 0) onSave(amount, method, day, bought.qty, bought.unit); }}>
         {counted && (
           <div className="flex gap-2">
@@ -359,6 +359,12 @@ function AmountSheet({ sheet, recent, item, day: startDay, today, onClose, onSav
   );
 }
 
+/** Photos in public/expense/<name>.webp: an item whose icon is "pic:<name>" shows it instead of an emoji. */
+const PICS = ["pic:apron","pic:biscuit","pic:bowl","pic:bread","pic:butterpaper","pic:capsicum","pic:cauliflower","pic:chilli","pic:chivda","pic:cloth","pic:coconut","pic:coins","pic:container","pic:coriander","pic:curry","pic:dates","pic:garbage","pic:garlic","pic:gas","pic:ginger","pic:gloves","pic:glucose","pic:haircap","pic:handwash","pic:ice","pic:jaggery","pic:kewra","pic:lemon","pic:matki","pic:menustand","pic:mint","pic:napkin","pic:oil","pic:onion","pic:peas","pic:pista","pic:potato","pic:rosewater","pic:saffron","pic:samosa","pic:scale","pic:scrubber","pic:silver","pic:spoon","pic:sweetbox","pic:tamarind","pic:tape","pic:tissueroll","pic:tomato","pic:vim","pic:waterjar"];
+function Pic({ icon, className = "size-12" }: { icon: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return icon.startsWith("pic:") ? <img src={`/expense/${icon.slice(4)}.webp`} alt="" className={`object-contain ${className}`} /> : <>{icon}</>;
+}
 const ICONS = ["🛒", "🍞", "🥬", "🥔", "🌶️", "🥛", "🧈", "🌾", "🏪", "🔥", "⛽", "🚚", "📦", "🛍️", "🧴", "🔧", "💡", "👤"];
 
 /** Change an item: name, price, picture, or hide it. */
@@ -398,9 +404,9 @@ function ItemSheet({ item, onClose, onDone }: { item: ExpenseItem; onClose: () =
         {check("active", "showItem")}
         <div><span className="font-bold">{t("picture")}</span>
           <div className="grid grid-cols-6 gap-2" role="group" aria-label={t("picture")}>
-            {[...new Set([r.icon, ...ICONS])].slice(0, 18).map((i) => (
-              <button key={i} type="button" aria-pressed={r.icon === i} aria-label={i} onClick={() => setR({ ...r, icon: i })}
-                className={`h-12 rounded-xl text-2xl ${r.icon === i ? "border-2 border-brand bg-tint" : "border border-stone-200"}`}>{i}</button>
+            {[...new Set([r.icon, ...PICS, ...ICONS])].map((i) => (
+              <button key={i} type="button" aria-pressed={r.icon === i} aria-label={i.replace("pic:", "")} onClick={() => setR({ ...r, icon: i })}
+                className={`h-12 rounded-xl text-2xl ${r.icon === i ? "border-2 border-brand bg-tint" : "border border-stone-200"}`}><Pic icon={i} className="size-10 mx-auto" /></button>
             ))}
           </div>
         </div>
