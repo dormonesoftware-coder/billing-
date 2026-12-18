@@ -529,8 +529,6 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
           <div className={`rounded-2xl border-2 p-3 text-center ${ok ? "border-brand bg-tint" : "border-dashed border-stone-300"}`} aria-live="polite">
             <span className="label">{t(mode === "price" ? "weighThis" : "amountIs")}</span>
             <b className="block text-5xl text-brand">{ok ? (mode === "price" ? qtyLabel("250g", grams) : `₹${amount}`) : "—"}</b>
-            {/* the same weight as the scale's own display shows it (0.000 kg), to match digit by digit */}
-            {ok && mode === "price" && <span className="mx-auto my-1 block w-fit rounded-lg bg-stone-900 px-3 py-0.5 font-mono text-2xl font-bold tracking-wider text-red-500" aria-label={`${grams} g`}>{(grams / 1000).toFixed(3)} kg</span>}
             {ok && <span className="text-stone-500">{mode === "price" ? `₹${n} = ${qtyLabel("250g", grams)}` : `${qtyLabel("250g", grams)} = ₹${amount}`}</span>}
           </div>
           <button className="btn btn-primary w-full h-16 text-2xl" disabled={!ok}>{action ?? t("add")}{ok && ` · ₹${amount}`}</button>
