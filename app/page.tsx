@@ -486,7 +486,7 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
               <button key={m} autoFocus={m === "price"} onClick={() => pick(m)}
                 className="card p-3 flex flex-col items-center gap-2 border-2 active:scale-95 transition hover:border-brand focus-visible:border-brand">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/choice/${m}.webp`} alt="" width={160} height={160} className="size-24 sm:size-28 object-contain" draggable={false} />
+                <img src={`/choice/${m}.webp?v=2`} alt="" width={480} height={240} className="w-full h-20 sm:h-24 object-contain drop-shadow-md" draggable={false} />
                 <span className="text-xl font-bold">{t(m === "price" ? "byPrice" : "byWeight")}</span>
                 <span className="text-sm text-stone-500 leading-tight">{t(m === "price" ? "byPriceHint" : "byWeightHint")}</span>
               </button>
@@ -497,7 +497,7 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/choice/${mode}.webp`} alt="" width={160} height={160} className="size-12 object-contain" />
+            <img src={`/choice/${mode}.webp?v=2`} alt="" width={480} height={240} className="w-16 h-10 object-contain" />
             <b className="text-xl flex-1">{t(mode === "price" ? "byPrice" : "byWeight")}</b>
             <button type="button" className="btn px-3 min-h-11" onClick={() => setMode(null)}>{t("changeWay")}</button>
           </div>
