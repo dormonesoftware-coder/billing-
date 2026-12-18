@@ -6,6 +6,12 @@ export type Lang = "en" | "mr";
 // [English, मराठी]. English is the default; Marathi is opt-in per device.
 const S = {
   navStaff: ["Staff", "कर्मचारी"],
+  inTime: ["In", "आला"], outTime: ["Out", "गेला"], inNow: ["In now", "आत्ता आला"], outNow: ["Out now", "आत्ता गेला"],
+  hoursWord: ["Hours", "तास"], hrs: ["h", "तास"], mins: ["m", "मि"],
+  thisMonth: ["This month", "हा महिना"], lastMonth: ["Last month", "मागील महिना"], fromStart: ["Total from start", "सुरुवातीपासून एकूण"],
+  earnedWord: ["Earned", "कमाई"], wagesPaid: ["Wages paid", "पगार दिला"], advanceWord: ["Advance", "उचल"],
+  editDetails: ["Edit details", "माहिती बदला"], monthIs30: ["1 month = 30 days. Fill either one, the other fills itself.", "१ महिना = ३० दिवस. कोणतेही एक भरा, दुसरे आपोआप भरेल."],
+  countPayBy: ["Count pay", "पगार मोजणी"],
   staffAdd: ["Add staff", "कर्मचारी जोडा"],
   staffNone: ["No staff yet. Add the people who work here.", "अजून कर्मचारी नाहीत. इथे काम करणारे जोडा."],
   staffLockHint: ["This page has ID cards. Set a lock password in Settings so only you can open it.", "या पानावर ओळखपत्रे आहेत. फक्त तुम्हीच उघडू शकाल यासाठी सेटिंग्जमध्ये लॉक पासवर्ड ठेवा."],

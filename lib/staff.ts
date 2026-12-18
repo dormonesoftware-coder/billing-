@@ -7,7 +7,7 @@ export type Staff = {
   aadhaar_last4: string | null; aadhaar_photo?: string | null; pan: string | null; bank: string | null; emergency: string | null; notes: string | null;
   item_id: number; active: boolean;
 };
-export type Mark = { staff_id: number; day: string; status: Status; extra: number };
+export type Mark = { staff_id: number; day: string; status: Status; extra: number; in_time?: string | null; out_time?: string | null };
 
 /** How much of a day's pay each mark earns. Paid leave counts as a day worked. */
 export const SHARE: Record<Status, number> = { P: 1, H: 0.5, L: 1, A: 0 };
@@ -44,6 +44,17 @@ export function openAdvance(s: Pick<Staff, "item_id" | "since">, rows: Expense[]
 export const balance = (s: Staff, marks: Mark[], rows: Expense[]) =>
   earned(s, marks.filter((m) => m.staff_id === s.id), s.since) - paid(s, rows, s.since);
 
+/** A month counts as 30 days when a day wage is turned into a month wage, or back. */
+export const dayRate = (s: Pick<Staff, "pay_type" | "rate">) => (s.pay_type === "day" ? s.rate : Math.round(s.rate / 30));
+export const monthRate = (s: Pick<Staff, "pay_type" | "rate">) => (s.pay_type === "day" ? s.rate * 30 : s.rate);
+
+/** Minutes between coming and going ("09:00" → "18:30"); past midnight counts as the next day. */
+export function minutes(m: Pick<Mark, "in_time" | "out_time">) {
+  if (!m.in_time || !m.out_time) return 0;
+  const at = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3, 5);
+  return (at(m.out_time) - at(m.in_time) + 1440) % 1440;
+}
+
 /** Days of each kind in a list of marks. */
 export function count(marks: Mark[]) {
   const n: Record<Status, number> = { P: 0, H: 0, A: 0, L: 0 };
@@ -74,6 +85,8 @@ export function selfCheck() {
   console.assert(openAdvance(s, [adv("2026-12-02", 200, "a"), { ...e("2026-12-03", 1000), created_at: "b" }]) === 0, "taken off at pay");
   console.assert(openAdvance(s, [{ ...e("2026-12-03", 1000), created_at: "b" }, adv("2026-12-03", 300, "c"), adv("2026-12-04", 100, "d")]) === 400, "advances after pay");
   console.assert(paid(s, [adv("2026-12-02", 200, "a"), e("2026-12-02", 500)], "", "9999", true) === 200, "advances only");
+  console.assert(dayRate({ pay_type: "month", rate: 6000 }) === 200 && monthRate({ pay_type: "day", rate: 200 }) === 6000, "day ↔ month");
+  console.assert(minutes({ in_time: "09:00:00", out_time: "18:30:00" }) === 570 && minutes({ in_time: "20:00", out_time: "02:00" }) === 360 && minutes({ in_time: "09:00" }) === 0, "hours");
   console.assert(panOk("ABCDE1234F") && !panOk("abcde1234f") && !panOk("ABCD1234F"), "pan");
   console.log("ok");
 }

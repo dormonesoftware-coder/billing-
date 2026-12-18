@@ -1,12 +1,12 @@
 "use client";
-import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Printer, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Printer, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { merge, type Expense, type Method } from "@/lib/expense";
 import { localDay, pendingExpenses, saveExpenses, supabase } from "@/lib/db";
 import { useLang, type Key } from "@/lib/i18n";
 import { useShopApp } from "@/lib/lock";
-import { STATUSES, balance, count, earned, openAdvance, paid, panOk, type Mark, type Staff, type Status } from "@/lib/staff";
+import { STATUSES, balance, count, dayRate, earned, minutes, monthRate, openAdvance, paid, panOk, type Mark, type Staff, type Status } from "@/lib/staff";
 import { Alert } from "../login";
 import { Switch } from "../lock";
 import { Modal } from "../ui";
@@ -14,7 +14,6 @@ import { Modal } from "../ui";
 const COLS = "id, name, phone, role, photo, pay_type, rate, joined, since, aadhaar_last4, pan, bank, emergency, notes, item_id, active"; // the Aadhaar photo only when a person is opened
 const STATUS_KEY: Record<Status, Key> = { P: "stP", H: "stH", A: "stA", L: "stL" };
 const STATUS_ON: Record<Status, string> = { P: "bg-green-600 border-green-600 text-white", H: "bg-amber-500 border-amber-500 text-white", A: "bg-red-600 border-red-600 text-white", L: "bg-sky-600 border-sky-600 text-white" };
-const STATUS_DOT: Record<Status, string> = { P: "bg-green-600", H: "bg-amber-500", A: "bg-red-600", L: "bg-sky-600" };
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const shift = (day: string, n: number) => { const d = new Date(day + "T12:00"); d.setDate(d.getDate() + n); return localDay(d); };
 const wageName = (s: Pick<Staff, "name">) => ({ name: `${s.name} wage`, name_mr: `${s.name} पगार` }); // as the database names the wage item
@@ -70,7 +69,7 @@ export default function StaffPage() {
       const people = await all<Staff>((n) => supabase.from("staff").select(COLS).order("id").range(n, n + 999));
       const items = people.map((p) => p.item_id);
       const [m, e] = await Promise.all([
-        all<Mark>((n) => supabase.from("attendance").select("staff_id, day, status, extra").order("day").range(n, n + 999)), // ponytail: every day ever; read from `since` on if years of it get slow
+        all<Mark>((n) => supabase.from("attendance").select("staff_id, day, status, extra, in_time, out_time").order("day").range(n, n + 999)), // ponytail: every day ever; read from `since` on if years of it get slow
         items.length ? all<Expense>((n) => supabase.from("expenses").select("id, item_id, name, name_mr, kind, method, amount, day, created_at, removed, advance").in("item_id", items).order("day").range(n, n + 999)) : Promise.resolve([]),
       ]);
       setStaff(people); setMarks(m); setPays(merge(e, pendingExpenses().filter((x) => items.includes(x.item_id)))); setErr("");
@@ -81,10 +80,10 @@ export default function StaffPage() {
   useEffect(() => { Promise.resolve().then(load); }, [load]);
 
   const markOf = (id: number, d: string) => marks.find((m) => m.staff_id === id && m.day === d);
-  /** Sets a day's mark (null = clear it). Shows at once; put back if the database says no. */
-  async function setMark(id: number, d: string, status: Status | null, extra?: number) {
+  /** Changes a day's mark (null = clear the day). A time alone marks the day present. Shows at once; put back if the database says no. */
+  async function setMark(id: number, d: string, change: Partial<Mark> | null) {
     const before = marks, old = markOf(id, d);
-    const next: Mark | null = status && { staff_id: id, day: d, status, extra: extra ?? old?.extra ?? 0 };
+    const next: Mark | null = change && { staff_id: id, day: d, status: "P", extra: 0, in_time: null, out_time: null, ...old, ...change };
     setMarks([...marks.filter((m) => !(m.staff_id === id && m.day === d)), ...(next ? [next] : [])]);
     const { error } = next ? await supabase.from("attendance").upsert(next) : await supabase.from("attendance").delete().eq("staff_id", id).eq("day", d);
     if (error) { setMarks(before); setErr(t("notSaved") + (/fetch|network/i.test(error.message) ? t("noNet") : error.message)); }
@@ -125,10 +124,10 @@ export default function StaffPage() {
         return (
           <section key={s.id} className="card p-3 space-y-3">
             <div className="flex items-center gap-3">
-              <button className="flex flex-1 min-w-0 items-center gap-3 text-left" onClick={() => setOpen({ kind: "details", s })}>
+              <button className="flex flex-1 min-w-0 items-center gap-3 text-left" onClick={() => setOpen({ kind: "month", s })}>
                 <Face s={s} />
                 <span className="min-w-0"><b className="block text-lg leading-tight truncate">{s.name}</b>
-                  <span className="text-sm text-stone-600">{s.role && `${s.role} · `}{inr(s.rate)} {t(s.pay_type === "day" ? "perDay" : "perMonth")}</span></span>
+                  <span className="text-sm text-stone-600">{s.role && `${s.role} · `}{inr(dayRate(s))} {t("perDay")} · {inr(monthRate(s))} {t("perMonth")}</span></span>
               </button>
               <span className="shrink-0 flex flex-col items-end gap-1">
                 {adv > 0 && <Owed kind="advanceTaken" n={adv} />}
@@ -137,14 +136,21 @@ export default function StaffPage() {
             </div>
             <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={t("attendanceFor")}>
               {STATUSES.map((st) => (
-                <button key={st} aria-pressed={m?.status === st} onClick={() => setMark(s.id, day, m?.status === st ? null : st)}
+                <button key={st} aria-pressed={m?.status === st} onClick={() => setMark(s.id, day, m?.status === st ? null : { status: st })}
                   className={`min-h-12 rounded-xl border-2 text-sm font-bold leading-tight px-1 transition active:scale-95 ${m?.status === st ? STATUS_ON[st] : "border-stone-200 bg-white text-stone-700"}`}>{t(STATUS_KEY[st])}</button>
               ))}
             </div>
-            <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
+              {(["in_time", "out_time"] as const).map((k) => m?.[k] ? (
+                <label key={k} className="flex items-center gap-2 rounded-xl border border-stone-200 px-3 min-h-12 font-semibold">{t(k === "in_time" ? "inTime" : "outTime")}
+                  <input type="time" className="flex-1 min-w-0 bg-transparent text-lg" defaultValue={m[k]!.slice(0, 5)} onBlur={(e) => e.target.value && e.target.value !== m[k]!.slice(0, 5) && setMark(s.id, day, { [k]: e.target.value })} /></label>
+              ) : (
+                <button key={k} className="btn min-h-12 px-2" disabled={day !== today || (k === "out_time" && !m?.in_time)} onClick={() => setMark(s.id, day, { [k]: new Date().toTimeString().slice(0, 5) })}>{t(k === "in_time" ? "inNow" : "outNow")}</button>
+              ))}
+            </div>
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5">
               <button className="btn min-h-12 px-2" onClick={() => setOpen({ kind: "pay", s })}>{t("payWage")}</button>
               <button className="btn min-h-12 px-2" onClick={() => setOpen({ kind: "advance", s })}>{t("giveAdvance")}</button>
-              <button className="btn min-h-12 px-3" aria-label={t("monthView")} title={t("monthView")} onClick={() => setOpen({ kind: "month", s })}><CalendarDays className="size-5" aria-hidden /></button>
               <button className="btn min-h-12 px-3" aria-label={t("details")} title={t("details")} onClick={() => setOpen({ kind: "details", s })}><Pencil className="size-5" aria-hidden /></button>
             </div>
           </section>
@@ -155,7 +161,7 @@ export default function StaffPage() {
         <details className="card p-3">
           <summary className="min-h-10 font-semibold text-stone-600 cursor-pointer">{t("leftJob")} ({left.length})</summary>
           <ul className="divide-y divide-stone-200">{left.map((s) => (
-            <li key={s.id}><button className="w-full min-h-14 flex items-center gap-3 text-left" onClick={() => setOpen({ kind: "details", s })}><Face s={s} className="size-10" /><span className="flex-1">{s.name}</span>
+            <li key={s.id}><button className="w-full min-h-14 flex items-center gap-3 text-left" onClick={() => setOpen({ kind: "month", s })}><Face s={s} className="size-10" /><span className="flex-1">{s.name}</span>
               {balance(s, marks, pays) !== 0 && <span className="text-sm">{inr(balance(s, marks, pays))}</span>}</button></li>
           ))}</ul>
         </details>
@@ -165,8 +171,8 @@ export default function StaffPage() {
       {open?.kind === "details" && <DetailsSheet s={open.s} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
       {(open?.kind === "pay" || open?.kind === "advance") && <PaySheet s={open.s} advance={open.kind === "advance"} due={balance(open.s, marks, pays)} day={day} onClose={() => setOpen(null)}
         adv={openAdvance(open.s, pays)} onPay={(a, m, d) => { pay(open.s, a, m, d, open.kind === "advance"); setOpen(null); }} />}
-      {open?.kind === "month" && <MonthSheet s={open.s} marks={marks.filter((m) => m.staff_id === open.s.id)} pays={pays} due={balance(open.s, marks, pays)} adv={openAdvance(open.s, pays)} start={day}
-        onMark={(d, st, extra) => setMark(open.s.id, d, st, extra)} onClose={() => setOpen(null)} />}
+      {open?.kind === "month" && <PersonSheet s={open.s} marks={marks.filter((m) => m.staff_id === open.s.id)} pays={pays} due={balance(open.s, marks, pays)} adv={openAdvance(open.s, pays)} start={day}
+        onMark={(d, change) => setMark(open.s.id, d, change)} onEdit={() => setOpen({ kind: "details", s: open.s })} onClose={() => setOpen(null)} />}
     </main>
   );
 }
@@ -246,11 +252,17 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
         {text("role", "staffRole")}
         <div className="grid grid-cols-2 gap-2">
           {(["day", "month"] as const).map((p) => (
-            <button key={p} type="button" aria-pressed={f.pay_type === p} onClick={() => setF({ ...f, pay_type: p })} className={`min-h-12 rounded-xl border-2 font-semibold ${f.pay_type === p ? "border-brand bg-tint" : "border-stone-300"}`}>{t(p === "day" ? "payByDay" : "payByMonth")}</button>
+            <button key={p} type="button" aria-pressed={f.pay_type === p} onClick={() => setF({ ...f, pay_type: p, rate: p === "day" ? dayRate(f) : monthRate(f) })} className={`min-h-12 rounded-xl border-2 font-semibold ${f.pay_type === p ? "border-brand bg-tint" : "border-stone-300"}`}>{t(p === "day" ? "payByDay" : "payByMonth")}</button>
           ))}
         </div>
-        <label className="block"><span className="font-bold">{t("wageRate")} {t(f.pay_type === "day" ? "perDay" : "perMonth")}</span>
-          <input className="inp text-xl font-bold" inputMode="numeric" required value={f.rate || ""} onChange={(e) => setF({ ...f, rate: +e.target.value.replace(/\D/g, "") })} /></label>
+        <div className="grid grid-cols-2 gap-2">
+          {(["day", "month"] as const).map((p) => (
+            <label key={p} className="block"><span className="font-bold">{t("wageRate")} {t(p === "day" ? "perDay" : "perMonth")}</span>
+              <input className={`inp text-xl font-bold ${f.pay_type === p ? "" : "text-stone-500"}`} inputMode="numeric" required={f.pay_type === p} value={(p === "day" ? dayRate(f) : monthRate(f)) || ""}
+                onChange={(e) => { const v = +e.target.value.replace(/\D/g, ""); setF({ ...f, rate: p === f.pay_type ? v : p === "day" ? v * 30 : Math.round(v / 30) }); }} /></label>
+          ))}
+        </div>
+        <p className="text-sm text-stone-600">{t("monthIs30")}</p>
         <div className="grid grid-cols-2 gap-2">
           {text("joined", "joined", { type: "date" })}
           <label className="block"><span className="font-bold">{t("since")}</span><input type="date" className="inp" required value={f.since} onChange={(e) => e.target.value && setF({ ...f, since: e.target.value })} /></label>
@@ -285,21 +297,28 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
   );
 }
 
-/** One month for one person: tap a day to mark it, and the pay slip for the month. */
-function MonthSheet({ s, marks, pays, due, adv, start, onMark, onClose }: { s: Staff; marks: Mark[]; pays: Expense[]; due: number; adv: number; start: string; onMark: (day: string, st: Status | null, extra?: number) => void; onClose: () => void }) {
+/** Everything about one person: this month and last month side by side, the total since pay was counted, and a calendar to mark any day. */
+function PersonSheet({ s, marks, pays, due, adv, start, onMark, onEdit, onClose }: { s: Staff; marks: Mark[]; pays: Expense[]; due: number; adv: number; start: string; onMark: (day: string, change: Partial<Mark> | null) => void; onEdit: () => void; onClose: () => void }) {
   const { lang, t } = useLang();
-  const today = localDay();
+  const today = localDay(), loc = lang === "mr" ? "mr-IN" : "en-IN";
   const [month, setMonth] = useState(start.slice(0, 7));
   const [picked, setPicked] = useState(start);
-  const first = new Date(month + "-01T12:00"), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const a = `${month}-01`, b = `${month}-${String(days).padStart(2, "0")}`;
-  const inMonth = marks.filter((m) => m.day >= a && m.day <= b), n = count(inMonth);
-  const got = earned(s, inMonth), gave = paid(s, pays, a, b, false), lent = paid(s, pays, a, b, true);
+  const span = (ym: string) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate(); return [`${ym}-01`, `${ym}-${String(d).padStart(2, "0")}`, d] as const; };
+  const monthOf = (k: number, from = today.slice(0, 7)) => { const d = new Date(from + "-01T12:00"); d.setMonth(d.getMonth() + k); return localDay(d).slice(0, 7); };
+  const nameOf = (ym: string) => new Date(ym + "-01T12:00").toLocaleDateString(loc, { month: "long", year: "numeric" });
+  const hm = (min: number) => `${Math.floor(min / 60)} ${t("hrs")}${min % 60 ? ` ${min % 60} ${t("mins")}` : ""}`;
+  /** One period's figures. */
+  const sum = (a: string, b: string) => {
+    const ms = marks.filter((m) => m.day >= a && m.day <= b);
+    return { n: count(ms), min: ms.reduce((x, m) => x + minutes(m), 0), got: earned(s, ms), gave: paid(s, pays, a, b, false), lent: paid(s, pays, a, b, true) };
+  };
+  const cols = [[t("thisMonth"), sum(...span(monthOf(0)).slice(0, 2) as [string, string])], [t("lastMonth"), sum(...span(monthOf(-1)).slice(0, 2) as [string, string])]] as const;
+  const total = sum(s.since, today);
+  const [a, b, days] = span(month), shown = sum(a, b), label = nameOf(month);
   const pm = marks.find((m) => m.day === picked);
-  const go = (k: number) => { const d = new Date(first); d.setMonth(d.getMonth() + k); setMonth(localDay(d).slice(0, 7)); };
-  const label = first.toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { month: "long", year: "numeric" });
-  const lines = [`*${t("paySlip")}* · ${label}`, s.name, `${t("wageRate")} ${s.rate} ${t(s.pay_type === "day" ? "perDay" : "perMonth")}`,
-    `${t("stP")} ${n.P} · ${t("stH")} ${n.H} · ${t("stL")} ${n.L} · ${t("stA")} ${n.A}`, `${t("earnedMonth")}: ${inr(got)}`, `${t("paidMonth")}: ${inr(gave)}`, ...(lent ? [`${t("advanceMonth")}: ${inr(lent)}`] : []), ...(adv ? [`${t("advanceTaken")}: ${inr(adv)}`] : []),
+  const lines = [`*${t("paySlip")}* · ${label}`, s.name, `${t("wageRate")} ${inr(dayRate(s))} ${t("perDay")} · ${inr(monthRate(s))} ${t("perMonth")}`,
+    `${t("stP")} ${shown.n.P} · ${t("stH")} ${shown.n.H} · ${t("stL")} ${shown.n.L} · ${t("stA")} ${shown.n.A}`, ...(shown.min ? [`${t("hoursWord")}: ${hm(shown.min)}`] : []),
+    `${t("earnedMonth")}: ${inr(shown.got)}`, `${t("paidMonth")}: ${inr(shown.gave)}`, ...(shown.lent ? [`${t("advanceMonth")}: ${inr(shown.lent)}`] : []), ...(adv ? [`${t("advanceTaken")}: ${inr(adv)}`] : []),
     `${t(due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled")}${due !== 0 ? `: ${inr(Math.abs(due))}` : ""}`];
   function print() {
     const w = window.open("", "_blank");
@@ -308,17 +327,40 @@ function MonthSheet({ s, marks, pays, due, adv, start, onMark, onClose }: { s: S
     w.document.body.innerHTML = `<pre style="font:16px/1.6 sans-serif;white-space:pre-wrap">${lines.join("\n").replace(/\*/g, "").replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</pre>`;
     w.print();
   }
-  const lead = (first.getDay() + 6) % 7; // Monday first
+  const rows: [Key, (x: ReturnType<typeof sum>) => React.ReactNode][] = [
+    ["stP", (x) => x.n.P], ["stH", (x) => x.n.H], ["stL", (x) => x.n.L], ["stA", (x) => x.n.A], ["hoursWord", (x) => (x.min ? hm(x.min) : "–")],
+    ["earnedWord", (x) => <b>{inr(x.got)}</b>], ["wagesPaid", (x) => inr(x.gave)], ["advanceWord", (x) => inr(x.lent)]];
+  const lead = (new Date(a + "T12:00").getDay() + 6) % 7; // Monday first
+  const time = (k: "in_time" | "out_time") => (
+    <label className="flex-1 block text-sm font-semibold">{t(k === "in_time" ? "inTime" : "outTime")}
+      <input key={picked + k} type="time" className="inp min-h-11" defaultValue={pm?.[k]?.slice(0, 5) ?? ""} onBlur={(e) => { const v = e.target.value || null; if (v !== (pm?.[k]?.slice(0, 5) ?? null)) onMark(picked, { [k]: v }); }} />
+    </label>
+  );
   return (
     <Modal title={s.name} onClose={onClose} pic={<Face s={s} className="size-11" />}>
       <div className="flex items-center justify-between gap-2">
-        <button className="btn min-h-11 px-3" aria-label="‹" onClick={() => go(-1)}><ChevronLeft className="size-5" aria-hidden /></button>
+        <p className="text-stone-600">{s.role && `${s.role} · `}{inr(dayRate(s))} {t("perDay")} · {inr(monthRate(s))} {t("perMonth")}</p>
+        <button className="btn min-h-11 px-3 flex items-center gap-1.5 shrink-0" onClick={onEdit}><Pencil className="size-4" aria-hidden />{t("editDetails")}</button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {adv > 0 && <Owed kind="advanceTaken" n={adv} />}
+        <Owed kind={due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled"} n={due} />
+      </div>
+      <table className="w-full text-right tabular-nums">
+        <thead><tr className="text-sm text-stone-600"><th /><th className="font-semibold px-1">{cols[0][0]}</th><th className="font-semibold px-1">{cols[1][0]}</th><th className="font-semibold pl-1">{t("fromStart")}</th></tr></thead>
+        <tbody className="[&>tr>*]:py-1.5 [&>tr]:border-t [&>tr]:border-stone-200">
+          {rows.map(([k, f]) => <tr key={k}><th className="text-left font-normal text-stone-700">{t(k)}</th><td className="px-1">{f(cols[0][1])}</td><td className="px-1">{f(cols[1][1])}</td><td className="pl-1 bg-stone-50">{f(total)}</td></tr>)}
+        </tbody>
+      </table>
+
+      <div className="flex items-center justify-between gap-2 pt-2">
+        <button className="btn min-h-11 px-3" aria-label="‹" onClick={() => setMonth(monthOf(-1, month))}><ChevronLeft className="size-5" aria-hidden /></button>
         <b className="text-lg">{label}</b>
-        <button className="btn min-h-11 px-3" aria-label="›" disabled={b >= today} onClick={() => go(1)}><ChevronRight className="size-5" aria-hidden /></button>
+        <button className="btn min-h-11 px-3" aria-label="›" disabled={b >= today} onClick={() => setMonth(monthOf(1, month))}><ChevronRight className="size-5" aria-hidden /></button>
       </div>
       <p className="text-sm text-stone-600">{t("tapDay")}</p>
       <div className="grid grid-cols-7 gap-1 text-center">
-        {Array.from({ length: 7 }, (_, i) => <span key={i} className="text-xs font-semibold text-stone-500">{new Date(2026, 0, 5 + i).toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { weekday: "narrow" })}</span>)}
+        {Array.from({ length: 7 }, (_, i) => <span key={i} className="text-xs font-semibold text-stone-500">{new Date(2026, 0, 5 + i).toLocaleDateString(loc, { weekday: "narrow" })}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={"x" + i} />)}
         {Array.from({ length: days }, (_, i) => {
           const d = `${month}-${String(i + 1).padStart(2, "0")}`, m = marks.find((x) => x.day === d);
@@ -331,25 +373,17 @@ function MonthSheet({ s, marks, pays, due, adv, start, onMark, onClose }: { s: S
         })}
       </div>
       <div className="rounded-xl border border-stone-200 p-2 space-y-2">
-        <b>{new Date(picked + "T12:00").toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { day: "numeric", month: "long" })}</b>
+        <b>{new Date(picked + "T12:00").toLocaleDateString(loc, { day: "numeric", month: "long" })}{pm && minutes(pm) > 0 && <span className="font-normal text-stone-600"> · {hm(minutes(pm))}</span>}</b>
         <div className="grid grid-cols-4 gap-1.5">
           {STATUSES.map((st) => (
-            <button key={st} aria-pressed={pm?.status === st} onClick={() => onMark(picked, pm?.status === st ? null : st)}
+            <button key={st} aria-pressed={pm?.status === st} onClick={() => onMark(picked, pm?.status === st ? null : { status: st })}
               className={`min-h-11 rounded-xl border-2 text-sm font-bold leading-tight px-1 ${pm?.status === st ? STATUS_ON[st] : "border-stone-200"}`}>{t(STATUS_KEY[st])}</button>
           ))}
         </div>
+        <div className="flex gap-2">{time("in_time")}{time("out_time")}</div>
         {pm && <label className="flex items-center gap-2 text-sm font-semibold">{t("extraDay")}
-          <input key={picked} className="inp min-h-11 w-28" inputMode="numeric" defaultValue={pm.extra || ""} onBlur={(e) => { const v = Math.round(+e.target.value.replace(/[^\d-]/g, "")) || 0; if (v !== pm.extra) onMark(picked, pm.status, v); }} /></label>}
+          <input key={picked} className="inp min-h-11 w-28" inputMode="numeric" defaultValue={pm.extra || ""} onBlur={(e) => { const v = Math.round(+e.target.value.replace(/[^\d-]/g, "")) || 0; if (v !== pm.extra) onMark(picked, { extra: v }); }} /></label>}
       </div>
-      <dl className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-stone-50 p-2"><dt className="text-sm text-stone-600">{t("daysWorked")}</dt><dd className="font-bold flex flex-wrap gap-x-2">
-          {STATUSES.map((st) => <span key={st} className="flex items-center gap-1"><span className={`size-2.5 rounded-full ${STATUS_DOT[st]}`} aria-hidden />{t(STATUS_KEY[st])} {n[st]}</span>)}</dd></div>
-        <div className="rounded-xl bg-stone-50 p-2"><dt className="text-sm text-stone-600">{t("earnedMonth")}</dt><dd className="text-xl font-bold">{inr(got)}</dd></div>
-        <div className="rounded-xl bg-stone-50 p-2"><dt className="text-sm text-stone-600">{t("paidMonth")}</dt><dd className="text-xl font-bold">{inr(gave)}</dd></div>
-        <div className="rounded-xl bg-sky-50 p-2"><dt className="text-sm text-stone-600">{t("advanceMonth")}</dt><dd className="text-xl font-bold">{inr(lent)}</dd></div>
-        {adv > 0 && <div className="rounded-xl bg-sky-50 p-2"><dt className="text-sm text-stone-600">{t("advanceTaken")}</dt><dd className="text-xl font-bold">{inr(adv)}</dd></div>}
-        <div className={`rounded-xl p-2 ${due > 0 ? "bg-amber-50" : due < 0 ? "bg-sky-50" : "bg-stone-50"}`}><dt className="text-sm text-stone-600">{t(due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled")}</dt><dd className="text-xl font-bold">{inr(Math.abs(due))}</dd></div>
-      </dl>
       <div className="grid grid-cols-2 gap-2">
         <a className="btn flex items-center justify-center text-center text-green-700" target="_blank" rel="noreferrer"
           href={`https://wa.me/${s.phone ? "91" + s.phone.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(lines.join("\n"))}`}>{t("sendSlip")}</a>
