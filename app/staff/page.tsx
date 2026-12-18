@@ -16,6 +16,9 @@ const STATUS_KEY: Record<Status, Key> = { P: "stP", H: "stH", A: "stA", L: "stL"
 const STATUS_ON: Record<Status, string> = { P: "bg-green-600 border-green-600 text-white", H: "bg-amber-500 border-amber-500 text-white", A: "bg-red-600 border-red-600 text-white", L: "bg-sky-600 border-sky-600 text-white" };
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const shift = (day: string, n: number) => { const d = new Date(day + "T12:00"); d.setDate(d.getDate() + n); return localDay(d); };
+/** Posts to pick from. Stored as the key, shown in the language on screen; anything else is kept as typed. */
+const ROLES = { cook: "roleCook", halwai: "roleHalwai", helper: "roleHelper", counter: "roleCounter", waiter: "roleWaiter", cleaner: "roleCleaner", dish: "roleDish", delivery: "roleDelivery", manager: "roleManager" } as const satisfies Record<string, Key>;
+const roleName = (r: string | null, t: (k: Key) => string) => (r ? (r in ROLES ? t(ROLES[r as keyof typeof ROLES]) : r) : "");
 const wageName = (s: Pick<Staff, "name">) => ({ name: `${s.name} wage`, name_mr: `${s.name} पगार` }); // as the database names the wage item
 
 /** Reads a whole table page by page (Supabase sends at most 1000 rows at a time). */
@@ -94,7 +97,7 @@ export default function StaffPage() {
     setPays([...pays, row]);
   }
 
-  const q = query.trim().toLowerCase(), found = (s: Staff) => !q || [s.name, s.phone, s.role].some((x) => x?.toLowerCase().includes(q));
+  const q = query.trim().toLowerCase(), found = (s: Staff) => !q || [s.name, s.phone, roleName(s.role, t)].some((x) => x?.toLowerCase().includes(q));
   const shown = staff?.filter((s) => s.active && found(s)) ?? [];
   const working = staff?.filter((s) => s.active) ?? [], left = staff?.filter((s) => !s.active) ?? [];
   const here = working.filter((s) => ["P", "H", "L"].includes(markOf(s.id, day)?.status ?? "")).length;
@@ -127,7 +130,7 @@ export default function StaffPage() {
               <button className="flex flex-1 min-w-0 items-center gap-3 text-left" onClick={() => setOpen({ kind: "month", s })}>
                 <Face s={s} />
                 <span className="min-w-0"><b className="block text-lg leading-tight truncate">{s.name}</b>
-                  <span className="text-sm text-stone-600">{s.role && `${s.role} · `}{inr(dayRate(s))} {t("perDay")} · {inr(monthRate(s))} {t("perMonth")}</span></span>
+                  <span className="text-sm text-stone-600">{s.role && `${roleName(s.role, t)} · `}{inr(dayRate(s))} {t("perDay")} · {inr(monthRate(s))} {t("perMonth")}</span></span>
               </button>
               <span className="shrink-0 flex flex-col items-end gap-1">
                 {adv > 0 && <Owed kind="advanceTaken" n={adv} />}
@@ -207,24 +210,47 @@ function PaySheet({ s, advance, due, adv, day: startDay, onClose, onPay }: { s: 
   );
 }
 
-type Form = Omit<Staff, "id" | "item_id"> & { aadhaar_photo: string | null };
-const EMPTY: Form = { name: "", phone: null, role: null, photo: null, pay_type: "day", rate: 0, joined: null, since: "", aadhaar_last4: null, aadhaar_photo: null, pan: null, bank: null, emergency: null, notes: null, active: true };
+type Form = Omit<Staff, "id" | "item_id" | "aadhaar_photo" | "pan_photo">;
+type Docs = { aadhaar_photo: string | null; pan_photo: string | null };
+const EMPTY: Form = { name: "", phone: null, role: null, photo: null, pay_type: "day", rate: 0, joined: null, since: "", aadhaar_last4: null, pan: null, bank: null, emergency: null, notes: null, active: true };
 
 /** A person's details. New, or opened from the list (the Aadhaar photo is read only now). */
 function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void; onSaved: () => void }) {
   const { t } = useLang();
-  const [f, setF] = useState<Form>(() => ({ ...EMPTY, since: localDay(), ...s, aadhaar_photo: null }));
+  // Only the columns a person can change: never the id or their wage item, which the database keeps.
+  const [f, setF] = useState<Form>(() => { const x = { ...EMPTY, since: localDay() }; for (const k of Object.keys(EMPTY) as (keyof Form)[]) if (s && s[k] !== undefined) (x as Record<string, unknown>)[k] = s[k]; return x; });
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const [idPhoto, setIdPhoto] = useState<string | null | undefined>(s ? undefined : null); // undefined: not read yet
+  const [docs, setDocs] = useState<Docs | undefined>(s ? undefined : { aadhaar_photo: null, pan_photo: null }); // undefined: not read yet
+  const [changed, setChanged] = useState<Partial<Docs>>({});
   useEffect(() => {
     if (!s) return;
-    supabase.from("staff").select("aadhaar_photo").eq("id", s.id).single().then(({ data }) => setIdPhoto((data?.aadhaar_photo as string | null) ?? null));
+    supabase.from("staff").select("aadhaar_photo, pan_photo").eq("id", s.id).single().then(({ data }) => setDocs({ aadhaar_photo: null, pan_photo: null, ...(data as Partial<Docs> | null) }));
   }, [s]);
+  const doc = (k: keyof Docs) => (k in changed ? changed[k] : docs?.[k]) ?? null;
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value || null });
   const text = (k: keyof Form, label: Key, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className="block"><span className="font-bold">{t(label)}</span><input className="inp" value={(f[k] as string | null) ?? ""} onChange={set(k)} {...more} /></label>
   );
-  const pick = (max: number, then: (url: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (file) shrink(file, max).then(then); e.target.value = ""; };
+  const pick = (max: number, then: (url: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) shrink(file, max).then((url) => { setErr(""); then(url); }, () => setErr(t("photoBad")));
+  };
+  const docPhoto = (k: keyof Docs, label: Key, hint?: Key) => (
+    <div><span className="font-bold">{t(label)}</span>
+      {hint && <p className="text-sm text-stone-600">{t(hint)}</p>}
+      {docs === undefined ? <p className="text-stone-500">{t("loading")}</p> : (
+        <div className="flex items-center gap-3 pt-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {doc(k) && <img src={doc(k)!} alt={t(label)} className="h-24 rounded-lg border border-stone-200" />}
+          <label className="btn flex items-center cursor-pointer">{t(doc(k) ? "changePhoto" : "takePhoto")}
+            <input type="file" accept="image/*" className="sr-only" onChange={pick(1000, (url) => setChanged({ ...changed, [k]: url }))} /></label>
+        </div>
+      )}
+    </div>
+  );
+  const custom = !!f.role && !(f.role in ROLES);
+  const [other, setOther] = useState(custom);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -232,8 +258,7 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
     if (pan && !panOk(pan)) return setErr(t("panBad"));
     if (f.aadhaar_last4 && !/^\d{4}$/.test(f.aadhaar_last4)) return setErr(t("aadhaarBad"));
     setBusy(true); setErr("");
-    const { aadhaar_photo: _skip, ...rest } = f; void _skip;
-    const row = { ...rest, name: f.name.trim(), pan, ...(idPhoto !== undefined && { aadhaar_photo: idPhoto }) };
+    const row = { ...f, name: f.name.trim(), role: f.role?.trim() || null, pan, ...changed };
     const { error } = s ? await supabase.from("staff").update(row).eq("id", s.id) : await supabase.from("staff").insert(row);
     setBusy(false);
     if (error) return setErr(t("notSaved") + (/fetch|network/i.test(error.message) ? t("noNet") : error.message));
@@ -245,11 +270,17 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
         <div className="flex items-center gap-3">
           <Face s={{ ...f, name: f.name || "?" }} className="size-20" />
           <label className="btn flex items-center cursor-pointer">{t(f.photo ? "changePhoto" : "takePhoto")}
-            <input type="file" accept="image/*" capture="user" className="sr-only" onChange={pick(320, (photo) => setF({ ...f, photo }))} /></label>
+            <input type="file" accept="image/*" className="sr-only" onChange={pick(320, (photo) => setF({ ...f, photo }))} /></label>
         </div>
         {text("name", "staffName", { required: true, autoFocus: !s })}
         {text("phone", "staffPhone", { inputMode: "tel", autoComplete: "off" })}
-        {text("role", "staffRole")}
+        <label className="block"><span className="font-bold">{t("staffRole")}</span>
+          <select className="inp" value={other ? "_other" : f.role ?? ""} onChange={(e) => { const v = e.target.value; setOther(v === "_other"); setF({ ...f, role: v === "_other" || !v ? null : v }); }}>
+            <option value="">{t("choose")}</option>
+            {Object.entries(ROLES).map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
+            <option value="_other">{t("roleOther")}</option>
+          </select></label>
+        {other && <input className="inp" aria-label={t("staffRole")} value={f.role ?? ""} autoFocus={!custom} onChange={(e) => setF({ ...f, role: e.target.value || null })} />}
         <div className="grid grid-cols-2 gap-2">
           {(["day", "month"] as const).map((p) => (
             <button key={p} type="button" aria-pressed={f.pay_type === p} onClick={() => setF({ ...f, pay_type: p, rate: p === "day" ? dayRate(f) : monthRate(f) })} className={`min-h-12 rounded-xl border-2 font-semibold ${f.pay_type === p ? "border-brand bg-tint" : "border-stone-300"}`}>{t(p === "day" ? "payByDay" : "payByMonth")}</button>
@@ -272,18 +303,9 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
         <fieldset className="rounded-2xl border border-stone-300 p-3 space-y-3">
           <legend className="px-1 font-bold">{t("idCards")}</legend>
           {text("aadhaar_last4", "aadhaarLast4", { inputMode: "numeric", maxLength: 4, autoComplete: "off" })}
-          <div><span className="font-bold">{t("aadhaarPhoto")}</span>
-            <p className="text-sm text-stone-600">{t("aadhaarHint")}</p>
-            {idPhoto === undefined ? <p className="text-stone-500">{t("loading")}</p> : (
-              <div className="flex items-center gap-3 pt-1">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {idPhoto && <img src={idPhoto} alt={t("aadhaarPhoto")} className="h-24 rounded-lg border border-stone-200" />}
-                <label className="btn flex items-center cursor-pointer">{t(idPhoto ? "changePhoto" : "takePhoto")}
-                  <input type="file" accept="image/*" className="sr-only" onChange={pick(1000, setIdPhoto)} /></label>
-              </div>
-            )}
-          </div>
+          {docPhoto("aadhaar_photo", "aadhaarPhoto", "aadhaarHint")}
           {text("pan", "pan", { autoCapitalize: "characters", maxLength: 10, autoComplete: "off" })}
+          {docPhoto("pan_photo", "panPhoto")}
           {text("bank", "bank", { autoComplete: "off" })}
         </fieldset>
         {text("emergency", "emergency")}
@@ -339,7 +361,7 @@ function PersonSheet({ s, marks, pays, due, adv, start, onMark, onEdit, onClose 
   return (
     <Modal title={s.name} onClose={onClose} pic={<Face s={s} className="size-11" />}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-stone-600">{s.role && `${s.role} · `}{inr(dayRate(s))} {t("perDay")} · {inr(monthRate(s))} {t("perMonth")}</p>
+        <p className="text-stone-600">{s.role && `${roleName(s.role, t)} · `}{inr(dayRate(s))} {t("perDay")} · {inr(monthRate(s))} {t("perMonth")}</p>
         <button className="btn min-h-11 px-3 flex items-center gap-1.5 shrink-0" onClick={onEdit}><Pencil className="size-4" aria-hidden />{t("editDetails")}</button>
       </div>
       <div className="flex flex-wrap gap-2">

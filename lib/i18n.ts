@@ -6,6 +6,11 @@ export type Lang = "en" | "mr";
 // [English, मराठी]. English is the default; Marathi is opt-in per device.
 const S = {
   navStaff: ["Staff", "कर्मचारी"],
+  panPhoto: ["PAN card photo", "पॅन कार्ड फोटो"],
+  photoBad: ["This photo could not be read. Take a new one, or pick a JPG/PNG.", "हा फोटो उघडता आला नाही. नवीन फोटो काढा किंवा JPG/PNG निवडा."],
+  roleCook: ["Cook", "आचारी"], roleHalwai: ["Sweet maker", "हलवाई"], roleHelper: ["Helper", "मदतनीस"], roleCounter: ["Counter / cashier", "काउंटर / कॅशियर"],
+  roleWaiter: ["Waiter", "वेटर"], roleCleaner: ["Cleaning", "साफसफाई"], roleDish: ["Dish washing", "भांडी धुणे"], roleDelivery: ["Delivery", "डिलिव्हरी"],
+  roleManager: ["Manager", "मॅनेजर"], roleOther: ["Other (type it)", "इतर (लिहा)"], choose: ["Choose…", "निवडा…"],
   inTime: ["In", "आला"], outTime: ["Out", "गेला"], inNow: ["In now", "आत्ता आला"], outNow: ["Out now", "आत्ता गेला"],
   hoursWord: ["Hours", "तास"], hrs: ["h", "तास"], mins: ["m", "मि"],
   thisMonth: ["This month", "हा महिना"], lastMonth: ["Last month", "मागील महिना"], fromStart: ["Total from start", "सुरुवातीपासून एकूण"],
@@ -32,7 +37,7 @@ const S = {
   perDay: ["per day", "रोज"], perMonth: ["per month", "महिना"],
   payType: ["Paid", "पगार प्रकार"], payByDay: ["By the day", "रोजंदारी"], payByMonth: ["Monthly salary", "महिना पगार"],
   wageRate: ["Wage ₹", "पगार ₹"],
-  staffName: ["Name", "नाव"], staffPhone: ["Mobile", "मोबाईल"], staffRole: ["Work (cook, counter…)", "काम (आचारी, काउंटर…)"],
+  staffName: ["Name", "नाव"], staffPhone: ["Mobile", "मोबाईल"], staffRole: ["Work", "काम"],
   joined: ["Joined on", "रुजू तारीख"], since: ["Count pay from", "पगार मोजणी तारखेपासून"],
   sinceHint: ["Wages before this day were settled by hand.", "या तारखेआधीचा पगार हाताने दिला आहे."],
   photo: ["Photo", "फोटो"], takePhoto: ["Add photo", "फोटो जोडा"], changePhoto: ["Change photo", "फोटो बदला"],

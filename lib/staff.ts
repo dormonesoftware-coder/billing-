@@ -4,7 +4,7 @@ export type Status = "P" | "H" | "A" | "L";
 export type Staff = {
   id: number; name: string; phone: string | null; role: string | null; photo: string | null;
   pay_type: "day" | "month"; rate: number; joined: string | null; since: string;
-  aadhaar_last4: string | null; aadhaar_photo?: string | null; pan: string | null; bank: string | null; emergency: string | null; notes: string | null;
+  aadhaar_last4: string | null; aadhaar_photo?: string | null; pan: string | null; pan_photo?: string | null; bank: string | null; emergency: string | null; notes: string | null;
   item_id: number; active: boolean;
 };
 export type Mark = { staff_id: number; day: string; status: Status; extra: number; in_time?: string | null; out_time?: string | null };
