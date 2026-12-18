@@ -32,7 +32,7 @@ export function AskPass({ label, button, check, onOk, children }: { label: Key; 
   );
 }
 
-/** Sets the lock password, twice to be sure. The first time, all four pages get their lock. */
+/** Sets the lock password, twice to be sure. The first time, the private pages get their lock. */
 function NewPass({ onDone }: { onDone: () => void }) {
   const { t } = useLang();
   const [pw, setPw] = useState(""), [pw2, setPw2] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ function NewPass({ onDone }: { onDone: () => void }) {
     if (pw.trim() !== pw2.trim()) return setErr(t("passMismatch"));
     setBusy(true); setErr("");
     const secret = await newSecret(pw);
-    const bad = await saveApp((a) => ({ ...a, lock: { ...secret, on: a.lock?.on ?? ["navExpenses", "navHistory", "navReport", "navMenu"] } }));
+    const bad = await saveApp((a) => ({ ...a, lock: { ...secret, on: a.lock?.on ?? ["navExpenses", "navStaff", "navHistory", "navReport", "navMenu"] } }));
     setBusy(false);
     if (bad) return setErr(t("notSaved") + (/fetch|network/i.test(bad) ? t("noNet") : bad));
     onDone();

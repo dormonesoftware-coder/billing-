@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { ChartBarIcon, ClockCounterClockwiseIcon, ForkKnifeIcon, GearSixIcon, ReceiptIcon, SignOutIcon, WalletIcon, type Icon } from "@phosphor-icons/react";
+import { ChartBarIcon, ClockCounterClockwiseIcon, ForkKnifeIcon, GearSixIcon, ReceiptIcon, UsersThreeIcon, SignOutIcon, WalletIcon, type Icon } from "@phosphor-icons/react";
 import { Lock, X } from "lucide-react";
 import { SHOP, cachedSections, flushExpenses, flushQueue, loadSections, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
 import { billGst, chargesGst, qtyLabel, rs, type Bill, type Product, type Section } from "@/lib/bill";
@@ -52,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export const LINKS: [string, Key, Icon][] = [["/", "navBilling", ReceiptIcon], ["/expenses", "navExpenses", WalletIcon], ["/bills", "navHistory", ClockCounterClockwiseIcon], ["/report", "navReport", ChartBarIcon], ["/menu", "navMenu", ForkKnifeIcon], ["/settings", "navSettings", GearSixIcon]];
+export const LINKS: [string, Key, Icon][] = [["/", "navBilling", ReceiptIcon], ["/expenses", "navExpenses", WalletIcon], ["/staff", "navStaff", UsersThreeIcon], ["/bills", "navHistory", ClockCounterClockwiseIcon], ["/report", "navReport", ChartBarIcon], ["/menu", "navMenu", ForkKnifeIcon], ["/settings", "navSettings", GearSixIcon]];
 
 /** A page's icon in the menu: the shop's own choice, else the usual one. */
 export function NavIcon({ k, ...props }: { k: Key } & React.ComponentProps<Icon>) {
@@ -149,13 +149,13 @@ function Nav() {
         <Link href="/settings" className={`size-11 shrink-0 rounded-full border grid place-items-center ${path === "/settings" ? "bg-white border-white text-brand" : "border-white/35"}`} aria-label={t("navSettings")} title={t("navSettings")}><NavIcon k="navSettings" size={24} /></Link>
       </header>
       {/* Phones: bottom tabs */}
-      <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-5 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
-        {LINKS.slice(0, 5).map(([href, key]) => {
+      <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-6 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
+        {LINKS.slice(0, 6).map(([href, key]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
               className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${on ? "text-brand font-semibold" : "text-stone-500"}`}>
-              <span className={`px-4 py-1 rounded-full transition ${on ? "bg-brand text-white" : ""}`}><NavIcon k={key} size={24} /></span>
+              <span className={`px-3 py-1 rounded-full transition ${on ? "bg-brand text-white" : ""}`}><NavIcon k={key} size={24} /></span>
               {!on && isLocked(app, key) && <Lock className="absolute right-2 top-1 size-3" strokeWidth={2.5} aria-label={t("locked")} />}
               <span className="max-w-full px-0.5 truncate leading-normal">{word(key)}</span>
             </Link>

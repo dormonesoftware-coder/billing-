@@ -1,0 +1,343 @@
+"use client";
+import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Printer, UserRound } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { merge, type Expense, type Method } from "@/lib/expense";
+import { localDay, pendingExpenses, saveExpenses, supabase } from "@/lib/db";
+import { useLang, type Key } from "@/lib/i18n";
+import { useShopApp } from "@/lib/lock";
+import { STATUSES, balance, count, earned, paid, panOk, type Mark, type Staff, type Status } from "@/lib/staff";
+import { Alert } from "../login";
+import { Switch } from "../lock";
+import { Modal } from "../ui";
+
+const COLS = "id, name, phone, role, photo, pay_type, rate, joined, since, aadhaar_last4, pan, bank, emergency, notes, item_id, active"; // the Aadhaar photo only when a person is opened
+const STATUS_KEY: Record<Status, Key> = { P: "stP", H: "stH", A: "stA", L: "stL" };
+const STATUS_ON: Record<Status, string> = { P: "bg-green-600 border-green-600 text-white", H: "bg-amber-500 border-amber-500 text-white", A: "bg-red-600 border-red-600 text-white", L: "bg-sky-600 border-sky-600 text-white" };
+const STATUS_DOT: Record<Status, string> = { P: "bg-green-600", H: "bg-amber-500", A: "bg-red-600", L: "bg-sky-600" };
+const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const shift = (day: string, n: number) => { const d = new Date(day + "T12:00"); d.setDate(d.getDate() + n); return localDay(d); };
+const wageName = (s: Pick<Staff, "name">) => ({ name: `${s.name} wage`, name_mr: `${s.name} पगार` }); // as the database names the wage item
+
+/** Reads a whole table page by page (Supabase sends at most 1000 rows at a time). */
+async function all<T>(q: (from: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>) {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await q(rows.length);
+    if (error) throw new Error(error.message);
+    rows.push(...(data as T[]));
+    if ((data?.length ?? 0) < 1000) return rows;
+  }
+}
+
+/** A photo made small enough to keep in the database: `max` px on the long side, JPEG. */
+async function shrink(file: File, max: number) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+
+function Face({ s, className = "size-14" }: { s: Pick<Staff, "photo" | "name">; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return s.photo ? <img src={s.photo} alt="" className={`${className} shrink-0 rounded-full object-cover bg-stone-100`} />
+    : <span className={`${className} shrink-0 rounded-full bg-tint text-brand grid place-items-center text-xl font-bold`} aria-hidden>{s.name.trim()[0]?.toUpperCase() ?? <UserRound />}</span>;
+}
+
+export default function StaffPage() {
+  const { t } = useLang();
+  const { lock } = useShopApp();
+  const today = localDay();
+  const [day, setDay] = useState(today);
+  const [staff, setStaff] = useState<Staff[] | null>(null);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [pays, setPays] = useState<Expense[]>([]);
+  const [err, setErr] = useState("");
+  const [open, setOpen] = useState<{ kind: "details" | "month" | "pay" | "advance"; s: Staff } | { kind: "new" } | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const people = await all<Staff>((n) => supabase.from("staff").select(COLS).order("id").range(n, n + 999));
+      const items = people.map((p) => p.item_id);
+      const [m, e] = await Promise.all([
+        all<Mark>((n) => supabase.from("attendance").select("staff_id, day, status, extra").order("day").range(n, n + 999)), // ponytail: every day ever; read from `since` on if years of it get slow
+        items.length ? all<Expense>((n) => supabase.from("expenses").select("id, item_id, name, name_mr, kind, method, amount, day, created_at, removed").in("item_id", items).order("day").range(n, n + 999)) : Promise.resolve([]),
+      ]);
+      setStaff(people); setMarks(m); setPays(merge(e, pendingExpenses().filter((x) => items.includes(x.item_id)))); setErr("");
+    } catch (e) {
+      setErr(/fetch|network/i.test((e as Error).message) ? t("needOnline") : (e as Error).message);
+    }
+  }, [t]);
+  useEffect(() => { Promise.resolve().then(load); }, [load]);
+
+  const markOf = (id: number, d: string) => marks.find((m) => m.staff_id === id && m.day === d);
+  /** Sets a day's mark (null = clear it). Shows at once; put back if the database says no. */
+  async function setMark(id: number, d: string, status: Status | null, extra?: number) {
+    const before = marks, old = markOf(id, d);
+    const next: Mark | null = status && { staff_id: id, day: d, status, extra: extra ?? old?.extra ?? 0 };
+    setMarks([...marks.filter((m) => !(m.staff_id === id && m.day === d)), ...(next ? [next] : [])]);
+    const { error } = next ? await supabase.from("attendance").upsert(next) : await supabase.from("attendance").delete().eq("staff_id", id).eq("day", d);
+    if (error) { setMarks(before); setErr(t("notSaved") + (/fetch|network/i.test(error.message) ? t("noNet") : error.message)); }
+  }
+  function pay(s: Staff, amount: number, method: Method, d: string) {
+    const row: Expense = { id: crypto.randomUUID(), item_id: s.item_id, ...wageName(s), kind: "buy", method, amount, day: d, created_at: new Date().toISOString(), removed: false };
+    saveExpenses([row]); // the same queue as Expenses: kept on this phone until the database has it
+    setPays([...pays, row]);
+  }
+
+  const working = staff?.filter((s) => s.active) ?? [], left = staff?.filter((s) => !s.active) ?? [];
+  const here = working.filter((s) => ["P", "H", "L"].includes(markOf(s.id, day)?.status ?? "")).length;
+  return (
+    <main className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 max-w-3xl w-full mx-auto">
+      <section className="card p-3 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl font-bold">{t("attendanceFor")}</h1>
+          <button className="btn btn-primary min-h-11 flex items-center gap-1.5" onClick={() => setOpen({ kind: "new" })}><Plus className="size-5" aria-hidden />{t("staffAdd")}</button>
+        </div>
+        <div className="flex items-center gap-2">
+          <button className="btn min-h-12 px-3" aria-label="‹" onClick={() => setDay(shift(day, -1))}><ChevronLeft className="size-5" aria-hidden /></button>
+          <input type="date" className="inp text-center font-semibold" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label={t("onDay")} />
+          <button className="btn min-h-12 px-3" aria-label="›" disabled={day >= today} onClick={() => setDay(shift(day, 1))}><ChevronRight className="size-5" aria-hidden /></button>
+        </div>
+        {staff && working.length > 0 && <p className="text-stone-600">{t("stP")}: <b className="text-stone-900">{here} / {working.length}</b>{day === today && ` · ${t("today")}`}</p>}
+      </section>
+      {!lock && <Alert kind="error">{t("staffLockHint")} <Link href="/settings" className="underline font-semibold">{t("navSettings")}</Link></Alert>}
+      {err && <Alert kind="error">{err}</Alert>}
+      {!staff && !err && <p className="p-4 text-stone-500">{t("loading")}</p>}
+      {staff && working.length === 0 && <p className="card p-6 text-center text-lg text-stone-600">{t("staffNone")}</p>}
+
+      {working.map((s) => {
+        const m = markOf(s.id, day), due = balance(s, marks, pays);
+        return (
+          <section key={s.id} className="card p-3 space-y-3">
+            <div className="flex items-center gap-3">
+              <button className="flex flex-1 min-w-0 items-center gap-3 text-left" onClick={() => setOpen({ kind: "details", s })}>
+                <Face s={s} />
+                <span className="min-w-0"><b className="block text-lg leading-tight truncate">{s.name}</b>
+                  <span className="text-sm text-stone-600">{s.role && `${s.role} · `}{inr(s.rate)} {t(s.pay_type === "day" ? "perDay" : "perMonth")}</span></span>
+              </button>
+              <span className={`shrink-0 rounded-xl px-2.5 py-1 text-right ${due > 0 ? "bg-amber-50 text-amber-900" : due < 0 ? "bg-sky-50 text-sky-900" : "bg-stone-100 text-stone-600"}`}>
+                <span className="block text-xs font-semibold">{t(due > 0 ? "toPay" : due < 0 ? "advanceGiven" : "settled")}</span>
+                {due !== 0 && <b className="text-lg">{inr(Math.abs(due))}</b>}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={t("attendanceFor")}>
+              {STATUSES.map((st) => (
+                <button key={st} aria-pressed={m?.status === st} onClick={() => setMark(s.id, day, m?.status === st ? null : st)}
+                  className={`min-h-12 rounded-xl border-2 text-sm font-bold leading-tight px-1 transition active:scale-95 ${m?.status === st ? STATUS_ON[st] : "border-stone-200 bg-white text-stone-700"}`}>{t(STATUS_KEY[st])}</button>
+              ))}
+            </div>
+            <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-1.5">
+              <button className="btn min-h-12 px-2" onClick={() => setOpen({ kind: "pay", s })}>{t("payWage")}</button>
+              <button className="btn min-h-12 px-2" onClick={() => setOpen({ kind: "advance", s })}>{t("giveAdvance")}</button>
+              <button className="btn min-h-12 px-3" aria-label={t("monthView")} title={t("monthView")} onClick={() => setOpen({ kind: "month", s })}><CalendarDays className="size-5" aria-hidden /></button>
+              <button className="btn min-h-12 px-3" aria-label={t("details")} title={t("details")} onClick={() => setOpen({ kind: "details", s })}><Pencil className="size-5" aria-hidden /></button>
+            </div>
+          </section>
+        );
+      })}
+
+      {left.length > 0 && (
+        <details className="card p-3">
+          <summary className="min-h-10 font-semibold text-stone-600 cursor-pointer">{t("leftJob")} ({left.length})</summary>
+          <ul className="divide-y divide-stone-200">{left.map((s) => (
+            <li key={s.id}><button className="w-full min-h-14 flex items-center gap-3 text-left" onClick={() => setOpen({ kind: "details", s })}><Face s={s} className="size-10" /><span className="flex-1">{s.name}</span>
+              {balance(s, marks, pays) !== 0 && <span className="text-sm">{inr(balance(s, marks, pays))}</span>}</button></li>
+          ))}</ul>
+        </details>
+      )}
+
+      {open?.kind === "new" && <DetailsSheet onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
+      {open?.kind === "details" && <DetailsSheet s={open.s} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
+      {(open?.kind === "pay" || open?.kind === "advance") && <PaySheet s={open.s} advance={open.kind === "advance"} due={balance(open.s, marks, pays)} day={day} onClose={() => setOpen(null)}
+        onPay={(a, m, d) => { pay(open.s, a, m, d); setOpen(null); }} />}
+      {open?.kind === "month" && <MonthSheet s={open.s} marks={marks.filter((m) => m.staff_id === open.s.id)} pays={pays} due={balance(open.s, marks, pays)} start={day}
+        onMark={(d, st, extra) => setMark(open.s.id, d, st, extra)} onClose={() => setOpen(null)} />}
+    </main>
+  );
+}
+
+/** Money to a person: their wage, or an advance taken off later wages. Either way an expense on their wage item. */
+function PaySheet({ s, advance, due, day: startDay, onClose, onPay }: { s: Staff; advance: boolean; due: number; day: string; onClose: () => void; onPay: (amount: number, m: Method, day: string) => void }) {
+  const { t } = useLang();
+  const [amount, setAmount] = useState(advance || due <= 0 ? "" : String(due));
+  const [method, setMethod] = useState<Method>("cash");
+  const [day, setDay] = useState(startDay);
+  const n = Math.round(+amount);
+  return (
+    <Modal title={`${t(advance ? "giveAdvance" : "payWage")} · ${s.name}`} onClose={onClose} pic={<Face s={s} className="size-11" />}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (n > 0) onPay(n, method, day); }}>
+        <p className={`rounded-xl px-3 py-2 font-semibold ${due > 0 ? "bg-amber-50 text-amber-900" : due < 0 ? "bg-sky-50 text-sky-900" : "bg-stone-100"}`}>
+          {t(due > 0 ? "toPay" : due < 0 ? "advanceGiven" : "settled")}{due !== 0 && `: ${inr(Math.abs(due))}`}</p>
+        <label className="block"><span className="font-bold">{t("amountPaid")}</span>
+          <input className="inp text-2xl font-bold" inputMode="numeric" autoFocus value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} /></label>
+        {!advance && due > 0 && String(due) !== amount && <button type="button" className="btn w-full" onClick={() => setAmount(String(due))}>{t("payAll")} · {inr(due)}</button>}
+        <div className="grid grid-cols-2 gap-2">
+          {(["cash", "phonepe"] as Method[]).map((m) => (
+            <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)} className={`min-h-12 rounded-xl border-2 font-semibold ${method === m ? "border-brand bg-tint" : "border-stone-300"}`}>{m === "cash" ? t("cash") : "UPI"}</button>
+          ))}
+        </div>
+        <label className="flex items-center gap-3 font-semibold">{t("onDay")}<input type="date" className="inp" value={day} max={localDay()} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
+        <button className="btn btn-primary w-full" disabled={n <= 0}>{t(advance ? "giveAdvance" : "payWage")}{n > 0 && ` · ${inr(n)}`}</button>
+      </form>
+    </Modal>
+  );
+}
+
+type Form = Omit<Staff, "id" | "item_id"> & { aadhaar_photo: string | null };
+const EMPTY: Form = { name: "", phone: null, role: null, photo: null, pay_type: "day", rate: 0, joined: null, since: "", aadhaar_last4: null, aadhaar_photo: null, pan: null, bank: null, emergency: null, notes: null, active: true };
+
+/** A person's details. New, or opened from the list (the Aadhaar photo is read only now). */
+function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void; onSaved: () => void }) {
+  const { t } = useLang();
+  const [f, setF] = useState<Form>(() => ({ ...EMPTY, since: localDay(), ...s, aadhaar_photo: null }));
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [idPhoto, setIdPhoto] = useState<string | null | undefined>(s ? undefined : null); // undefined: not read yet
+  useEffect(() => {
+    if (!s) return;
+    supabase.from("staff").select("aadhaar_photo").eq("id", s.id).single().then(({ data }) => setIdPhoto((data?.aadhaar_photo as string | null) ?? null));
+  }, [s]);
+  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value || null });
+  const text = (k: keyof Form, label: Key, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="block"><span className="font-bold">{t(label)}</span><input className="inp" value={(f[k] as string | null) ?? ""} onChange={set(k)} {...more} /></label>
+  );
+  const pick = (max: number, then: (url: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (file) shrink(file, max).then(then); e.target.value = ""; };
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const pan = f.pan?.toUpperCase().replace(/\s/g, "") || null;
+    if (pan && !panOk(pan)) return setErr(t("panBad"));
+    if (f.aadhaar_last4 && !/^\d{4}$/.test(f.aadhaar_last4)) return setErr(t("aadhaarBad"));
+    setBusy(true); setErr("");
+    const { aadhaar_photo: _skip, ...rest } = f; void _skip;
+    const row = { ...rest, name: f.name.trim(), pan, ...(idPhoto !== undefined && { aadhaar_photo: idPhoto }) };
+    const { error } = s ? await supabase.from("staff").update(row).eq("id", s.id) : await supabase.from("staff").insert(row);
+    setBusy(false);
+    if (error) return setErr(t("notSaved") + (/fetch|network/i.test(error.message) ? t("noNet") : error.message));
+    onSaved();
+  }
+  return (
+    <Modal title={s ? s.name : t("staffAdd")} onClose={onClose} pic={s && <Face s={f} className="size-11" />}>
+      <form className="space-y-3" onSubmit={save}>
+        <div className="flex items-center gap-3">
+          <Face s={{ ...f, name: f.name || "?" }} className="size-20" />
+          <label className="btn flex items-center cursor-pointer">{t(f.photo ? "changePhoto" : "takePhoto")}
+            <input type="file" accept="image/*" capture="user" className="sr-only" onChange={pick(320, (photo) => setF({ ...f, photo }))} /></label>
+        </div>
+        {text("name", "staffName", { required: true, autoFocus: !s })}
+        {text("phone", "staffPhone", { inputMode: "tel", autoComplete: "off" })}
+        {text("role", "staffRole")}
+        <div className="grid grid-cols-2 gap-2">
+          {(["day", "month"] as const).map((p) => (
+            <button key={p} type="button" aria-pressed={f.pay_type === p} onClick={() => setF({ ...f, pay_type: p })} className={`min-h-12 rounded-xl border-2 font-semibold ${f.pay_type === p ? "border-brand bg-tint" : "border-stone-300"}`}>{t(p === "day" ? "payByDay" : "payByMonth")}</button>
+          ))}
+        </div>
+        <label className="block"><span className="font-bold">{t("wageRate")} {t(f.pay_type === "day" ? "perDay" : "perMonth")}</span>
+          <input className="inp text-xl font-bold" inputMode="numeric" required value={f.rate || ""} onChange={(e) => setF({ ...f, rate: +e.target.value.replace(/\D/g, "") })} /></label>
+        <div className="grid grid-cols-2 gap-2">
+          {text("joined", "joined", { type: "date" })}
+          <label className="block"><span className="font-bold">{t("since")}</span><input type="date" className="inp" required value={f.since} onChange={(e) => e.target.value && setF({ ...f, since: e.target.value })} /></label>
+        </div>
+        <p className="text-sm text-stone-600">{t("sinceHint")}</p>
+
+        <fieldset className="rounded-2xl border border-stone-300 p-3 space-y-3">
+          <legend className="px-1 font-bold">{t("idCards")}</legend>
+          {text("aadhaar_last4", "aadhaarLast4", { inputMode: "numeric", maxLength: 4, autoComplete: "off" })}
+          <div><span className="font-bold">{t("aadhaarPhoto")}</span>
+            <p className="text-sm text-stone-600">{t("aadhaarHint")}</p>
+            {idPhoto === undefined ? <p className="text-stone-500">{t("loading")}</p> : (
+              <div className="flex items-center gap-3 pt-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {idPhoto && <img src={idPhoto} alt={t("aadhaarPhoto")} className="h-24 rounded-lg border border-stone-200" />}
+                <label className="btn flex items-center cursor-pointer">{t(idPhoto ? "changePhoto" : "takePhoto")}
+                  <input type="file" accept="image/*" className="sr-only" onChange={pick(1000, setIdPhoto)} /></label>
+              </div>
+            )}
+          </div>
+          {text("pan", "pan", { autoCapitalize: "characters", maxLength: 10, autoComplete: "off" })}
+          {text("bank", "bank", { autoComplete: "off" })}
+        </fieldset>
+        {text("emergency", "emergency")}
+        <label className="block"><span className="font-bold">{t("notes")}</span><textarea className="inp py-2" rows={2} value={f.notes ?? ""} onChange={set("notes")} /></label>
+        {s && <button type="button" role="switch" aria-checked={f.active} onClick={() => setF({ ...f, active: !f.active })} className="w-full min-h-14 rounded-xl border border-stone-300 px-3 flex items-center gap-3 text-left font-semibold">
+          <span className="flex-1">{t("stillWorks")}</span><Switch on={f.active} /></button>}
+        {err && <Alert kind="error">{err}</Alert>}
+        <button className="btn btn-primary w-full" disabled={busy || !f.name.trim()}>{t("save")}</button>
+      </form>
+    </Modal>
+  );
+}
+
+/** One month for one person: tap a day to mark it, and the pay slip for the month. */
+function MonthSheet({ s, marks, pays, due, start, onMark, onClose }: { s: Staff; marks: Mark[]; pays: Expense[]; due: number; start: string; onMark: (day: string, st: Status | null, extra?: number) => void; onClose: () => void }) {
+  const { lang, t } = useLang();
+  const today = localDay();
+  const [month, setMonth] = useState(start.slice(0, 7));
+  const [picked, setPicked] = useState(start);
+  const first = new Date(month + "-01T12:00"), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const a = `${month}-01`, b = `${month}-${String(days).padStart(2, "0")}`;
+  const inMonth = marks.filter((m) => m.day >= a && m.day <= b), n = count(inMonth);
+  const got = earned(s, inMonth), gave = paid(s, pays, a, b);
+  const pm = marks.find((m) => m.day === picked);
+  const go = (k: number) => { const d = new Date(first); d.setMonth(d.getMonth() + k); setMonth(localDay(d).slice(0, 7)); };
+  const label = first.toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { month: "long", year: "numeric" });
+  const lines = [`*${t("paySlip")}* · ${label}`, s.name, `${t("wageRate")} ${s.rate} ${t(s.pay_type === "day" ? "perDay" : "perMonth")}`,
+    `${t("stP")} ${n.P} · ${t("stH")} ${n.H} · ${t("stL")} ${n.L} · ${t("stA")} ${n.A}`, `${t("earnedMonth")}: ${inr(got)}`, `${t("paidMonth")}: ${inr(gave)}`,
+    `${t(due > 0 ? "toPay" : due < 0 ? "advanceGiven" : "settled")}${due !== 0 ? `: ${inr(Math.abs(due))}` : ""}`];
+  function print() {
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.title = `${t("paySlip")} ${s.name} ${label}`;
+    w.document.body.innerHTML = `<pre style="font:16px/1.6 sans-serif;white-space:pre-wrap">${lines.join("\n").replace(/\*/g, "").replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</pre>`;
+    w.print();
+  }
+  const lead = (first.getDay() + 6) % 7; // Monday first
+  return (
+    <Modal title={s.name} onClose={onClose} pic={<Face s={s} className="size-11" />}>
+      <div className="flex items-center justify-between gap-2">
+        <button className="btn min-h-11 px-3" aria-label="‹" onClick={() => go(-1)}><ChevronLeft className="size-5" aria-hidden /></button>
+        <b className="text-lg">{label}</b>
+        <button className="btn min-h-11 px-3" aria-label="›" disabled={b >= today} onClick={() => go(1)}><ChevronRight className="size-5" aria-hidden /></button>
+      </div>
+      <p className="text-sm text-stone-600">{t("tapDay")}</p>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {Array.from({ length: 7 }, (_, i) => <span key={i} className="text-xs font-semibold text-stone-500">{new Date(2026, 0, 5 + i).toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { weekday: "narrow" })}</span>)}
+        {Array.from({ length: lead }, (_, i) => <span key={"x" + i} />)}
+        {Array.from({ length: days }, (_, i) => {
+          const d = `${month}-${String(i + 1).padStart(2, "0")}`, m = marks.find((x) => x.day === d);
+          return (
+            <button key={d} disabled={d > today} aria-pressed={picked === d} aria-label={`${i + 1} ${m ? t(STATUS_KEY[m.status]) : t("notMarked")}`} onClick={() => setPicked(d)}
+              className={`h-11 rounded-lg flex flex-col items-center justify-center text-sm font-semibold disabled:opacity-30 ${picked === d ? "ring-2 ring-brand" : ""} ${m ? STATUS_ON[m.status] : "bg-stone-100"}`}>
+              {i + 1}{m?.extra ? <span className="text-[10px] leading-none">{m.extra > 0 ? "+" : ""}{m.extra}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      <div className="rounded-xl border border-stone-200 p-2 space-y-2">
+        <b>{new Date(picked + "T12:00").toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { day: "numeric", month: "long" })}</b>
+        <div className="grid grid-cols-4 gap-1.5">
+          {STATUSES.map((st) => (
+            <button key={st} aria-pressed={pm?.status === st} onClick={() => onMark(picked, pm?.status === st ? null : st)}
+              className={`min-h-11 rounded-xl border-2 text-sm font-bold leading-tight px-1 ${pm?.status === st ? STATUS_ON[st] : "border-stone-200"}`}>{t(STATUS_KEY[st])}</button>
+          ))}
+        </div>
+        {pm && <label className="flex items-center gap-2 text-sm font-semibold">{t("extraDay")}
+          <input key={picked} className="inp min-h-11 w-28" inputMode="numeric" defaultValue={pm.extra || ""} onBlur={(e) => { const v = Math.round(+e.target.value.replace(/[^\d-]/g, "")) || 0; if (v !== pm.extra) onMark(picked, pm.status, v); }} /></label>}
+      </div>
+      <dl className="grid grid-cols-2 gap-2">
+        <div className="rounded-xl bg-stone-50 p-2"><dt className="text-sm text-stone-600">{t("daysWorked")}</dt><dd className="font-bold flex flex-wrap gap-x-2">
+          {STATUSES.map((st) => <span key={st} className="flex items-center gap-1"><span className={`size-2.5 rounded-full ${STATUS_DOT[st]}`} aria-hidden />{t(STATUS_KEY[st])} {n[st]}</span>)}</dd></div>
+        <div className="rounded-xl bg-stone-50 p-2"><dt className="text-sm text-stone-600">{t("earnedMonth")}</dt><dd className="text-xl font-bold">{inr(got)}</dd></div>
+        <div className="rounded-xl bg-stone-50 p-2"><dt className="text-sm text-stone-600">{t("paidMonth")}</dt><dd className="text-xl font-bold">{inr(gave)}</dd></div>
+        <div className={`rounded-xl p-2 ${due > 0 ? "bg-amber-50" : due < 0 ? "bg-sky-50" : "bg-stone-50"}`}><dt className="text-sm text-stone-600">{t(due > 0 ? "toPay" : due < 0 ? "advanceGiven" : "settled")}</dt><dd className="text-xl font-bold">{inr(Math.abs(due))}</dd></div>
+      </dl>
+      <div className="grid grid-cols-2 gap-2">
+        <a className="btn flex items-center justify-center text-center text-green-700" target="_blank" rel="noreferrer"
+          href={`https://wa.me/${s.phone ? "91" + s.phone.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(lines.join("\n"))}`}>{t("sendSlip")}</a>
+        <button className="btn flex items-center justify-center gap-1.5" onClick={print}><Printer className="size-5" aria-hidden />{t("printSlip")}</button>
+      </div>
+    </Modal>
+  );
+}
