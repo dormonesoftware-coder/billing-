@@ -6,7 +6,7 @@ import { merge, type Expense, type Method } from "@/lib/expense";
 import { localDay, pendingExpenses, saveExpenses, supabase } from "@/lib/db";
 import { useLang, type Key } from "@/lib/i18n";
 import { useShopApp } from "@/lib/lock";
-import { STATUSES, balance, count, earned, paid, panOk, type Mark, type Staff, type Status } from "@/lib/staff";
+import { STATUSES, balance, count, earned, openAdvance, paid, panOk, type Mark, type Staff, type Status } from "@/lib/staff";
 import { Alert } from "../login";
 import { Switch } from "../lock";
 import { Modal } from "../ui";
@@ -40,6 +40,13 @@ async function shrink(file: File, max: number) {
   return c.toDataURL("image/jpeg", 0.8);
 }
 
+/** A small labelled amount on a person: still to pay (amber), advance (blue), or settled (grey). */
+function Owed({ kind, n }: { kind: Key; n: number }) {
+  const { t } = useLang();
+  const tone = kind === "toPay" ? "bg-amber-50 text-amber-900" : kind === "settled" ? "bg-stone-100 text-stone-600" : "bg-sky-50 text-sky-900";
+  return <span className={`rounded-xl px-2.5 py-1 text-right ${tone}`}><span className="block text-xs font-semibold">{t(kind)}</span>{n !== 0 && <b className="text-lg leading-tight">{inr(Math.abs(n))}</b>}</span>;
+}
+
 function Face({ s, className = "size-14" }: { s: Pick<Staff, "photo" | "name">; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
   return s.photo ? <img src={s.photo} alt="" className={`${className} shrink-0 rounded-full object-cover bg-stone-100`} />
@@ -55,6 +62,7 @@ export default function StaffPage() {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [pays, setPays] = useState<Expense[]>([]);
   const [err, setErr] = useState("");
+  const [query, setQuery] = useState("");
   const [open, setOpen] = useState<{ kind: "details" | "month" | "pay" | "advance"; s: Staff } | { kind: "new" } | null>(null);
 
   const load = useCallback(async () => {
@@ -63,7 +71,7 @@ export default function StaffPage() {
       const items = people.map((p) => p.item_id);
       const [m, e] = await Promise.all([
         all<Mark>((n) => supabase.from("attendance").select("staff_id, day, status, extra").order("day").range(n, n + 999)), // ponytail: every day ever; read from `since` on if years of it get slow
-        items.length ? all<Expense>((n) => supabase.from("expenses").select("id, item_id, name, name_mr, kind, method, amount, day, created_at, removed").in("item_id", items).order("day").range(n, n + 999)) : Promise.resolve([]),
+        items.length ? all<Expense>((n) => supabase.from("expenses").select("id, item_id, name, name_mr, kind, method, amount, day, created_at, removed, advance").in("item_id", items).order("day").range(n, n + 999)) : Promise.resolve([]),
       ]);
       setStaff(people); setMarks(m); setPays(merge(e, pendingExpenses().filter((x) => items.includes(x.item_id)))); setErr("");
     } catch (e) {
@@ -81,12 +89,14 @@ export default function StaffPage() {
     const { error } = next ? await supabase.from("attendance").upsert(next) : await supabase.from("attendance").delete().eq("staff_id", id).eq("day", d);
     if (error) { setMarks(before); setErr(t("notSaved") + (/fetch|network/i.test(error.message) ? t("noNet") : error.message)); }
   }
-  function pay(s: Staff, amount: number, method: Method, d: string) {
-    const row: Expense = { id: crypto.randomUUID(), item_id: s.item_id, ...wageName(s), kind: "buy", method, amount, day: d, created_at: new Date().toISOString(), removed: false };
+  function pay(s: Staff, amount: number, method: Method, d: string, advance: boolean) {
+    const row: Expense = { id: crypto.randomUUID(), item_id: s.item_id, ...wageName(s), kind: "buy", method, amount, day: d, created_at: new Date().toISOString(), removed: false, advance };
     saveExpenses([row]); // the same queue as Expenses: kept on this phone until the database has it
     setPays([...pays, row]);
   }
 
+  const q = query.trim().toLowerCase(), found = (s: Staff) => !q || [s.name, s.phone, s.role].some((x) => x?.toLowerCase().includes(q));
+  const shown = staff?.filter((s) => s.active && found(s)) ?? [];
   const working = staff?.filter((s) => s.active) ?? [], left = staff?.filter((s) => !s.active) ?? [];
   const here = working.filter((s) => ["P", "H", "L"].includes(markOf(s.id, day)?.status ?? "")).length;
   return (
@@ -107,9 +117,11 @@ export default function StaffPage() {
       {err && <Alert kind="error">{err}</Alert>}
       {!staff && !err && <p className="p-4 text-stone-500">{t("loading")}</p>}
       {staff && working.length === 0 && <p className="card p-6 text-center text-lg text-stone-600">{t("staffNone")}</p>}
+      {working.length > 0 && <input type="search" className="inp" placeholder={t("searchStaff")} aria-label={t("searchStaff")} value={query} onChange={(e) => setQuery(e.target.value)} />}
+      {working.length > 0 && shown.length === 0 && <p className="card p-6 text-center text-lg text-stone-600">{t("noStaffFound")} “{query}”</p>}
 
-      {working.map((s) => {
-        const m = markOf(s.id, day), due = balance(s, marks, pays);
+      {shown.map((s) => {
+        const m = markOf(s.id, day), due = balance(s, marks, pays), adv = openAdvance(s, pays);
         return (
           <section key={s.id} className="card p-3 space-y-3">
             <div className="flex items-center gap-3">
@@ -118,9 +130,9 @@ export default function StaffPage() {
                 <span className="min-w-0"><b className="block text-lg leading-tight truncate">{s.name}</b>
                   <span className="text-sm text-stone-600">{s.role && `${s.role} · `}{inr(s.rate)} {t(s.pay_type === "day" ? "perDay" : "perMonth")}</span></span>
               </button>
-              <span className={`shrink-0 rounded-xl px-2.5 py-1 text-right ${due > 0 ? "bg-amber-50 text-amber-900" : due < 0 ? "bg-sky-50 text-sky-900" : "bg-stone-100 text-stone-600"}`}>
-                <span className="block text-xs font-semibold">{t(due > 0 ? "toPay" : due < 0 ? "advanceGiven" : "settled")}</span>
-                {due !== 0 && <b className="text-lg">{inr(Math.abs(due))}</b>}
+              <span className="shrink-0 flex flex-col items-end gap-1">
+                {adv > 0 && <Owed kind="advanceTaken" n={adv} />}
+                <Owed kind={due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled"} n={due} />
               </span>
             </div>
             <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={t("attendanceFor")}>
@@ -152,15 +164,15 @@ export default function StaffPage() {
       {open?.kind === "new" && <DetailsSheet onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
       {open?.kind === "details" && <DetailsSheet s={open.s} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
       {(open?.kind === "pay" || open?.kind === "advance") && <PaySheet s={open.s} advance={open.kind === "advance"} due={balance(open.s, marks, pays)} day={day} onClose={() => setOpen(null)}
-        onPay={(a, m, d) => { pay(open.s, a, m, d); setOpen(null); }} />}
-      {open?.kind === "month" && <MonthSheet s={open.s} marks={marks.filter((m) => m.staff_id === open.s.id)} pays={pays} due={balance(open.s, marks, pays)} start={day}
+        adv={openAdvance(open.s, pays)} onPay={(a, m, d) => { pay(open.s, a, m, d, open.kind === "advance"); setOpen(null); }} />}
+      {open?.kind === "month" && <MonthSheet s={open.s} marks={marks.filter((m) => m.staff_id === open.s.id)} pays={pays} due={balance(open.s, marks, pays)} adv={openAdvance(open.s, pays)} start={day}
         onMark={(d, st, extra) => setMark(open.s.id, d, st, extra)} onClose={() => setOpen(null)} />}
     </main>
   );
 }
 
 /** Money to a person: their wage, or an advance taken off later wages. Either way an expense on their wage item. */
-function PaySheet({ s, advance, due, day: startDay, onClose, onPay }: { s: Staff; advance: boolean; due: number; day: string; onClose: () => void; onPay: (amount: number, m: Method, day: string) => void }) {
+function PaySheet({ s, advance, due, adv, day: startDay, onClose, onPay }: { s: Staff; advance: boolean; due: number; adv: number; day: string; onClose: () => void; onPay: (amount: number, m: Method, day: string) => void }) {
   const { t } = useLang();
   const [amount, setAmount] = useState(advance || due <= 0 ? "" : String(due));
   const [method, setMethod] = useState<Method>("cash");
@@ -169,8 +181,11 @@ function PaySheet({ s, advance, due, day: startDay, onClose, onPay }: { s: Staff
   return (
     <Modal title={`${t(advance ? "giveAdvance" : "payWage")} · ${s.name}`} onClose={onClose} pic={<Face s={s} className="size-11" />}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (n > 0) onPay(n, method, day); }}>
-        <p className={`rounded-xl px-3 py-2 font-semibold ${due > 0 ? "bg-amber-50 text-amber-900" : due < 0 ? "bg-sky-50 text-sky-900" : "bg-stone-100"}`}>
-          {t(due > 0 ? "toPay" : due < 0 ? "advanceGiven" : "settled")}{due !== 0 && `: ${inr(Math.abs(due))}`}</p>
+        <dl className="rounded-xl bg-stone-50 px-3 py-2 space-y-1">
+          {adv > 0 && <><div className="flex justify-between"><dt>{t("earnedUnpaid")}</dt><dd className="font-semibold">{inr(due + adv)}</dd></div>
+            <div className="flex justify-between text-sky-800"><dt>{t("advanceTaken")}</dt><dd className="font-semibold">− {inr(adv)}</dd></div></>}
+          <div className={`flex justify-between text-lg font-bold ${due > 0 ? "text-amber-900" : due < 0 ? "text-sky-900" : ""}`}><dt>{t(due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled")}</dt><dd>{due !== 0 && inr(Math.abs(due))}</dd></div>
+        </dl>
         <label className="block"><span className="font-bold">{t("amountPaid")}</span>
           <input className="inp text-2xl font-bold" inputMode="numeric" autoFocus value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} /></label>
         {!advance && due > 0 && String(due) !== amount && <button type="button" className="btn w-full" onClick={() => setAmount(String(due))}>{t("payAll")} · {inr(due)}</button>}
@@ -271,7 +286,7 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
 }
 
 /** One month for one person: tap a day to mark it, and the pay slip for the month. */
-function MonthSheet({ s, marks, pays, due, start, onMark, onClose }: { s: Staff; marks: Mark[]; pays: Expense[]; due: number; start: string; onMark: (day: string, st: Status | null, extra?: number) => void; onClose: () => void }) {
+function MonthSheet({ s, marks, pays, due, adv, start, onMark, onClose }: { s: Staff; marks: Mark[]; pays: Expense[]; due: number; adv: number; start: string; onMark: (day: string, st: Status | null, extra?: number) => void; onClose: () => void }) {
   const { lang, t } = useLang();
   const today = localDay();
   const [month, setMonth] = useState(start.slice(0, 7));
@@ -279,13 +294,13 @@ function MonthSheet({ s, marks, pays, due, start, onMark, onClose }: { s: Staff;
   const first = new Date(month + "-01T12:00"), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const a = `${month}-01`, b = `${month}-${String(days).padStart(2, "0")}`;
   const inMonth = marks.filter((m) => m.day >= a && m.day <= b), n = count(inMonth);
-  const got = earned(s, inMonth), gave = paid(s, pays, a, b);
+  const got = earned(s, inMonth), gave = paid(s, pays, a, b, false), lent = paid(s, pays, a, b, true);
   const pm = marks.find((m) => m.day === picked);
   const go = (k: number) => { const d = new Date(first); d.setMonth(d.getMonth() + k); setMonth(localDay(d).slice(0, 7)); };
   const label = first.toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { month: "long", year: "numeric" });
   const lines = [`*${t("paySlip")}* · ${label}`, s.name, `${t("wageRate")} ${s.rate} ${t(s.pay_type === "day" ? "perDay" : "perMonth")}`,
-    `${t("stP")} ${n.P} · ${t("stH")} ${n.H} · ${t("stL")} ${n.L} · ${t("stA")} ${n.A}`, `${t("earnedMonth")}: ${inr(got)}`, `${t("paidMonth")}: ${inr(gave)}`,
-    `${t(due > 0 ? "toPay" : due < 0 ? "advanceGiven" : "settled")}${due !== 0 ? `: ${inr(Math.abs(due))}` : ""}`];
+    `${t("stP")} ${n.P} · ${t("stH")} ${n.H} · ${t("stL")} ${n.L} · ${t("stA")} ${n.A}`, `${t("earnedMonth")}: ${inr(got)}`, `${t("paidMonth")}: ${inr(gave)}`, ...(lent ? [`${t("advanceMonth")}: ${inr(lent)}`] : []), ...(adv ? [`${t("advanceTaken")}: ${inr(adv)}`] : []),
+    `${t(due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled")}${due !== 0 ? `: ${inr(Math.abs(due))}` : ""}`];
   function print() {
     const w = window.open("", "_blank");
     if (!w) return;
@@ -331,7 +346,9 @@ function MonthSheet({ s, marks, pays, due, start, onMark, onClose }: { s: Staff;
           {STATUSES.map((st) => <span key={st} className="flex items-center gap-1"><span className={`size-2.5 rounded-full ${STATUS_DOT[st]}`} aria-hidden />{t(STATUS_KEY[st])} {n[st]}</span>)}</dd></div>
         <div className="rounded-xl bg-stone-50 p-2"><dt className="text-sm text-stone-600">{t("earnedMonth")}</dt><dd className="text-xl font-bold">{inr(got)}</dd></div>
         <div className="rounded-xl bg-stone-50 p-2"><dt className="text-sm text-stone-600">{t("paidMonth")}</dt><dd className="text-xl font-bold">{inr(gave)}</dd></div>
-        <div className={`rounded-xl p-2 ${due > 0 ? "bg-amber-50" : due < 0 ? "bg-sky-50" : "bg-stone-50"}`}><dt className="text-sm text-stone-600">{t(due > 0 ? "toPay" : due < 0 ? "advanceGiven" : "settled")}</dt><dd className="text-xl font-bold">{inr(Math.abs(due))}</dd></div>
+        <div className="rounded-xl bg-sky-50 p-2"><dt className="text-sm text-stone-600">{t("advanceMonth")}</dt><dd className="text-xl font-bold">{inr(lent)}</dd></div>
+        {adv > 0 && <div className="rounded-xl bg-sky-50 p-2"><dt className="text-sm text-stone-600">{t("advanceTaken")}</dt><dd className="text-xl font-bold">{inr(adv)}</dd></div>}
+        <div className={`rounded-xl p-2 ${due > 0 ? "bg-amber-50" : due < 0 ? "bg-sky-50" : "bg-stone-50"}`}><dt className="text-sm text-stone-600">{t(due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled")}</dt><dd className="text-xl font-bold">{inr(Math.abs(due))}</dd></div>
       </dl>
       <div className="grid grid-cols-2 gap-2">
         <a className="btn flex items-center justify-center text-center text-green-700" target="_blank" rel="noreferrer"

@@ -29,9 +29,16 @@ export function earned(s: Pick<Staff, "pay_type" | "rate">, marks: Mark[], a = "
   return pay + extra;
 }
 
-/** Money given to `s` (days a–b): every entry on their wage item that was not taken off. */
-export const paid = (s: Pick<Staff, "item_id">, rows: Expense[], a = "", b = "9999") =>
-  rows.filter((e) => e.item_id === s.item_id && !e.removed && e.day >= a && e.day <= b).reduce((n, e) => n + e.amount, 0);
+/** Money given to `s` (days a–b): every entry on their wage item that was not taken off. `advance`: only advances (true) or only wages (false). */
+export const paid = (s: Pick<Staff, "item_id">, rows: Expense[], a = "", b = "9999", advance?: boolean) =>
+  rows.filter((e) => e.item_id === s.item_id && !e.removed && e.day >= a && e.day <= b && (advance === undefined || !!e.advance === advance)).reduce((n, e) => n + e.amount, 0);
+
+/** Advances given since the last wage payment: still to be taken off the next pay. */
+export function openAdvance(s: Pick<Staff, "item_id" | "since">, rows: Expense[]) {
+  const mine = rows.filter((e) => e.item_id === s.item_id && !e.removed && e.day >= s.since).sort((x, y) => (x.day + x.created_at < y.day + y.created_at ? -1 : 1));
+  const last = mine.findLastIndex((e) => !e.advance);
+  return mine.slice(last + 1).reduce((n, e) => n + e.amount, 0);
+}
 
 /** Still to pay (> 0), or given ahead as an advance (< 0), counted from `since`. */
 export const balance = (s: Staff, marks: Mark[], rows: Expense[]) =>
@@ -62,6 +69,11 @@ export function selfCheck() {
   const e = (day: string, amount: number, removed = false): Expense => ({ id: day + amount, item_id: 7, name: "", name_mr: null, kind: "buy", method: "cash", amount, day, created_at: "", removed });
   const rows = [e("2026-11-30", 600), e("2026-12-01", 500), e("2026-12-02", 1000), e("2026-12-02", 300, true)];
   console.assert(balance(s, [m("2026-12-01", "P"), m("2026-12-02", "P")], rows) === -300, "advance given");
+  const adv = (day: string, amount: number, at: string): Expense => ({ ...e(day, amount), id: at, created_at: at, advance: true });
+  console.assert(openAdvance(s, [adv("2026-12-02", 200, "a")]) === 200, "advance before any pay");
+  console.assert(openAdvance(s, [adv("2026-12-02", 200, "a"), { ...e("2026-12-03", 1000), created_at: "b" }]) === 0, "taken off at pay");
+  console.assert(openAdvance(s, [{ ...e("2026-12-03", 1000), created_at: "b" }, adv("2026-12-03", 300, "c"), adv("2026-12-04", 100, "d")]) === 400, "advances after pay");
+  console.assert(paid(s, [adv("2026-12-02", 200, "a"), e("2026-12-02", 500)], "", "9999", true) === 200, "advances only");
   console.assert(panOk("ABCDE1234F") && !panOk("abcde1234f") && !panOk("ABCD1234F"), "pan");
   console.log("ok");
 }

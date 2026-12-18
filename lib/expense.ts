@@ -4,7 +4,7 @@ export type Unit = (typeof UNITS)[number];
 /** unit null = nothing to count (wages, rent). */
 export type ExpenseItem = { id: number; name_en: string; name_mr: string | null; icon: string; amount: number; unit: Unit | null; ask: boolean; active: boolean; sort: number };
 /** kind "pay" settles earlier credit: money goes out, but it is not a new expense. */
-export type Expense = { id: string; item_id: number; name: string; name_mr: string | null; kind: "buy" | "pay"; method: Method; amount: number; qty?: number | null; unit?: Unit | null; day: string; created_at: string; removed: boolean };
+export type Expense = { id: string; item_id: number; name: string; name_mr: string | null; kind: "buy" | "pay"; method: Method; amount: number; qty?: number | null; unit?: Unit | null; day: string; created_at: string; removed: boolean; advance?: boolean };
 
 /** Joins lists of entries; the same id in a later list wins. Newest first. */
 export function merge(...lists: Expense[][]): Expense[] {
