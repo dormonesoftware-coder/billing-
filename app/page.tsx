@@ -339,13 +339,13 @@ export default function Billing() {
 
       {weighing && (
         <WeightSheet p={weighing} onClose={() => setWeighing(null)}
-          onPick={(g) => { setCart([...cart, makeLine(weighing, g)]); setWeighing(null); }} />
+          onPick={(g, amount) => { setCart([...cart, { ...makeLine(weighing, g), ...(amount && { amount }) }]); setWeighing(null); }} />
       )}
       {reweigh !== null && cart[reweigh] && (() => {
         const l = cart[reweigh];
         const p = { id: l.product_id, name_en: l.name, name_mr: l.name_mr, unit: "250g", price: l.rate } as Product; // the bill's own rate
         return <WeightSheet p={p} current={l.qty} action={t("setQty")} onClose={() => setReweigh(null)}
-          onPick={(g) => { bump(reweigh, g - l.qty); setReweigh(null); }} />;
+          onPick={(g, amount) => { setCart(cart.map((x, j) => (j === reweigh ? { ...x, qty: g, amount: amount ?? lineAmount(x.unit, x.rate, g) } : x))); setReweigh(null); }} />;
       })()}
       {adjusting && (
         <QtySheet p={adjusting} qty={inCart.get(adjusting.id) ?? 0} rate={cart.find((l) => l.product_id === adjusting.id)?.rate ?? adjusting.price} onSet={(q) => setItemQty(adjusting, q)} onClose={() => setAdjusting(null)} />
@@ -455,30 +455,77 @@ function QtySheet({ p, qty, rate, onSet, onClose }: { p: Product; qty: number; r
   );
 }
 
-/** Pick a weight: quick buttons, typed grams, or "₹ worth". `current` marks the weight a bill line already has (changing it). */
-function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPick: (grams: number) => void; onClose: () => void; current?: number; action?: string }) {
+/** A weighed item, in two steps so the counter can't mix them up: first "by price" or "by weight",
+ *  then one number. By price: the customer's ₹ is the bill amount exactly, and the grams to weigh are shown.
+ *  By weight: the grams are entered and the ₹ is shown. `current` = the line's grams when changing it. */
+function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPick: (grams: number, amount?: number) => void; onClose: () => void; current?: number; action?: string }) {
   const { lang, t } = useLang();
-  const [grams, setGrams] = useState("");
-  const [rupees, setRupees] = useState("");
+  const [mode, setMode] = useState<"price" | "weight" | null>(null);
+  const [val, setVal] = useState("");
+  const n = Math.max(0, Math.round(+val || 0));
+  const grams = mode === "price" ? gramsForRupees(p.price, n) : n;
+  const amount = mode === "price" ? n : lineAmount("250g", p.price, n);
+  const ok = n > 0 && grams > 0;
+  const add = () => ok && onPick(grams, mode === "price" ? n : undefined);
+  const quick = mode === "price" ? [20, 50, 100, 200, 500] : [100, 250, 500, 1000];
+  const pick = (m: "price" | "weight") => { setMode(m); setVal(""); };
   return (
-    <Modal title={`${nameIn(lang, p)} · ₹${p.price}/${t("250g")}`} onClose={onClose}>
-      {current !== undefined && <p className="text-lg">{t("inBillNow")}: <b>{qtyLabel("250g", current)}</b> · ₹{lineAmount("250g", p.price, current)}</p>}
-      <div className="grid grid-cols-2 gap-2">
-        {[100, 250, 500, 1000].map((g) => (
-          <button key={g} aria-pressed={current === g} className={`btn h-20 text-2xl ${current === g ? "bg-brand border-brand text-white" : ""}`} onClick={() => onPick(g)}>
-            {qtyLabel("250g", g)}<span className="block text-base font-normal">₹{lineAmount("250g", p.price, g)}</span>
-          </button>
+    <Modal title={nameIn(lang, p)} onClose={onClose}>
+      {/* The item's rate, three ways, so the counter can check any price by eye */}
+      <div className="grid grid-cols-3 gap-2 text-center rounded-2xl bg-tint p-2">
+        {([[`₹${p.price}`, "250 g"], [`₹${p.price * 4}`, "1 kg"], [`₹${(p.price / 250).toFixed(2)}`, "1 g"]] as const).map(([v, u]) => (
+          <div key={u}><b className="block text-xl text-brand">{v}</b><span className="text-sm text-stone-500">{u}</span></div>
         ))}
       </div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (+grams > 0) onPick(+grams); }}>
-        <input className="inp" type="number" inputMode="numeric" min={1} placeholder={t("grams")} value={grams} onChange={(e) => setGrams(e.target.value)} />
-        <button className="btn btn-primary">{action ?? t("add")}</button>
-      </form>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (+rupees > 0) onPick(gramsForRupees(p.price, +rupees)); }}>
-        <input className="inp" type="number" inputMode="numeric" min={1} placeholder={t("rupeesWorth")} value={rupees} onChange={(e) => setRupees(e.target.value)} />
-        <button className="btn btn-primary">{action ?? t("add")}</button>
-      </form>
-      {+rupees > 0 && <p className="text-lg">₹{rupees} = <b>{gramsForRupees(p.price, +rupees)} g</b> {t("weigh")}</p>}
+      {current !== undefined && <p className="text-lg">{t("inBillNow")}: <b>{qtyLabel("250g", current)}</b></p>}
+      {!mode ? (
+        <>
+          <p className="text-lg font-semibold text-center">{t("howSell")}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {(["price", "weight"] as const).map((m) => (
+              <button key={m} autoFocus={m === "price"} onClick={() => pick(m)}
+                className="card p-3 flex flex-col items-center gap-2 border-2 active:scale-95 transition hover:border-brand focus-visible:border-brand">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/choice/${m}.webp`} alt="" width={160} height={160} className="size-24 sm:size-28 object-contain" draggable={false} />
+                <span className="text-xl font-bold">{t(m === "price" ? "byPrice" : "byWeight")}</span>
+                <span className="text-sm text-stone-500 leading-tight">{t(m === "price" ? "byPriceHint" : "byWeightHint")}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <div className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/choice/${mode}.webp`} alt="" width={160} height={160} className="size-12 object-contain" />
+            <b className="text-xl flex-1">{t(mode === "price" ? "byPrice" : "byWeight")}</b>
+            <button type="button" className="btn px-3 min-h-11" onClick={() => setMode(null)}>{t("changeWay")}</button>
+          </div>
+          <label className="block">
+            <span className="label">{t(mode === "price" ? "enterRupees" : "enterGrams")}</span>
+            <div className="relative">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-stone-400" aria-hidden>{mode === "price" ? "₹" : "g"}</span>
+              <input autoFocus className="inp text-3xl font-bold h-16 pl-11" type="number" inputMode="numeric" min={1} step={1}
+                value={val} onChange={(e) => setVal(e.target.value)} />
+            </div>
+          </label>
+          <div className={`grid gap-2 ${quick.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+            {quick.map((q) => (
+              <button type="button" key={q} aria-pressed={n === q} onClick={() => setVal(String(q))}
+                className={`btn px-1 text-lg ${n === q ? "bg-brand border-brand text-white" : ""}`}>
+                {mode === "price" ? `₹${q}` : qtyLabel("250g", q)}
+              </button>
+            ))}
+          </div>
+          {/* The answer, big: what to put on the scale, or what to charge */}
+          <div className={`rounded-2xl border-2 p-3 text-center ${ok ? "border-brand bg-tint" : "border-dashed border-stone-300"}`} aria-live="polite">
+            <span className="label">{t(mode === "price" ? "weighThis" : "amountIs")}</span>
+            <b className="block text-5xl text-brand">{ok ? (mode === "price" ? qtyLabel("250g", grams) : `₹${amount}`) : "—"}</b>
+            {ok && <span className="text-stone-500">{mode === "price" ? `₹${n} = ${qtyLabel("250g", grams)}` : `${qtyLabel("250g", grams)} = ₹${amount}`}</span>}
+          </div>
+          <button className="btn btn-primary w-full h-16 text-2xl" disabled={!ok}>{action ?? t("add")}{ok && ` · ₹${amount}`}</button>
+        </form>
+      )}
     </Modal>
   );
 }
