@@ -130,7 +130,7 @@ export default function Expenses() {
               {es.map((e) => (
                 <tr key={e.id} className="cursor-pointer hover:bg-tint active:bg-tint [&>td]:border-t [&>td]:border-stone-200 [&>td]:py-2.5" onClick={() => openEntry(e)}>
                   <td className="pl-2 text-center text-stone-500">{srNo.get(e.id)}</td>
-                  <td className="px-2"><button className="text-left text-lg font-semibold leading-tight">{nameIn(lang, e)}</button>{e.kind === "pay" && <span className="block text-sm text-stone-500">{t("creditPaid")}</span>}</td>
+                  <td className="px-2"><span className="flex items-center gap-2"><span className="w-10 shrink-0 text-center text-2xl" aria-hidden><Pic icon={iconOf(e.item_id)} className="size-10" /></span><span><button className="text-left text-lg font-semibold leading-tight">{nameIn(lang, e)}</button>{e.kind === "pay" && <span className="block text-sm text-stone-500">{t("creditPaid")}</span>}</span></span></td>
                   <td className="px-2 text-right font-semibold">{qtyOf(e, t) || <span className="text-stone-400">–</span>}</td>
                   <td className="pl-2 pr-3 text-right whitespace-nowrap"><b className="block text-lg leading-tight">{inr(e.amount)}</b><span className={`inline-block rounded-full px-2 text-xs font-bold ${PILL[e.method]}`}>{methodName(e.method, t)}</span></td>
                 </tr>
