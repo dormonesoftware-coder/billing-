@@ -471,15 +471,14 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
   const pick = (m: "price" | "weight") => { setMode(m); setVal(""); };
   return (
     <Modal title={nameIn(lang, p)} onClose={onClose} pic={<Food id={p.id} className="w-20 shrink-0" />}>
-      {/* Rate card in the counter's own words (पाव, अर्धा, किलो), whole rupees only; पाव = the menu board's price, marked */}
+      {/* Rate card: common weights in whole rupees only; 250 g = the menu board's price, marked */}
       <div className="rounded-2xl bg-tint p-2">
         <p className="px-1 pb-1 text-sm font-semibold text-stone-600">{t("rateCard")}</p>
         <div className="grid grid-cols-4 gap-1.5 text-center">
-          {([[100, "g100"], [250, "kgQuarter"], [500, "kgHalf"], [1000, "kgOne"]] as const).map(([g, k]) => (
+          {[100, 250, 500, 1000].map((g) => (
             <div key={g} className={`rounded-xl bg-white py-1.5 ${g === 250 ? "ring-2 ring-brand" : ""}`}>
-              <span className="block text-sm font-semibold leading-tight text-stone-700">{t(k)}</span>
+              <span className="block text-sm font-semibold leading-tight text-stone-700">{qtyLabel("250g", g)}</span>
               <b className="block text-xl text-brand">₹{lineAmount("250g", p.price, g)}</b>
-              {g !== 100 && g !== 1000 && <span className="block text-xs text-stone-500">{qtyLabel("250g", g)}</span>}
             </div>
           ))}
         </div>
