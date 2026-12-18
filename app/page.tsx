@@ -471,11 +471,18 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
   const pick = (m: "price" | "weight") => { setMode(m); setVal(""); };
   return (
     <Modal title={nameIn(lang, p)} onClose={onClose}>
-      {/* The item's rate, three ways, so the counter can check any price by eye */}
-      <div className="grid grid-cols-3 gap-2 text-center rounded-2xl bg-tint p-2">
-        {([[`₹${p.price}`, "250 g"], [`₹${p.price * 4}`, "1 kg"], [`₹${(p.price / 250).toFixed(2)}`, "1 g"]] as const).map(([v, u]) => (
-          <div key={u}><b className="block text-xl text-brand">{v}</b><span className="text-sm text-stone-500">{u}</span></div>
-        ))}
+      {/* Rate card in the counter's own words (पाव, अर्धा, किलो), whole rupees only; पाव = the menu board's price, marked */}
+      <div className="rounded-2xl bg-tint p-2">
+        <p className="px-1 pb-1 text-sm font-semibold text-stone-600">{t("rateCard")}</p>
+        <div className="grid grid-cols-4 gap-1.5 text-center">
+          {([[100, "g100"], [250, "kgQuarter"], [500, "kgHalf"], [1000, "kgOne"]] as const).map(([g, k]) => (
+            <div key={g} className={`rounded-xl bg-white py-1.5 ${g === 250 ? "ring-2 ring-brand" : ""}`}>
+              <span className="block text-sm font-semibold leading-tight text-stone-700">{t(k)}</span>
+              <b className="block text-xl text-brand">₹{lineAmount("250g", p.price, g)}</b>
+              {g !== 100 && g !== 1000 && <span className="block text-xs text-stone-500">{qtyLabel("250g", g)}</span>}
+            </div>
+          ))}
+        </div>
       </div>
       {current !== undefined && <p className="text-lg">{t("inBillNow")}: <b>{qtyLabel("250g", current)}</b></p>}
       {!mode ? (
@@ -513,7 +520,9 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
             {quick.map((q) => (
               <button type="button" key={q} aria-pressed={n === q} onClick={() => setVal(String(q))}
                 className={`btn px-1 text-lg ${n === q ? "bg-brand border-brand text-white" : ""}`}>
-                {mode === "price" ? `₹${q}` : qtyLabel("250g", q)}
+                <span className="block leading-tight">{mode === "price" ? `₹${q}` : qtyLabel("250g", q)}</span>
+                {/* the other side of the same choice, so the counter sees it before tapping */}
+                <span className="block text-xs font-normal opacity-80">{mode === "price" ? qtyLabel("250g", gramsForRupees(p.price, q)) : `₹${lineAmount("250g", p.price, q)}`}</span>
               </button>
             ))}
           </div>
@@ -521,6 +530,8 @@ function WeightSheet({ p, onPick, onClose, current, action }: { p: Product; onPi
           <div className={`rounded-2xl border-2 p-3 text-center ${ok ? "border-brand bg-tint" : "border-dashed border-stone-300"}`} aria-live="polite">
             <span className="label">{t(mode === "price" ? "weighThis" : "amountIs")}</span>
             <b className="block text-5xl text-brand">{ok ? (mode === "price" ? qtyLabel("250g", grams) : `₹${amount}`) : "—"}</b>
+            {/* the same weight as the scale's own display shows it (0.000 kg), to match digit by digit */}
+            {ok && mode === "price" && <span className="mx-auto my-1 block w-fit rounded-lg bg-stone-900 px-3 py-0.5 font-mono text-2xl font-bold tracking-wider text-red-500" aria-label={`${grams} g`}>{(grams / 1000).toFixed(3)} kg</span>}
             {ok && <span className="text-stone-500">{mode === "price" ? `₹${n} = ${qtyLabel("250g", grams)}` : `${qtyLabel("250g", grams)} = ₹${amount}`}</span>}
           </div>
           <button className="btn btn-primary w-full h-16 text-2xl" disabled={!ok}>{action ?? t("add")}{ok && ` · ₹${amount}`}</button>
