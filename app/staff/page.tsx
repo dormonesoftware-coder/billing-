@@ -69,6 +69,8 @@ export default function StaffPage() {
   // One person's own page. Opening it adds a browser history step, so the phone's back button returns to the list.
   const [person, setPerson] = useState<number | null>(null);
   useEffect(() => { const back = () => setPerson(null); addEventListener("popstate", back); return () => removeEventListener("popstate", back); }, []);
+  // Closes at once, so a double tap cannot go back twice; and only ever undoes the step openPerson added, so it cannot leave Staff.
+  const closePerson = () => { setPerson(null); if (history.state?.person) history.back(); };
   const openPerson = (id: number) => { history.pushState({ person: id }, ""); setPerson(id); scrollTo(0, 0); };
 
   const load = useCallback(async () => {
@@ -110,7 +112,7 @@ export default function StaffPage() {
     <main className={`flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 w-full mx-auto ${p ? "max-w-6xl" : "max-w-3xl"}`}>
       {err && p && <Alert kind="error">{err}</Alert>}
       {p ? <PersonPage s={p} marks={marks.filter((m) => m.staff_id === p.id)} pays={pays.filter((e) => e.item_id === p.item_id && !e.removed)} due={balance(p, marks, pays)} adv={openAdvance(p, pays)} start={day}
-        onMark={(d, change) => setMark(p.id, d, change)} onEdit={() => setOpen({ kind: "details", s: p })} onPay={(advance) => setOpen({ kind: advance ? "advance" : "pay", s: p })} onBack={() => history.back()} /> : <>
+        onMark={(d, change) => setMark(p.id, d, change)} onEdit={() => setOpen({ kind: "details", s: p })} onPay={(advance) => setOpen({ kind: advance ? "advance" : "pay", s: p })} onBack={closePerson} /> : <>
       <section className="card p-3 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-bold">{t("attendanceFor")}</h1>
