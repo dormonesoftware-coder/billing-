@@ -2,6 +2,7 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Phone, Plus, Printer, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import type { Card } from "@/lib/aadhaar";
 import { merge, type Expense, type Method } from "@/lib/expense";
 import { localDay, pendingExpenses, saveExpenses, supabase } from "@/lib/db";
 import { useLang, type Key } from "@/lib/i18n";
@@ -11,7 +12,7 @@ import { Alert } from "../login";
 import { Switch } from "../lock";
 import { Modal } from "../ui";
 
-const COLS = "id, name, phone, role, photo, pay_type, rate, joined, since, aadhaar_last4, pan, bank, emergency, notes, item_id, active"; // the Aadhaar photo only when a person is opened
+const COLS = "id, name, phone, role, photo, pay_type, rate, joined, since, aadhaar_last4, pan, bank, emergency, notes, dob, gender, address, item_id, active"; // the Aadhaar photo only when a person is opened
 const STATUS_KEY: Record<Status, Key> = { P: "stP", H: "stH", A: "stA", L: "stL" };
 const STATUS_ON: Record<Status, string> = { P: "bg-green-600 border-green-600 text-white", H: "bg-amber-500 border-amber-500 text-white", A: "bg-red-600 border-red-600 text-white", L: "bg-sky-600 border-sky-600 text-white" };
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -39,6 +40,19 @@ async function shrink(file: File, max: number) {
   const c = document.createElement("canvas");
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+
+/** The same photo with the ID numbers blacked out for good, and a little around them in case the box is slightly off. */
+async function hide(url: string, boxes: Card["boxes"], max: number) {
+  const img = new Image(); img.src = url; await img.decode();
+  const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"), x = c.getContext("2d")!;
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  x.drawImage(img, 0, 0, c.width, c.height);
+  for (const [top, left, bottom, right] of boxes) {
+    const pad = (bottom - top) * 0.2;
+    x.fillRect((left - pad) / 1000 * c.width, (top - pad) / 1000 * c.height, (right - left + pad * 2) / 1000 * c.width, (bottom - top + pad * 2) / 1000 * c.height);
+  }
   return c.toDataURL("image/jpeg", 0.8);
 }
 
@@ -222,7 +236,7 @@ function PaySheet({ s, advance, due, adv, day: startDay, onClose, onPay }: { s: 
 
 type Form = Omit<Staff, "id" | "item_id" | "aadhaar_photo" | "pan_photo">;
 type Docs = { aadhaar_photo: string | null; pan_photo: string | null };
-const EMPTY: Form = { name: "", phone: null, role: null, photo: null, pay_type: "day", rate: 0, joined: null, since: "", aadhaar_last4: null, pan: null, bank: null, emergency: null, notes: null, active: true };
+const EMPTY: Form = { name: "", phone: null, role: null, photo: null, pay_type: "day", rate: 0, joined: null, since: "", aadhaar_last4: null, pan: null, bank: null, emergency: null, notes: null, dob: null, gender: null, address: null, active: true };
 
 /** A person's details. New, or opened from the list (the Aadhaar photo is read only now). */
 function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void; onSaved: () => void }) {
@@ -246,6 +260,24 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
     e.target.value = "";
     if (file) shrink(file, max).then((url) => { setErr(""); then(url); }, () => setErr(t("photoBad")));
   };
+  const [card, setCard] = useState<"reading" | Key | null>(null); // how reading the Aadhaar photo went
+  /** Reads the card, fills in the form and keeps the photo with its number hidden. Nothing is saved until Save. */
+  async function readCard(url: string) {
+    setCard("reading");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch("/api/read-aadhaar", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify({ image: url }) });
+      if (r.status === 422) return setCard("cardNot");
+      if (!r.ok) return setCard("cardFail");
+      const c = (await r.json()) as Card;
+      // The card is right about the card's own facts; the name and mobile the shop already uses stay.
+      setF((f) => ({ ...f, name: f.name.trim() ? f.name : c.name ?? "", phone: f.phone || c.phone, dob: c.dob ?? f.dob, gender: c.gender ?? f.gender, address: c.address ?? f.address, aadhaar_last4: c.last4 ?? f.aadhaar_last4 }));
+      if (c.open && !c.boxes.length) return setCard("cardHide");
+      const safe = await hide(url, c.boxes, 1000);
+      setChanged((x) => (c.side === "back" && (x.aadhaar_photo ?? docs?.aadhaar_photo) ? x : { ...x, aadhaar_photo: safe })); // the back only adds the address
+      setCard(c.side === "front" && !c.address ? "cardBack" : "cardDone");
+    } catch { setCard("cardFail"); }
+  }
   const docPhoto = (k: keyof Docs, label: Key, hint?: Key) => (
     <div><span className="font-bold">{t(label)}</span>
       {hint && <p className="text-sm text-stone-600">{t(hint)}</p>}
@@ -253,10 +285,12 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
         <div className="flex items-center gap-3 pt-1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {doc(k) && <img src={doc(k)!} alt={t(label)} className="h-24 rounded-lg border border-stone-200" />}
-          <label className="btn flex items-center cursor-pointer">{t(doc(k) ? "changePhoto" : "takePhoto")}
-            <input type="file" accept="image/*" className="sr-only" onChange={pick(1000, (url) => setChanged({ ...changed, [k]: url }))} /></label>
+          <label className={`btn flex items-center cursor-pointer ${card === "reading" ? "opacity-50" : ""}`}>{t(doc(k) ? "changePhoto" : "takePhoto")}
+            <input type="file" accept="image/*" className="sr-only" disabled={card === "reading"} onChange={k === "aadhaar_photo" ? pick(1600, readCard) : pick(1000, (url) => setChanged((x) => ({ ...x, [k]: url })))} /></label>
         </div>
       )}
+      {k === "aadhaar_photo" && card && <p role="status" className={`mt-2 rounded-xl px-3 py-2 font-semibold ${card === "reading" ? "bg-stone-100 animate-pulse" : card === "cardDone" || card === "cardBack" ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-900"}`}>
+        {card === "cardBack" && <>{t("cardDone")} </>}{t(card === "reading" ? "cardReading" : card)}</p>}
     </div>
   );
   const custom = !!f.role && !(f.role in ROLES);
@@ -282,7 +316,8 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
           <label className="btn flex items-center cursor-pointer">{t(f.photo ? "changePhoto" : "takePhoto")}
             <input type="file" accept="image/*" className="sr-only" onChange={pick(320, (photo) => setF({ ...f, photo }))} /></label>
         </div>
-        {text("name", "staffName", { required: true, autoFocus: !s })}
+        {!s && docPhoto("aadhaar_photo", "aadhaarPhoto", "aadhaarHint")}
+        {text("name", "staffName", { required: true })}
         {text("phone", "staffPhone", { inputMode: "tel", autoComplete: "off" })}
         <label className="block"><span className="font-bold">{t("staffRole")}</span>
           <select className="inp" value={other ? "_other" : f.role ?? ""} onChange={(e) => { const v = e.target.value; setOther(v === "_other"); setF({ ...f, role: v === "_other" || !v ? null : v }); }}>
@@ -313,7 +348,15 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
         <fieldset className="rounded-2xl border border-stone-300 p-3 space-y-3">
           <legend className="px-1 font-bold">{t("idCards")}</legend>
           {text("aadhaar_last4", "aadhaarLast4", { inputMode: "numeric", maxLength: 4, autoComplete: "off" })}
-          {docPhoto("aadhaar_photo", "aadhaarPhoto", "aadhaarHint")}
+          {s && docPhoto("aadhaar_photo", "aadhaarPhoto", "aadhaarHint")}
+          <div className="grid grid-cols-2 gap-2">
+            {text("dob", "dob", { type: "date" })}
+            <label className="block"><span className="font-bold">{t("gender")}</span>
+              <select className="inp" value={f.gender ?? ""} onChange={(e) => setF({ ...f, gender: (e.target.value || null) as Form["gender"] })}>
+                <option value="">{t("choose")}</option><option value="F">{t("genderF")}</option><option value="M">{t("genderM")}</option><option value="O">{t("genderO")}</option>
+              </select></label>
+          </div>
+          <label className="block"><span className="font-bold">{t("homeAddress")}</span><textarea className="inp py-2" rows={3} value={f.address ?? ""} onChange={set("address")} /></label>
           {text("pan", "pan", { autoCapitalize: "characters", maxLength: 10, autoComplete: "off" })}
           {docPhoto("pan_photo", "panPhoto")}
           {text("bank", "bank", { autoComplete: "off" })}
@@ -323,7 +366,7 @@ function DetailsSheet({ s, onClose, onSaved }: { s?: Staff; onClose: () => void;
         {s && <button type="button" role="switch" aria-checked={f.active} onClick={() => setF({ ...f, active: !f.active })} className="w-full min-h-14 rounded-xl border border-stone-300 px-3 flex items-center gap-3 text-left font-semibold">
           <span className="flex-1">{t("stillWorks")}</span><Switch on={f.active} /></button>}
         {err && <Alert kind="error">{err}</Alert>}
-        <button className="btn btn-primary w-full" disabled={busy || !f.name.trim()}>{t("save")}</button>
+        <button className="btn btn-primary w-full" disabled={busy || card === "reading" || !f.name.trim()}>{t("save")}</button>
       </form>
     </Modal>
   );
@@ -378,6 +421,7 @@ function PersonPage({ s, marks, pays, due, adv, start, onMark, onEdit, onPay, on
     ["staffPhone", tel(s.phone)], ["staffRole", roleName(s.role, t) || "–"],
     ["wageRate", `${inr(dayRate(s))} ${t("perDay")} · ${inr(monthRate(s))} ${t("perMonth")}`], ["countPayBy", t(s.pay_type === "day" ? "payByDay" : "payByMonth")],
     ["joined", date(s.joined)], ["since", date(s.since)],
+    ["dob", date(s.dob)], ["gender", s.gender ? t(({ M: "genderM", F: "genderF", O: "genderO" } as const)[s.gender]) : "–"], ["homeAddress", s.address || "–"],
     ["aadhaarLast4", s.aadhaar_last4 ? `XXXX XXXX ${s.aadhaar_last4}` : "–"], ["pan", s.pan || "–"], ["bank", s.bank || "–"],
     ["emergency", tel(s.emergency)], ["notes", s.notes || "–"]];
   const card = "card p-3 sm:p-4 space-y-3";

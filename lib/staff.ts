@@ -5,6 +5,7 @@ export type Staff = {
   id: number; name: string; phone: string | null; role: string | null; photo: string | null;
   pay_type: "day" | "month"; rate: number; joined: string | null; since: string;
   aadhaar_last4: string | null; aadhaar_photo?: string | null; pan: string | null; pan_photo?: string | null; bank: string | null; emergency: string | null; notes: string | null;
+  dob: string | null; gender: "M" | "F" | "O" | null; address: string | null;
   item_id: number; active: boolean;
 };
 export type Mark = { staff_id: number; day: string; status: Status; extra: number; in_time?: string | null; out_time?: string | null };
@@ -76,7 +77,7 @@ export function selfCheck() {
   console.assert(earned(monthly, nov.slice(0, 10)) === 5000, "10 of 30 days");
   console.assert(earned(monthly, [m("2026-12-01", "P")]) === 484, "1 of 31 days, rounded");
   console.assert(earned(daily, [m("2026-11-30", "P"), m("2026-12-01", "P")], "2026-12-01") === 600, "from a day on");
-  const s: Staff = { id: 1, name: "A", phone: null, role: null, photo: null, pay_type: "day", rate: 600, joined: null, since: "2026-12-01", aadhaar_last4: null, pan: null, bank: null, emergency: null, notes: null, item_id: 7, active: true };
+  const s: Staff = { id: 1, name: "A", phone: null, role: null, photo: null, pay_type: "day", rate: 600, joined: null, since: "2026-12-01", aadhaar_last4: null, pan: null, bank: null, emergency: null, notes: null, dob: null, gender: null, address: null, item_id: 7, active: true };
   const e = (day: string, amount: number, removed = false): Expense => ({ id: day + amount, item_id: 7, name: "", name_mr: null, kind: "buy", method: "cash", amount, day, created_at: "", removed });
   const rows = [e("2026-11-30", 600), e("2026-12-01", 500), e("2026-12-02", 1000), e("2026-12-02", 300, true)];
   console.assert(balance(s, [m("2026-12-01", "P"), m("2026-12-02", "P")], rows) === -300, "advance given");
