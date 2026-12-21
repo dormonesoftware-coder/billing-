@@ -17,14 +17,12 @@ export function wifiAddress(typed: string) {
 }
 /** From Chrome 142 a secure page may reach a device on the same Wi-Fi, after the person taps Allow once. Other browsers block it. */
 export const canWifi = () => typeof navigator !== "undefined" && Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 142;
-/** The printer's own web page takes print data (POSiFLOW KP307 and others with the same board). Whole bill in one go, never retried: that could print it twice.
- *  ponytail: the printer sends no CORS header, so its answer cannot be read; "sent" means it arrived, not that there was paper. */
-async function sendWifi(ip: string, bytes: Uint8Array) {
-  let hex = "";
-  for (const b of bytes) hex += b.toString(16).padStart(2, "0");
-  await fetch(`http://${ip}/write.html`, {
+/** The printer's own web page takes print data (POSiFLOW KP307 and others with the same board). It says OK to anything, and whole bills in one go did not come out, so the bill goes in small pieces, one after another. Never retried: that could print it twice.
+ *  ponytail: "sent" means it arrived, not that there was paper (the answer cannot be read); two devices printing in the same second could mix their strips. */
+async function sendWifi(ip: string, pieces: Uint8Array[]) {
+  for (const piece of pieces) await fetch(`http://${ip}/write.html`, {
     method: "POST", mode: "no-cors", targetAddressSpace: "local", signal: AbortSignal.timeout(20_000),
-    headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data_hex=" + hex,
+    headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data_hex=" + Array.from(piece, (b) => b.toString(16).padStart(2, "0")).join(""),
   } as RequestInit);
 }
 
@@ -39,25 +37,26 @@ export async function choosePrinter(): Promise<"ok" | "none" | "nolist"> {
 }
 export const forgetPrinter = async () => { for (const p of (await serial()?.getPorts()) ?? []) await p.forget(); };
 
-/** Picture (RGBA) to printer bytes: black dots in strips with no empty paper above or below, then a cut. */
-export function escpos(rgba: ArrayLike<number>, width: number, height: number) {
+const STRIP = 24; // dot rows a piece, under 2 KB: bigger ones may be dropped over Wi-Fi
+/** Picture (RGBA) to printer bytes, in pieces that each stand alone: black dots in strips with no empty paper above or below, then a cut. */
+export function escpos(rgba: ArrayLike<number>, width: number, height: number): Uint8Array[] {
   const row = Math.ceil(width / 8);
   const dark = (p: number) => rgba[p] * 0.3 + rgba[p + 1] * 0.59 + rgba[p + 2] * 0.11 < 160;
   const blank = (y: number) => { for (let x = 0; x < width; x++) if (dark((y * width + x) * 4)) return false; return true; };
   let top = 0;
   while (top < height && blank(top)) top++;
   while (height > top && blank(height - 1)) height--;
-  const out = [0x1b, 0x40]; // start fresh
-  for (let y = top; y < height; y += 96) { // short strips: cheap printers have little memory
-    const h = Math.min(96, height - y);
+  const out = [new Uint8Array([0x1b, 0x40])]; // start fresh
+  for (let y = top; y < height; y += STRIP) {
+    const h = Math.min(STRIP, height - y);
     const bits = new Uint8Array(row * h);
     for (let i = 0; i < width * h; i++) {
       if (dark((y * width + i) * 4)) bits[Math.floor(i / width) * row + ((i % width) >> 3)] |= 0x80 >> (i % width) % 8;
     }
-    out.push(0x1d, 0x76, 0x30, 0, row & 255, row >> 8, h & 255, h >> 8, ...bits);
+    out.push(new Uint8Array([0x1d, 0x76, 0x30, 0, row & 255, row >> 8, h & 255, h >> 8, ...bits]));
   }
-  out.push(0x1d, 0x56, 66, 0); // roll only as far as the knife, then cut
-  return new Uint8Array(out);
+  out.push(new Uint8Array([0x1d, 0x56, 66, 0])); // roll only as far as the knife, then cut
+  return out;
 }
 
 const within = <T>(ms: number, p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("printer did not answer")), ms))]);
@@ -101,8 +100,8 @@ export async function printReceipt(receipt: HTMLElement, wifi?: string) {
   const port = ip ? undefined : await savedPrinter();
   if (!ip && !port) { window.print(); return false; }
   const job = queue.then(async () => {
-    const p = await picture(receipt), bytes = escpos(p.data, p.width, p.height);
-    await (ip ? sendWifi(ip, bytes) : send(port!, bytes));
+    const p = await picture(receipt), pieces = escpos(p.data, p.width, p.height);
+    await (ip ? sendWifi(ip, pieces) : send(port!, new Uint8Array(pieces.flatMap((x) => [...x]))));
   });
   queue = job.catch(() => {});
   await job;
@@ -115,11 +114,10 @@ export function selfCheck() {
   const w = 16, h = 120, px = new Uint8ClampedArray(w * h * 4).fill(255);
   px.set([0, 0, 0], 5 * w * 4); px.set([0, 0, 0], (104 * w + 9) * 4); // black dots: row 5 first dot, row 104 column 9; empty rows around them
   const b = escpos(px, w, h);
-  ok([...b.slice(0, 11)].join() === "27,64,29,118,48,0,2,0,96,0,128", "start, header and first dot");
-  const two = 2 + 8 + 2 * 96;
-  ok([...b.slice(two, two + 8)].join() === "29,118,48,0,2,0,4,0", "second strip header");
-  ok(b[two + 8 + 3 * 2] === 0 && b[two + 8 + 3 * 2 + 1] === 0x40, "dot in the second strip");
-  ok([...b.slice(two + 8 + 8)].join() === "29,86,66,0", "no empty paper, ends with a cut");
+  ok(b.length === 7 && b[0].join() === "27,64" && b[6].join() === "29,86,66,0", "starts fresh, 5 strips with no empty paper, ends with a cut");
+  ok(b[1].length === 8 + 2 * 24 && b[1].slice(0, 9).join() === "29,118,48,0,2,0,24,0,128", "first strip and first dot");
+  ok(b[5].join() === "29,118,48,0,2,0,4,0,0,0,0,0,0,0,0,64", "short last strip with its dot");
+  ok(escpos(new Uint8ClampedArray(DOTS * 48 * 4), DOTS, 48).every((x) => x.length < 2000), "every piece is small");
   ok(wifiAddress(" http://192.168.1.50/ ") === "192.168.1.50" && wifiAddress("10.0.0.7") === "10.0.0.7", "shop addresses");
   ok(["8.8.8.8", "172.32.0.1", "192.168.1.999", "192.168.1", "evil.com", ""].every((x) => !wifiAddress(x)), "anything else is refused");
   console.log("printer selfCheck ok");
