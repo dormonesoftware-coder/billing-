@@ -221,6 +221,7 @@ const S = {
   wifiSave: ["Print a test and save", "चाचणी प्रिंट करा आणि सेव्ह करा"],
   wifiBad: ["That is not a printer address. It looks like 192.168.1.50.", "हा प्रिंटरचा पत्ता नाही. तो 192.168.1.50 असा दिसतो."],
   btPrinter: ["Use Bluetooth instead", "त्याऐवजी Bluetooth वापरा"],
+  printerBlocked: ["The bill is saved, but this browser is blocking the printer. Open the app in Chrome and tap Allow when it asks about devices on your network. If you tapped Block before, allow it in Chrome's settings for this site.", "बिल सेव्ह झाले आहे, पण हा ब्राउझर प्रिंटरला अडवत आहे. ॲप Chrome मध्ये उघडा आणि नेटवर्कवरील डिव्हाइसबद्दल विचारल्यास Allow दाबा. आधी Block दाबले असेल तर Chrome मध्ये या साइटच्या सेटिंगमधून परवानगी द्या."],
   otherPrinter: ["Print another way", "दुसऱ्या पद्धतीने प्रिंट"],
   installApp: ["Install the app on this device", "या डिव्हाइसवर ॲप इन्स्टॉल करा"],
   installNote: ["Open it from its own icon, without the browser.", "ब्राउझर न उघडता थेट आयकॉनवरून उघडा."],

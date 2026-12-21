@@ -20,10 +20,15 @@ export const canWifi = () => typeof navigator !== "undefined" && Number(/Chrome\
 /** The printer's own web page takes print data (POSiFLOW KP307 and others with the same board). It says OK to anything, and whole bills in one go did not come out, so the bill goes in small pieces, one after another. Never retried: that could print it twice.
  *  ponytail: "sent" means it arrived, not that there was paper (the answer cannot be read); two devices printing in the same second could mix their strips. */
 async function sendWifi(ip: string, pieces: Uint8Array[]) {
+  const start = performance.now();
   for (const piece of pieces) await fetch(`http://${ip}/write.html`, {
     method: "POST", mode: "no-cors", targetAddressSpace: "local", signal: AbortSignal.timeout(20_000),
     headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data_hex=" + Array.from(piece, (b) => b.toString(16).padStart(2, "0")).join(""),
-  } as RequestInit);
+  } as RequestInit).catch((e) => {
+    // ponytail: the browser does not say why. A refusal by the browser itself is instant; a printer that is off takes a second or more.
+    if (piece === pieces[0] && performance.now() - start < 100) throw new Error("blocked");
+    throw e;
+  });
 }
 
 /** Asks which printer to use (needs a tap). The browser remembers it; any older choice is dropped.

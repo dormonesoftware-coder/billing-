@@ -12,19 +12,20 @@ export function usePrint() {
   const wifi = usePrefs().printer;
   const receipt = useRef<HTMLDivElement>(null);
   const last = useRef<string>(undefined); // address tried last, for Print again
-  const [state, setState] = useState<"" | "busy" | "sent" | "failed">("");
+  const [state, setState] = useState<"" | "busy" | "sent" | "failed" | "blocked">("");
   /** True when the bill reached a printer. */
   const printTo = useCallback(async (ip?: string) => {
     if (!receipt.current) return false;
     last.current = ip;
     if ((ip && canWifi()) || await savedPrinter()) setState("busy");
-    try { const sent = await printReceipt(receipt.current, ip); setState(sent ? "sent" : ""); return sent; } catch (e) { console.error("print", e); setState("failed"); return false; }
+    try { const sent = await printReceipt(receipt.current, ip); setState(sent ? "sent" : ""); return sent; } catch (e) { console.error("print", e); setState((e as Error).message === "blocked" ? "blocked" : "failed"); return false; }
   }, []);
   const print = useCallback(() => printTo(wifi), [printTo, wifi]);
+  const bad = state === "failed" || state === "blocked";
   const note = state && (
-    <div role={state === "failed" ? "alert" : "status"} className={`alert text-lg ${state === "failed" ? "bg-red-50 border-red-200 text-red-800" : "bg-green-50 border-green-200 text-green-800"}`}>
+    <div role={bad ? "alert" : "status"} className={`alert text-lg ${bad ? "bg-red-50 border-red-200 text-red-800" : "bg-green-50 border-green-200 text-green-800"}`}>
       {state === "busy" ? t("printingNow") : state === "sent" ? t("printSent") : <>
-        {t("printerOff")}
+        {t(state === "blocked" ? "printerBlocked" : "printerOff")}
         <span className="mt-2 flex gap-2">
           <button className="btn btn-primary flex-1" onClick={() => printTo(last.current)}>{t("printAgain")}</button>
           <button className="btn flex-1" onClick={() => window.print()}>{t("otherPrinter")}</button>
