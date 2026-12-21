@@ -2,31 +2,37 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Bill } from "@/lib/bill";
 import { useLang } from "@/lib/i18n";
-import { canPrintDirect, choosePrinter, forgetPrinter, printReceipt, savedPrinter } from "@/lib/printer";
+import { savePrefs, usePrefs } from "@/lib/prefs";
+import { canPrintDirect, canWifi, choosePrinter, forgetPrinter, printReceipt, savedPrinter, wifiAddress } from "@/lib/printer";
 import { Receipt } from "./ui";
 
 /** Prints the <Receipt ref={receipt}> on the page, and says how it went when it goes straight to the printer. */
 export function usePrint() {
   const { t } = useLang();
+  const wifi = usePrefs().printer;
   const receipt = useRef<HTMLDivElement>(null);
+  const last = useRef<string>(undefined); // address tried last, for Print again
   const [state, setState] = useState<"" | "busy" | "sent" | "failed">("");
-  const print = useCallback(async () => {
-    if (!receipt.current) return;
-    if (canPrintDirect() && await savedPrinter()) setState("busy");
-    try { setState(await printReceipt(receipt.current) ? "sent" : ""); } catch (e) { console.error("print", e); setState("failed"); }
+  /** True when the bill reached a printer. */
+  const printTo = useCallback(async (ip?: string) => {
+    if (!receipt.current) return false;
+    last.current = ip;
+    if ((ip && canWifi()) || await savedPrinter()) setState("busy");
+    try { const sent = await printReceipt(receipt.current, ip); setState(sent ? "sent" : ""); return sent; } catch (e) { console.error("print", e); setState("failed"); return false; }
   }, []);
+  const print = useCallback(() => printTo(wifi), [printTo, wifi]);
   const note = state && (
     <div role={state === "failed" ? "alert" : "status"} className={`alert text-lg ${state === "failed" ? "bg-red-50 border-red-200 text-red-800" : "bg-green-50 border-green-200 text-green-800"}`}>
       {state === "busy" ? t("printingNow") : state === "sent" ? t("printSent") : <>
         {t("printerOff")}
         <span className="mt-2 flex gap-2">
-          <button className="btn btn-primary flex-1" onClick={print}>{t("printAgain")}</button>
+          <button className="btn btn-primary flex-1" onClick={() => printTo(last.current)}>{t("printAgain")}</button>
           <button className="btn flex-1" onClick={() => window.print()}>{t("otherPrinter")}</button>
         </span>
       </>}
     </div>
   );
-  return { receipt, print, note };
+  return { receipt, print, printTo, note };
 }
 
 const TEST: Bill = {
@@ -34,37 +40,62 @@ const TEST: Bill = {
   items: [{ product_id: 0, name: "Vada Pav", name_mr: "वडा पाव", unit: "piece", qty: 1, rate: 20, amount: 20, gst_rate: 0 }, { product_id: 0, name: "Pedha", name_mr: "पेढा", unit: "250g", qty: 125, rate: 180, amount: 90, gst_rate: 0 }],
 };
 
-/** Settings page: choose the Bluetooth printer once, then bills print by themselves on this device. */
+/** Settings page: the Wi-Fi printer is set once for every device of the shop; a Bluetooth one is chosen on each device. */
 export function PrinterCard() {
   const { t } = useLang();
-  const { receipt, print, note } = usePrint();
-  const [ready, setReady] = useState(false);
+  const { receipt, printTo, note } = usePrint();
+  const wifi = usePrefs().printer ?? "";
+  const [typed, setTyped] = useState<string | null>(null); // null = not touched
+  const [bt, setBt] = useState(false);
+  const [wifiOk, setWifiOk] = useState(true);
+  const ready = bt || (!!wifi && wifiOk);
   const [err, setErr] = useState("");
   const [can, setCan] = useState(true);
-  const look = () => savedPrinter().then((p) => setReady(!!p));
-  useEffect(() => { Promise.resolve().then(() => setCan(canPrintDirect())); look(); }, []);
+  const look = () => savedPrinter().then((p) => setBt(!!p));
+  useEffect(() => { Promise.resolve().then(() => { setCan(canPrintDirect()); setWifiOk(canWifi()); }); look(); }, []);
+  /** Prints first and keeps the address only if the printer took it. */
+  async function saveWifi() {
+    setErr("");
+    const ip = wifiAddress(typed ?? wifi);
+    if (!ip) return setErr(t("wifiBad"));
+    if (!await printTo(ip)) return;
+    const e = ip === wifi ? undefined : await savePrefs({ printer: ip });
+    if (e) setErr(e); else setTyped(null);
+  }
   async function choose() {
     setErr("");
     try {
       const r = await choosePrinter();
       if (r !== "ok") return setErr(t(r === "none" ? "printerNotChosen" : "printerNoList"));
-      await look(); await print();
+      await look(); await printTo();
     } catch (e) { setErr((e as Error).message); }
   }
   return (
     <details className="card overflow-hidden">
       <summary className="p-4 cursor-pointer text-lg font-bold">{t("billPrinter")} <span className={`ml-1 rounded-full px-2.5 py-0.5 text-sm ${ready ? "bg-green-100 text-green-800" : "bg-stone-200 text-stone-700"}`}>{ready ? t("printerReady") : t("printerNone")}</span></summary>
       <div className="px-4 pb-4 space-y-3">
-        {!can ? <p className="text-lg">{t("printerBrowser")}</p> : <>
-          {!ready && <ol className="list-decimal pl-6 text-lg space-y-1"><li>{t("printerStep1")}</li><li>{t("printerStep2")}</li><li>{t("printerStep3")}</li></ol>}
-          {note}
-          {err && <p role="alert" className="alert text-lg bg-red-50 border-red-200 text-red-800">{err}</p>}
+        {note}
+        {err && <p role="alert" className="alert text-lg bg-red-50 border-red-200 text-red-800">{err}</p>}
+        {!can && !wifiOk && <p className="text-lg">{t("printerBrowser")}</p>}
+        {wifiOk && <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveWifi(); }}>
+          <label className="block text-lg font-bold">{t("wifiPrinter")}
+            <input className="inp mt-1 text-lg" inputMode="decimal" autoComplete="off" placeholder="192.168.1.50" value={typed ?? wifi} onChange={(e) => setTyped(e.target.value)} />
+          </label>
+          <p className="text-stone-600">{t("wifiHint")}</p>
           <div className="flex flex-wrap gap-2">
-            {ready && <button className="btn btn-primary flex-1" onClick={print}>{t("testPrint")}</button>}
-            <button className={`btn flex-1 ${ready ? "" : "btn-primary"}`} onClick={choose}>{t(ready ? "changePrinter" : "choosePrinter")}</button>
-            {ready && <button className="btn flex-1 text-red-700" onClick={() => forgetPrinter().then(look)}>{t("remove")}</button>}
+            <button className="btn btn-primary flex-1">{t(typed === null && wifi ? "testPrint" : "wifiSave")}</button>
+            {wifi && <button type="button" className="btn flex-1 text-red-700" onClick={async () => { setErr(await savePrefs({ printer: "" }) ?? ""); setTyped(null); }}>{t("remove")}</button>}
           </div>
-        </>}
+        </form>}
+        {can && <details className="border-t border-stone-200 pt-3 space-y-3" open={bt || undefined}>
+          <summary className="cursor-pointer text-lg font-bold">{t("btPrinter")}</summary>
+          {!bt && <ol className="list-decimal pl-6 text-lg space-y-1"><li>{t("printerStep1")}</li><li>{t("printerStep2")}</li><li>{t("printerStep3")}</li></ol>}
+          <div className="flex flex-wrap gap-2">
+            {bt && <button className="btn flex-1" onClick={() => printTo()}>{t("testPrint")}</button>}
+            <button className="btn flex-1" onClick={choose}>{t(bt ? "changePrinter" : "choosePrinter")}</button>
+            {bt && <button className="btn flex-1 text-red-700" onClick={() => forgetPrinter().then(look)}>{t("remove")}</button>}
+          </div>
+        </details>}
       </div>
       <Receipt bill={TEST} ref={receipt} />
     </details>

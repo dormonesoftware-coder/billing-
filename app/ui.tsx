@@ -214,64 +214,53 @@ export function Food({ id, className = "" }: { id: number; className?: string })
 
 export const docTitle =(): Key => (chargesGst(SHOP) ? "taxInvoice" : SHOP.gstin && SHOP.gst_on ? "billOfSupply" : "cashMemo");
 
-/** Thermal receipt. Hidden on screen; the only thing printed. */
+/** Thermal receipt, kept short to save paper. Hidden on screen; the only thing printed. */
 export function Receipt({ bill, ref }: { bill: Bill; ref?: React.Ref<HTMLDivElement> }) {
   const { lang, t } = useLang();
   const d = new Date(bill.created_at);
   const gst = billGst(bill);
-  const sub = gst.reduce((s, g) => s + g.taxable, 0); // taxable value
-  const off = Math.round((bill.total - sub - Number(bill.gst)) * 100) / 100; // round off (old added-on-top bills)
-  const small = { textAlign: "center", fontSize: "11px" } as const;
+  const off = Math.round((bill.total - gst.reduce((s, g) => s + g.taxable, 0) - Number(bill.gst)) * 100) / 100; // round off (old added-on-top bills)
+  const small = { textAlign: "center", fontSize: 11, lineHeight: 1.25 } as const;
+  const ends = { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 } as const;
+  const right = { textAlign: "right", whiteSpace: "nowrap", padding: "0 0 0 8px", verticalAlign: "top" } as const;
+  const pay = bill.cash > 0 && bill.upi > 0 ? `${t("cash")} ${bill.cash} + UPI ${bill.upi}` : `${bill.items.length} ${t("itemsN")} · ${bill.upi > 0 ? "UPI" : t("cash")}`;
+  const ids = [SHOP.gstin && `GSTIN ${SHOP.gstin}`, SHOP.fssai && `FSSAI ${SHOP.fssai}`].filter(Boolean);
   return (
-    <div id="receipt" ref={ref}>
-      <div style={{ textAlign: "center", fontWeight: 700, fontSize: "16px" }}>{SHOP.name}</div>
-      {SHOP.address && <div style={small}>{SHOP.address}</div>}
-      {SHOP.phone && <div style={small}>☎ {SHOP.phone}</div>}
-      {SHOP.gstin && <div style={small}>GSTIN: {SHOP.gstin}</div>}
-      <div style={{ ...small, fontWeight: 700, marginTop: 2 }}>{t(docTitle())}</div>
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <span>{t("bill")} #{bill.bill_no ?? bill.id.slice(0, 6)}</span>
-        <span>{d.toLocaleDateString("en-IN")} {d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+    <div id="receipt" ref={ref} style={{ fontSize: 13, lineHeight: 1.3, fontWeight: 500 }}>
+      <div style={{ textAlign: "center", fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}>{SHOP.name}</div>
+      {(SHOP.address || SHOP.phone) && <div style={small}>{[SHOP.address, SHOP.phone && `☎ ${SHOP.phone}`].filter(Boolean).join(" · ")}</div>}
+      {ids.length > 0 && <div style={{ ...small, fontSize: ids.length > 1 ? 10 : 11, display: "flex", justifyContent: "center", gap: 8, whiteSpace: "nowrap" }}>{ids.map((x) => <span key={x}>{x}</span>)}</div>}
+      {SHOP.gstin && SHOP.gst_on && <div style={{ ...small, fontWeight: 700 }}>{t(docTitle())}</div>}
+      <div style={{ ...ends, fontSize: 12, borderTop: "1.5px solid #000", borderBottom: "1.5px solid #000", margin: "3px 0 2px", padding: "2px 0 1px", whiteSpace: "nowrap" }}>
+        <b>{t("bill")} #{bill.bill_no ?? bill.id.slice(0, 6)}{bill.order_type && ` · ${t(bill.order_type)}`}</b>
+        <span>{d.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "2-digit" })} {d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span>
       </div>
-      {bill.order_type && <div style={{ ...small, fontWeight: 700, fontSize: "13px" }}>{t(bill.order_type)}</div>}
-      <hr />
-      <table style={{ width: "100%" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <tbody>
           {bill.items.map((l, i) => (
             <tr key={i}>
-              <td>{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</td>
-              <td style={{ textAlign: "right" }}>{qtyLabel(l.unit, l.qty)}</td>
-              <td style={{ textAlign: "right" }}>₹{l.amount}</td>
+              <td style={{ padding: 0 }}>{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</td>
+              <td style={right}>{l.unit === "250g" ? qtyLabel(l.unit, l.qty) : `${l.qty} × ${l.rate}`}</td>
+              <td style={{ ...right, fontWeight: 700 }}>{l.amount}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <hr />
-      {gst.length > 0 && <>
-        <div style={{ display: "flex", justifyContent: "space-between" }}><span>{t("taxable")}</span><span>₹{rs(sub)}</span></div>
-        {gst.map((g) => <div key={g.rate} style={{ display: "flex", justifyContent: "space-between" }}><span>CGST {g.rate / 2}% + SGST {g.rate / 2}%</span><span>₹{rs(g.cgst + g.sgst)}</span></div>)}
-        {off !== 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{t("roundOff")}</span><span>{rs(off)}</span></div>}
-      </>}
-      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "16px" }}>
-        <span>{t("total")}</span><span>₹{bill.total}</span>
-      </div>
-      <div style={{ fontSize: "11px" }}>{t("itemsLabel")}: {bill.items.length}</div>
-      <div style={{ fontSize: "11px" }}>
-        {bill.cash > 0 && `${t("cash")} ₹${bill.cash} `}{bill.upi > 0 && `UPI ₹${bill.upi}`}
+      <div style={{ ...ends, borderTop: "1.5px solid #000", marginTop: 2, paddingTop: 1 }}>
+        <span style={{ fontSize: 12 }}>{pay}</span>
+        <b style={{ fontSize: 20, lineHeight: 1.4, whiteSpace: "nowrap" }}>{t("total")} ₹{bill.total}</b>
       </div>
       {gst.length > 0 && (
-        <table style={{ width: "100%", fontSize: "10px", marginTop: 4, borderTop: "1px dashed #000" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, lineHeight: 1.25, borderTop: "1px dashed #000" }}>
           <tbody>
-            <tr><td>GST%</td><td style={{ textAlign: "right" }}>{t("taxable")}</td><td style={{ textAlign: "right" }}>CGST</td><td style={{ textAlign: "right" }}>SGST</td></tr>
-            {gst.map((g) => (
-              <tr key={g.rate}><td>{g.rate}%</td><td style={{ textAlign: "right" }}>{rs(g.taxable)}</td><td style={{ textAlign: "right" }}>{rs(g.cgst)}</td><td style={{ textAlign: "right" }}>{rs(g.sgst)}</td></tr>
-            ))}
+            <tr><td style={{ padding: 0 }}>GST</td><td style={right}>{t("taxable")}</td><td style={right}>CGST</td><td style={right}>SGST</td></tr>
+            {gst.map((g) => <tr key={g.rate}><td style={{ padding: 0 }}>{g.rate}%</td><td style={right}>{rs(g.taxable)}</td><td style={right}>{rs(g.cgst)}</td><td style={right}>{rs(g.sgst)}</td></tr>)}
+            {off !== 0 && <tr><td colSpan={3} style={{ padding: 0 }}>{t("roundOff")}</td><td style={right}>{rs(off)}</td></tr>}
           </tbody>
         </table>
       )}
       {chargesGst(SHOP) || !SHOP.gstin || !SHOP.gst_on ? null : <div style={small}>{t("compositionNote")}</div>}
-      {SHOP.fssai && <div style={small}>FSSAI Lic. No. {SHOP.fssai}</div>}
-      <div style={{ textAlign: "center", marginTop: 6 }}>{t("thanks").replace(/\s*\p{Extended_Pictographic}/gu, "")}</div>
+      <div style={small}>{t("thanks").replace(/\s*\p{Extended_Pictographic}/gu, "")}</div>
     </div>
   );
 }
