@@ -1,31 +1,37 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Bill } from "@/lib/bill";
-import { useLang } from "@/lib/i18n";
+import { useLang, type Key } from "@/lib/i18n";
 import { savePrefs, usePrefs } from "@/lib/prefs";
-import { canPrintDirect, canWifi, choosePrinter, forgetPrinter, printReceipt, savedPrinter, wifiAddress } from "@/lib/printer";
+import { canPrintDirect, canWifi, choosePrinter, forgetPrinter, printReceipt, savedPrinter, wifiAddress, type Trouble } from "@/lib/printer";
 import { Receipt } from "./ui";
+
+const WHY: Record<Trouble, Key> = { helper: "printerHelper", off: "printerOff", paper: "printerPaper", cover: "printerCover", unsure: "printerUnsure" };
 
 /** Prints the <Receipt ref={receipt}> on the page, and says how it went when it goes straight to the printer. */
 export function usePrint() {
   const { t } = useLang();
-  const wifi = usePrefs().printer;
+  const { printer: wifi, helper } = usePrefs();
   const receipt = useRef<HTMLDivElement>(null);
   const last = useRef<string>(undefined); // address tried last, for Print again
-  const [state, setState] = useState<"" | "busy" | "sent" | "failed" | "blocked">("");
+  const [state, setState] = useState<"" | "busy" | "sent" | Trouble>("");
   /** True when the bill reached a printer. */
   const printTo = useCallback(async (ip?: string) => {
     if (!receipt.current) return false;
     last.current = ip;
     if ((ip && canWifi()) || await savedPrinter()) setState("busy");
-    try { const sent = await printReceipt(receipt.current, ip); setState(sent ? "sent" : ""); return sent; } catch (e) { console.error("print", e); setState((e as Error).message === "blocked" ? "blocked" : "failed"); return false; }
-  }, []);
+    try {
+      const sent = await printReceipt(receipt.current, ip, helper); setState(sent ? "sent" : "");
+      if (typeof sent === "string" && sent !== helper) savePrefs({ helper: sent }); // phones find the shop computer by this
+      return !!sent;
+    } catch (e) { console.error("print", e); const m = (e as Error).message; setState(m in WHY ? m as Trouble : "off"); return false; }
+  }, [helper]);
   const print = useCallback(() => printTo(wifi), [printTo, wifi]);
-  const bad = state === "failed" || state === "blocked";
+  const bad = state in WHY;
   const note = state && (
     <div role={bad ? "alert" : "status"} className={`alert text-lg ${bad ? "bg-red-50 border-red-200 text-red-800" : "bg-green-50 border-green-200 text-green-800"}`}>
       {state === "busy" ? t("printingNow") : state === "sent" ? t("printSent") : <>
-        {t(state === "blocked" ? "printerBlocked" : "printerOff")}
+        {t(WHY[state])}
         <span className="mt-2 flex gap-2">
           <button className="btn btn-primary flex-1" onClick={() => printTo(last.current)}>{t("printAgain")}</button>
           <button className="btn flex-1" onClick={() => window.print()}>{t("otherPrinter")}</button>
