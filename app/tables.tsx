@@ -4,7 +4,7 @@ import { Plus, Trash2, UserPlus } from "lucide-react";
 import { loadOpenOrders } from "@/lib/db";
 import { useLang } from "@/lib/i18n";
 import { savePrefs, usePrefs } from "@/lib/prefs";
-import { chairSpots, nextPart, partyColour, placesLeft, seating, tableLabel, type OpenOrder, type Shape, type Table } from "@/lib/tables";
+import { chairSpots, nextPart, partyColour, peopleAt, placesLeft, seating, tableLabel, type OpenOrder, type Shape, type Table } from "@/lib/tables";
 import { Alert } from "./login";
 import { Switch } from "./lock";
 import { Modal, Rupee } from "./ui";
@@ -42,7 +42,10 @@ export function TableArt({ table, orders = [], children }: { table: Table; order
 }
 
 /** Pick the table (and, when others already sit there, which customer) for a dine-in order. */
-export function TablePicker({ onPick, onClose }: { onPick: (o: OpenOrder) => void; onClose: () => void }) {
+/** Tables page → Billing hand-over of the table order to open (this tab only). */
+export const TABLE_KEY = "open-table";
+
+export function TablePicker({ onPick, onClose, page }: { onPick: (o: OpenOrder) => void; onClose: () => void; page?: boolean }) {
   const { t } = useLang();
   const { tables = [], payFirst, askName } = usePrefs();
   const [orders, setOrders] = useState<OpenOrder[]>([]);
@@ -67,11 +70,12 @@ export function TablePicker({ onPick, onClose }: { onPick: (o: OpenOrder) => voi
   const fresh = (table: string) => (payFirst && !askName ? start(table) : (setSitting(table), setName(""), setGuests(1)));
   const total = (o: OpenOrder) => o.items.reduce((s, l) => s + l.amount, 0);
   const free = (table: string) => placesLeft(find(table), orders);
+  const back = () => (page ? (setAt(null), setSitting(null)) : onClose()); // on the Tables page a step closes back to the tables
 
   if (sitting !== null) {
     const left = payFirst ? Infinity : free(sitting), part = payFirst ? "" : nextPart(orders, sitting);
     return (
-      <Modal title={`${t("table")} ${sitting}${part && `-${part}`} · ${t("newCustomer")}`} onClose={onClose}>
+      <Modal title={`${t("table")} ${sitting}${part && `-${part}`} · ${t("newCustomer")}`} onClose={back}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); start(sitting, name, guests); }}>
           {!payFirst && (
             <div className="flex items-center gap-3">
@@ -94,7 +98,7 @@ export function TablePicker({ onPick, onClose }: { onPick: (o: OpenOrder) => voi
   if (at !== null) {
     const here = orders.filter((o) => o.table_name === at), full = free(at) <= 0;
     return (
-      <Modal title={`${t("table")} ${at}`} onClose={onClose}>
+      <Modal title={`${t("table")} ${at}`} onClose={back}>
         <ul className="space-y-2">
           {here.map((o) => (
             <li key={o.id}>
@@ -113,11 +117,11 @@ export function TablePicker({ onPick, onClose }: { onPick: (o: OpenOrder) => voi
       </Modal>
     );
   }
-  return (
-    <Modal title={t("pickTable")} onClose={onClose} wide>
+  const grid = (
+    <>
       {err && <Alert kind="error">{err}</Alert>}
       {!all.length && <p className="text-lg">{t("noTables")}</p>}
-      <div className="grid grid-cols-2 min-[420px]:grid-cols-3 gap-2">
+      <div className={`grid ${page ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3" : "grid-cols-2 min-[420px]:grid-cols-3 gap-2"}`}>
         {all.map((x) => {
           const here = orders.filter((o) => o.table_name === x.name), full = placesLeft(x, orders) <= 0;
           const pill = here.length ? (full ? "bg-red-600 text-white" : "bg-amber-500 text-white") : "bg-green-600 text-white";
@@ -134,7 +138,15 @@ export function TablePicker({ onPick, onClose }: { onPick: (o: OpenOrder) => voi
           );
         })}
       </div>
-    </Modal>
+    </>
+  );
+  if (!page) return <Modal title={t("pickTable")} onClose={onClose} wide>{grid}</Modal>;
+  const busy = new Set(orders.map((o) => o.table_name)).size, people = all.reduce((n, x) => n + peopleAt(orders, x.name), 0);
+  return (
+    <div className="space-y-3">
+      {!payFirst && all.length > 0 && <p className="text-stone-600"><b className="text-stone-900">{busy}/{all.length}</b> {t("busyTables")} · <b className="text-stone-900">{people}</b> {t("seated")} · {t("tablesLive")}</p>}
+      {grid}
+    </div>
   );
 }
 

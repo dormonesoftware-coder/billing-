@@ -10,7 +10,7 @@ import { usePrefs } from "@/lib/prefs";
 import { EDIT_KEY, Food, Modal, Receipt, Rupee, UpiQr, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 import { usePrint } from "./printer";
-import { TablePicker } from "./tables";
+import { TABLE_KEY, TablePicker } from "./tables";
 
 
 export default function Billing() {
@@ -85,6 +85,12 @@ export default function Billing() {
     loadMenu().then(setMenu);
     Promise.resolve(cachedTopSellers()).then(setTop);
     loadTopSellers().then(setTop);
+    const picked = sessionStorage.getItem(TABLE_KEY); // a table tapped on the Tables page
+    sessionStorage.removeItem(TABLE_KEY);
+    if (picked) {
+      const o: OpenOrder = JSON.parse(picked);
+      Promise.resolve().then(() => { setOrderType("dine_in"); setTable(o); setCart(o.items.map((l) => ({ ...l, qty: Number(l.qty) }))); });
+    }
     const raw = sessionStorage.getItem(EDIT_KEY);
     sessionStorage.removeItem(EDIT_KEY);
     if (raw) {

@@ -6,6 +6,8 @@ export type Lang = "en" | "mr";
 // [English, मराठी]. English is the default; Marathi is opt-in per device.
 const S = {
   navStaff: ["Staff", "कर्मचारी"],
+  navTables: ["Tables", "टेबल"], tablesLive: ["Live: changes on any phone show here within a few seconds.", "थेट: कोणत्याही फोनवरील बदल काही सेकंदात इथे दिसतात."],
+  busyTables: ["tables busy", "टेबल भरलेले"], seated: ["people seated", "लोक बसलेले"], setUpTables: ["Set up tables", "टेबल तयार करा"],
   dob: ["Date of birth", "जन्म तारीख"], gender: ["Gender", "लिंग"], genderM: ["Male", "पुरुष"], genderF: ["Female", "महिला"], genderO: ["Other", "इतर"], homeAddress: ["Address", "पत्ता"],
   cardReading: ["Reading the card…", "कार्ड वाचत आहे…"],
   cardDone: ["Filled in from the card. Please check, then press Save.", "कार्डवरून माहिती भरली. तपासा आणि जतन करा दाबा."],

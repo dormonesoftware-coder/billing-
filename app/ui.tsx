@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { ChartBarIcon, ClockCounterClockwiseIcon, ForkKnifeIcon, GearSixIcon, ReceiptIcon, UsersThreeIcon, SignOutIcon, WalletIcon, type Icon } from "@phosphor-icons/react";
+import { ChairIcon, ChartBarIcon, ClockCounterClockwiseIcon, ForkKnifeIcon, GearSixIcon, ReceiptIcon, UsersThreeIcon, SignOutIcon, WalletIcon, type Icon } from "@phosphor-icons/react";
 import { Lock, X } from "lucide-react";
 import { SHOP, cachedSections, flushExpenses, flushQueue, loadSections, loadShop, pendingBills, pendingExpenses, recovery, supabase } from "@/lib/db";
 import { billGst, chargesGst, qtyLabel, rs, type Bill, type Product, type Section } from "@/lib/bill";
@@ -52,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export const LINKS: [string, Key, Icon][] = [["/", "navBilling", ReceiptIcon], ["/expenses", "navExpenses", WalletIcon], ["/staff", "navStaff", UsersThreeIcon], ["/bills", "navHistory", ClockCounterClockwiseIcon], ["/report", "navReport", ChartBarIcon], ["/menu", "navMenu", ForkKnifeIcon], ["/settings", "navSettings", GearSixIcon]];
+export const LINKS: [string, Key, Icon][] = [["/", "navBilling", ReceiptIcon], ["/tables", "navTables", ChairIcon], ["/expenses", "navExpenses", WalletIcon], ["/staff", "navStaff", UsersThreeIcon], ["/bills", "navHistory", ClockCounterClockwiseIcon], ["/report", "navReport", ChartBarIcon], ["/menu", "navMenu", ForkKnifeIcon], ["/settings", "navSettings", GearSixIcon]];
 
 /** A page's icon in the menu: the shop's own choice, else the usual one. */
 export function NavIcon({ k, ...props }: { k: Key } & React.ComponentProps<Icon>) {
@@ -97,7 +97,9 @@ export const Rupee = () => <span className="rupee">₹</span>;
 /** Computers and tablets: slim dark side menu. Phones: top bar + bottom tabs. */
 function Nav() {
   const { lang, t } = useLang();
-  const names = usePrefs().names?.[lang], app = useShopApp();
+  const { names: allNames, tables } = usePrefs(), names = allNames?.[lang], app = useShopApp();
+  // Tables only once the shop has set some up; phones show every page but Settings at the bottom.
+  const links = LINKS.filter(([, k]) => k !== "navTables" || tables?.length), tabs = links.filter(([, k]) => k !== "navSettings");
   const word = (k: Key) => names?.[k] || t(k);
   const path = usePathname();
   const router = useRouter();
@@ -123,7 +125,7 @@ function Nav() {
         <div className="px-2 flex flex-col items-center gap-2 text-center"><Logo light className="size-13" /><ShopName className="max-w-full" /></div>
         <div className="flex flex-col items-center gap-1 mt-2">{status}</div>
         <nav className="my-5 flex flex-col gap-2">
-          {LINKS.map(([href, key]) => {
+          {links.map(([href, key]) => {
             const on = path === href;
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
@@ -149,8 +151,8 @@ function Nav() {
         <Link href="/settings" className={`size-11 shrink-0 rounded-full border grid place-items-center ${path === "/settings" ? "bg-white border-white text-brand" : "border-white/35"}`} aria-label={t("navSettings")} title={t("navSettings")}><NavIcon k="navSettings" size={24} /></Link>
       </header>
       {/* Phones: bottom tabs */}
-      <nav className="no-print md:hidden order-last shrink-0 grid grid-cols-6 bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
-        {LINKS.slice(0, 6).map(([href, key]) => {
+      <nav className="no-print md:hidden order-last shrink-0 grid bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+        {tabs.map(([href, key]) => {
           const on = path === href;
           return (
             <Link key={href} href={href} aria-current={on ? "page" : undefined}
