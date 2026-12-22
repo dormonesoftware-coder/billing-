@@ -12,6 +12,7 @@ create table open_orders (
 );
 alter table open_orders enable row level security;
 create policy staff_all on open_orders for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on open_orders to authenticated; -- this project gives new tables no rights by default
 
 -- The table on the bill, e.g. "4-B · Ramesh".
 alter table bills add column table_name text;
