@@ -353,6 +353,8 @@ const S = {
   orderNotSaved: ["The table order could not be saved. Check the internet.", "टेबलची ऑर्डर सेव्ह झाली नाही. इंटरनेट तपासा."],
   ordersNotLoaded: ["Could not load running orders. Check the internet.", "चालू ऑर्डर दिसत नाहीत. इंटरनेट तपासा."],
   addToOrder: ["Add to this order", "या ऑर्डरमध्ये जोडा"],
+  orderSaved: ["Order saved", "ऑर्डर सेव्ह झाली"], newWord: ["New", "नवीन"], nothingNew: ["No new items", "नवीन पदार्थ नाहीत"],
+  alreadyOrdered: ["Already ordered", "आधी मागवलेले"], newNow: ["New now", "आता नवीन"],
   currentBill: ["Current bill", "सध्याचे बिल"],
   saveAndPrint: ["Save and print bill", "सेव्ह करा आणि प्रिंट करा"],
   moreOptions: ["Change or customer phone", "सुट्टे पैसे किंवा ग्राहक फोन"],

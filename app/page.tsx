@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Armchair, ArrowRight, Banknote, Check, Eye, EyeOff, MessageCircle, Pencil, Printer, ReceiptText, Save, Search, ShoppingBag, Smartphone, Split, Trash2, TrendingUp, Utensils, X, type LucideIcon } from "lucide-react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
 import { cachedMenu, cachedTopSellers, keepOpenOrder, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
-import { tableLabel, type OpenOrder } from "@/lib/tables";
+import { addedSince, tableLabel, type OpenOrder } from "@/lib/tables";
 import { nameIn, useLang } from "@/lib/i18n";
 import { isLocked, useShopApp } from "@/lib/lock";
 import { usePrefs } from "@/lib/prefs";
@@ -32,6 +32,13 @@ export default function Billing() {
   const [table, setTable] = useState<OpenOrder | null>(null); // dine-in: the table (and customer) this bill is for
   const [picking, setPicking] = useState(false); // table chooser open
   const [tableErr, setTableErr] = useState(false);
+  const [before, setBefore] = useState<Line[]>([]); // what the table order already had when it was opened
+  const [saved, setSaved] = useState<{ label: string; added: string } | null>(null); // "Order saved" message
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(null), 5000);
+    return () => clearTimeout(timer);
+  }, [saved]);
   const [undo, setUndo] = useState<{ p: Product; before: Line[]; after: Line[] } | null>(null); // item just taken off with a tile's −
   useEffect(() => {
     if (!undo) return;
@@ -62,20 +69,26 @@ export default function Billing() {
     if (o === "dine_in" && tables.length && !editing) setPicking(true);
     if (o === "takeaway" && table) { if (running) { keepNow(); setCart([]); } setTable(null); }
   };
+  /** The "Order saved" message: which table, and what was newly added to it. */
+  const announce = (o: OpenOrder, items: Line[]) => {
+    const added = addedSince(before, items).map((a) => `${nameIn(lang, { name_en: a.line.name, name_mr: a.line.name_mr })} ${qtyLabel(a.line.unit, a.qty)}`);
+    setSaved({ label: `${t("table")} ${tableLabel(o.table_name, o.part, o.name)}`, added: added.length ? `${t("newWord")}: ${added.join(", ")}` : t("nothingNew") });
+  };
   function pickTable(o: OpenOrder) {
     setPicking(false); setTableErr(false);
     if (!payFirst) {
-      if (running) { keepNow(); setCart(o.items); } // the other table's order stays saved
+      if (running) { keepNow(); announce(running, cart); setCart(o.items); } // the other table's order stays saved
       else setCart([...o.items, ...cart]);        // items tapped before choosing a table join this order
     }
-    setTable(o);
+    setTable(o); setBefore(o.items);
   }
   /** Post-bill: the order stays on its table; the counter is free for the next one. */
   async function leaveTable() {
     if (!running) return;
     const e = await keepOpenOrder({ ...running, items: cart });
     if (e) return setTableErr(true);
-    setTable(null); setCart([]); setShowCart(false);
+    announce(running, cart);
+    setTable(null); setCart([]); setShowCart(false); setBefore([]);
   }
 
   useEffect(() => {
@@ -89,7 +102,7 @@ export default function Billing() {
     sessionStorage.removeItem(TABLE_KEY);
     if (picked) {
       const o: OpenOrder = JSON.parse(picked);
-      Promise.resolve().then(() => { setOrderType("dine_in"); setTable(o); setCart(o.items.map((l) => ({ ...l, qty: Number(l.qty) }))); });
+      Promise.resolve().then(() => { const items = o.items.map((l) => ({ ...l, qty: Number(l.qty) })); setOrderType("dine_in"); setTable(o); setCart(items); setBefore(items); });
     }
     const raw = sessionStorage.getItem(EDIT_KEY);
     sessionStorage.removeItem(EDIT_KEY);
@@ -234,6 +247,7 @@ export default function Billing() {
       </div>
     );
   };
+  const news = running ? addedSince(before, cart) : [];
   const qtyText = [q.plate && `${q.plate} ${t("plate")}`, q.piece && `${q.piece} ${t("piece")}`, q["250g"] && qtyLabel("250g", q["250g"])].filter(Boolean).join(" + ");
 
   return (
@@ -283,6 +297,14 @@ export default function Billing() {
         {menu.length === 0 && <p className="text-lg">{t("emptyMenu")}</p>}
       </section>
       </div>
+
+      {saved && (
+        <button role="status" onClick={() => setSaved(null)}
+          className="pop fixed left-1/2 -translate-x-1/2 top-[max(0.75rem,env(safe-area-inset-top))] z-[20] w-[min(30rem,calc(100%-1.5rem))] flex items-center gap-3 rounded-2xl bg-green-700 text-white px-4 py-3 shadow-2xl text-left">
+          <span className="size-10 shrink-0 rounded-full bg-white text-green-700 grid place-items-center"><Check className="size-6" strokeWidth={3} aria-hidden /></span>
+          <span className="min-w-0 leading-snug"><b className="block text-lg">{t("orderSaved")} · {saved.label}</b><span className="block text-sm text-white/90">{saved.added}</span></span>
+        </button>
+      )}
 
       {/* Only while the bill is exactly as the − left it, so Undo can never wipe out a later change. */}
       {undo && undo.after === cart && !showCart && (
@@ -337,14 +359,25 @@ export default function Billing() {
           {tableErr && <p role="alert" className="mt-2 text-sm text-red-700">{t("orderNotSaved")}</p>}
         </div>
         <ul className="flex-1 overflow-y-auto px-5 divide-y divide-stone-100">
+          {running && before.length > 0 && (() => {
+            const was = before.reduce((s, l) => s + l.amount, 0), more = news.reduce((s, a) => s + lineAmount(a.line.unit, a.line.rate, a.qty), 0);
+            return (
+              <li className="py-2 flex gap-2 text-sm">
+                <span className="flex-1 rounded-xl bg-stone-100 px-3 py-1.5"><span className="block text-stone-600">{t("alreadyOrdered")}</span><b className="text-base"><Rupee />{was}</b></span>
+                <span className={`flex-1 rounded-xl px-3 py-1.5 ${news.length ? "bg-green-100 text-green-900" : "bg-stone-50 text-stone-500"}`}><span className="block">{t("newNow")}</span><b className="text-base"><Rupee />{more}</b></span>
+              </li>
+            );
+          })()}
           {cart.map((l, i) => {
             const weight = l.unit === "250g", step = weight ? 50 : 1, unit = weight ? " 50 g" : "";
+            const fresh = running && before.length > 0 ? news.find((a) => a.line === l) : undefined; // added since the order was opened
             return (
               <li key={i} className="py-3 flex items-center gap-3">
                 <span className="size-16 shrink-0 rounded-2xl bg-canvas grid place-items-center"><Food id={l.product_id} className="w-[94%]" /></span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline gap-2">
                     <span className="flex-1 min-w-0 font-medium leading-normal truncate">{nameIn(lang, { name_en: l.name, name_mr: l.name_mr })}</span>
+                    {fresh && <span className="shrink-0 rounded-full bg-green-600 text-white text-xs font-bold px-2 py-0.5">{fresh.fresh ? t("newWord") : `+${weight ? qtyLabel(l.unit, fresh.qty) : fresh.qty} ${t("newWord")}`}</span>}
                     <span className="font-semibold"><Rupee />{l.amount}</span>
                   </div>
                   <div className="mt-1 flex items-center gap-1">

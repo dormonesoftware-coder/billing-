@@ -30,6 +30,17 @@ export function nextPart(orders: OpenOrder[], table: string) {
   }
 }
 
+/** What was added to a table order since it was opened: per item, how much more, and whether it is a new item. */
+export function addedSince(before: Line[], now: Line[]) {
+  const sum = (ls: Line[]) => ls.reduce((m, l) => m.set(l.product_id, (m.get(l.product_id) ?? 0) + Number(l.qty)), new Map<number, number>());
+  const was = sum(before), out: { line: Line; qty: number; fresh: boolean }[] = [];
+  for (const [id, q] of sum(now)) {
+    const old = was.get(id) ?? 0;
+    if (q > old) out.push({ line: [...now].reverse().find((l) => l.product_id === id)!, qty: q - old, fresh: !was.has(id) });
+  }
+  return out;
+}
+
 /** What the bill and screens say: "4-B · Ramesh" (no letter in pay-first mode). */
 export const tableLabel = (table: string, part?: string, name?: string | null) =>
   `${table}${part ? `-${part}` : ""}${name ? ` · ${name.trim().slice(0, 14)}` : ""}`;
@@ -67,6 +78,9 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("tables.ts")) {
   eq(seating({ ...T, seats: 0 }, []).seats.length, 4);
   eq(seating({ ...T, seats: 0 }, [g("A", 20)]), { seats: Array(12).fill(0), extra: 8 });
   eq(partyColour("I"), 0);
+  const L = (product_id: number, qty: number) => ({ product_id, name: String(product_id), unit: "plate" as const, qty, rate: 10, amount: 10 * qty });
+  eq(addedSince([L(1, 2)], [L(1, 3), L(2, 1)]).map((a) => [a.line.product_id, a.qty, a.fresh]), [[1, 1, false], [2, 1, true]]);
+  eq(addedSince([L(1, 2), L(2, 1)], [L(1, 1)]), []);
   eq(chairSpots(3, "rect").map((p) => [Math.round(p.x), p.y]), [[33, 0], [67, 0], [50, 100]]);
   console.log("ok");
 }
