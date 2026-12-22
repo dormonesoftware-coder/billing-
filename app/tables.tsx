@@ -4,7 +4,7 @@ import { Plus, Trash2, UserPlus } from "lucide-react";
 import { loadOpenOrders } from "@/lib/db";
 import { useLang } from "@/lib/i18n";
 import { savePrefs, usePrefs } from "@/lib/prefs";
-import { chairSpots, nextPart, tableLabel, type OpenOrder, type Shape, type Table } from "@/lib/tables";
+import { chairSpots, nextPart, partyColour, placesLeft, seating, tableLabel, type OpenOrder, type Shape, type Table } from "@/lib/tables";
 import { Alert } from "./login";
 import { Switch } from "./lock";
 import { Modal, Rupee } from "./ui";
@@ -12,16 +12,31 @@ import { Modal, Rupee } from "./ui";
 const SHAPES: Shape[] = ["square", "rect", "circle"];
 const shapeKey = { square: "shapeSquare", rect: "shapeRect", circle: "shapeCircle" } as const;
 
-/** A table seen from above, with its chairs around it. busy = someone is sitting there (orange), else free (green). */
-export function TableShape({ table, busy, small, children }: { table: Table; busy?: boolean; small?: boolean; children?: React.ReactNode }) {
-  const tone = busy ? "bg-amber-100 border-amber-500 text-amber-950" : "bg-green-50 border-green-600 text-green-950";
-  const chair = busy ? "bg-amber-500" : "bg-green-600";
+/** A table seen from above, people around it in their party's shirt colour. Rectangle = the steel-bench table. */
+export function TableArt({ table, orders = [], children }: { table: Table; orders?: OpenOrder[]; children?: React.ReactNode }) {
+  const { seats, extra } = seating(table, orders);
+  const rect = table.shape === "rect";
+  const spots = chairSpots(seats.length, table.shape);
+  const row = Math.ceil(seats.length / 2);
+  const size = rect ? Math.min(26, 92 / Math.max(1, row)) : Math.min(30, 300 / Math.max(4, seats.length));
   return (
-    <span className={`relative block mx-auto ${table.shape === "rect" ? "w-full aspect-[3/2]" : "w-[78%] aspect-square"} ${small ? "max-w-16" : ""}`}>
-      {chairSpots(table.seats, table.shape).map((p, i) => (
-        <span key={i} className={`absolute size-[11%] min-w-1.5 min-h-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${chair}`} style={{ left: `${p.x}%`, top: `${p.y}%` }} />
-      ))}
-      <span className={`absolute inset-[11%] border-2 grid place-items-center text-center leading-tight ${tone} ${table.shape === "circle" ? "rounded-full" : "rounded-xl"}`}>{children}</span>
+    <span className={`relative block w-full ${rect ? "aspect-[929/760]" : "aspect-square"}`}>
+      {rect
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src="/tables/rect.webp" alt="" className="absolute inset-0 size-full" draggable={false} />
+        : <span className={`absolute inset-[22%] border-2 border-stone-700/60 shadow-md ${table.shape === "circle" ? "rounded-full" : "rounded-xl"}`} style={{ background: "url(/tables/top.webp) center / cover" }} />}
+      {seats.map((c, i) => {
+        const p = spots[i];
+        const x = rect ? 8 + p.x * 0.84 : 50 + (p.x - 50) * 0.8, y = rect ? (p.y ? 87 : 13) : 50 + (p.y - 50) * 0.8;
+        const turn = rect ? (p.y ? 180 : 0) : (Math.atan2(50 - y, 50 - x) * 180) / Math.PI - 90; // facing the table
+        const at = { left: `${x}%`, top: `${y}%`, width: `${size}%`, transform: `translate(-50%, -50%) rotate(${turn}deg)` };
+        return c < 0
+          ? (!rect && <span key={i} className="absolute aspect-square rounded-full border border-stone-400 bg-gradient-to-br from-stone-100 to-stone-300 shadow-sm" style={{ ...at, width: `${size * 0.7}%` }} />)
+          // eslint-disable-next-line @next/next/no-img-element
+          : <img key={i} src={`/tables/p${c}.webp`} alt="" draggable={false} className="absolute aspect-[150/128] drop-shadow" style={at} />;
+      })}
+      {extra > 0 && <span className="absolute right-0 top-0 rounded-full bg-stone-800 text-white text-xs font-bold px-1.5">+{extra}</span>}
+      <span className="absolute inset-0 grid place-items-center text-center leading-tight pointer-events-none">{children}</span>
     </span>
   );
 }
@@ -33,8 +48,9 @@ export function TablePicker({ onPick, onClose }: { onPick: (o: OpenOrder) => voi
   const [orders, setOrders] = useState<OpenOrder[]>([]);
   const [err, setErr] = useState("");
   const [at, setAt] = useState<string | null>(null);      // table tapped that already has customers
-  const [naming, setNaming] = useState<string | null>(null); // table whose new customer's name is asked
+  const [sitting, setSitting] = useState<string | null>(null); // table a new party is sitting down at
   const [name, setName] = useState("");
+  const [guests, setGuests] = useState(1);
   useEffect(() => {
     if (payFirst) return;
     const load = () => loadOpenOrders().then(({ orders, error }) => { setOrders(orders); setErr(error ? t("ordersNotLoaded") : ""); });
@@ -45,50 +61,75 @@ export function TablePicker({ onPick, onClose }: { onPick: (o: OpenOrder) => voi
 
   // Tables from Settings, plus any table still running an order after it was renamed or removed.
   const all: Table[] = [...tables, ...[...new Set(orders.map((o) => o.table_name))].filter((n) => !tables.some((x) => x.name === n)).map((name) => ({ name, seats: 0, shape: "square" as Shape }))];
-  const start = (table: string, who = "") => onPick({ id: crypto.randomUUID(), table_name: table, part: payFirst ? "" : nextPart(orders, table), name: who.trim() || null, items: [] });
-  const fresh = (table: string) => (askName ? (setNaming(table), setName("")) : start(table));
+  const find = (name: string) => all.find((x) => x.name === name)!;
+  const start = (table: string, who = "", n = 1) => onPick({ id: crypto.randomUUID(), table_name: table, part: payFirst ? "" : nextPart(orders, table), name: who.trim() || null, guests: n, items: [] });
+  // Pay-first keeps no running orders, so only the name (if asked) is needed there.
+  const fresh = (table: string) => (payFirst && !askName ? start(table) : (setSitting(table), setName(""), setGuests(1)));
   const total = (o: OpenOrder) => o.items.reduce((s, l) => s + l.amount, 0);
+  const free = (table: string) => placesLeft(find(table), orders);
 
-  if (naming !== null) return (
-    <Modal title={`${t("table")} ${naming} · ${t("newCustomer")}`} onClose={onClose}>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); start(naming, name); }}>
-        <input className="inp text-lg" autoFocus maxLength={30} aria-label={t("customerName")} placeholder={t("customerName")} value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn btn-primary w-full h-14 text-lg">{t("startOrder")}</button>
-      </form>
-    </Modal>
-  );
+  if (sitting !== null) {
+    const left = payFirst ? Infinity : free(sitting), part = payFirst ? "" : nextPart(orders, sitting);
+    return (
+      <Modal title={`${t("table")} ${sitting}${part && `-${part}`} · ${t("newCustomer")}`} onClose={onClose}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); start(sitting, name, guests); }}>
+          {!payFirst && (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/tables/p${partyColour(part)}.webp`} alt="" className="w-14" />
+              <span className="flex-1 leading-tight"><b className="block text-lg">{t("howMany")}</b><span className="text-sm text-stone-600">{left === Infinity ? t("noLimit") : `${t("placesLeftN")}: ${left}`}</span></span>
+              <span className="flex items-center rounded-full bg-stone-100">
+                <button type="button" className="size-12 rounded-full text-2xl font-bold disabled:opacity-30" aria-label={t("less")} disabled={guests <= 1} onClick={() => setGuests(guests - 1)}>−</button>
+                <span className="min-w-8 text-center text-2xl font-bold tabular-nums" aria-live="polite">{guests}</span>
+                <button type="button" className="size-12 rounded-full bg-brand text-white text-2xl font-bold disabled:opacity-30" aria-label={t("more")} disabled={guests >= left} onClick={() => setGuests(guests + 1)}>+</button>
+              </span>
+            </div>
+          )}
+          {askName && <input className="inp text-lg" autoFocus maxLength={30} aria-label={t("customerName")} placeholder={t("customerName")} value={name} onChange={(e) => setName(e.target.value)} />}
+          <button className="btn btn-primary w-full h-14 text-lg">{t("startOrder")}</button>
+        </form>
+      </Modal>
+    );
+  }
   if (at !== null) {
-    const here = orders.filter((o) => o.table_name === at);
+    const here = orders.filter((o) => o.table_name === at), full = free(at) <= 0;
     return (
       <Modal title={`${t("table")} ${at}`} onClose={onClose}>
         <ul className="space-y-2">
           {here.map((o) => (
             <li key={o.id}>
-              <button className="w-full min-h-16 rounded-2xl border-2 border-amber-500 bg-amber-50 px-4 py-2 flex items-center gap-3 text-left active:scale-[0.98] transition" onClick={() => onPick(o)}>
-                <span className="flex-1 min-w-0"><b className="block text-lg truncate">{tableLabel(at, o.part, o.name)}</b><span className="text-sm text-stone-600">{o.items.length} {t("itemsN")} · {t("addToOrder")}</span></span>
+              <button className="w-full min-h-16 rounded-2xl border-2 border-amber-500 bg-amber-50 px-3 py-2 flex items-center gap-3 text-left active:scale-[0.98] transition" onClick={() => onPick(o)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/tables/p${partyColour(o.part)}.webp`} alt="" className="w-12 shrink-0" />
+                <span className="flex-1 min-w-0"><b className="block text-lg truncate">{tableLabel(at, o.part, o.name)}</b><span className="text-sm text-stone-600">{o.guests ?? 1} {t("people")} · {o.items.length} {t("itemsN")} · {t("addToOrder")}</span></span>
                 <b className="text-xl"><Rupee />{total(o)}</b>
               </button>
             </li>
           ))}
         </ul>
-        <button className="btn w-full h-14 text-lg flex items-center justify-center gap-2" onClick={() => fresh(at)}><UserPlus className="size-5" aria-hidden />{t("newCustomer")} ({at}-{nextPart(orders, at)})</button>
+        {full
+          ? <p className="alert bg-red-50 border-red-200 text-red-700">{t("tableFull")}</p>
+          : <button className="btn w-full h-14 text-lg flex items-center justify-center gap-2" onClick={() => fresh(at)}><UserPlus className="size-5" aria-hidden />{t("newCustomer")} ({at}-{nextPart(orders, at)})</button>}
       </Modal>
     );
   }
   return (
-    <Modal title={t("pickTable")} onClose={onClose}>
+    <Modal title={t("pickTable")} onClose={onClose} wide>
       {err && <Alert kind="error">{err}</Alert>}
       {!all.length && <p className="text-lg">{t("noTables")}</p>}
-      <div className="grid grid-cols-3 gap-x-2 gap-y-3">
+      <div className="grid grid-cols-2 min-[420px]:grid-cols-3 gap-2">
         {all.map((x) => {
-          const here = orders.filter((o) => o.table_name === x.name);
+          const here = orders.filter((o) => o.table_name === x.name), full = placesLeft(x, orders) <= 0;
+          const pill = here.length ? (full ? "bg-red-600 text-white" : "bg-amber-500 text-white") : "bg-green-600 text-white";
           return (
-            <button key={x.name} className="rounded-2xl p-1 active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand"
+            <button key={x.name} className={`rounded-2xl p-1.5 border-2 active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand ${here.length ? "border-amber-400 bg-amber-50" : "border-transparent"}`}
               onClick={() => (here.length ? setAt(x.name) : fresh(x.name))}>
-              <TableShape table={x} busy={here.length > 0}>
-                <span><b className="block text-xl">{x.name}</b>
-                  <span className="block text-xs font-semibold">{here.length ? <><Rupee />{here.reduce((s, o) => s + total(o), 0)}{here.length > 1 && ` · ${here.map((o) => o.part).join(" ")}`}</> : !payFirst && t("free")}</span></span>
-              </TableShape>
+              <TableArt table={x} orders={orders}>
+                <span className="rounded-xl bg-white/85 px-1.5 py-0.5 shadow">
+                  <b className="block text-lg">{x.name}</b>
+                  {!payFirst && <span className={`block rounded-full px-1.5 text-[0.6875rem] font-bold whitespace-nowrap ${pill}`}>{here.length ? <>{full ? `${t("full")} · ` : ""}<Rupee />{here.reduce((s, o) => s + total(o), 0)}</> : t("free")}</span>}
+                </span>
+              </TableArt>
             </button>
           );
         })}
@@ -114,7 +155,7 @@ export function TablesCard() {
     else if (done) { setDraft(null); setNote({ kind: "ok", text: done }); }
   }
   function saveTables() {
-    const clean = list.map((x, i) => ({ ...x, name: x.name.trim() || String(i + 1), seats: Math.max(0, Math.floor(Number(x.seats) || 0)) }));
+    const clean = list.map((x, i) => ({ ...x, name: x.name.trim() || String(i + 1), seats: Math.max(0, Math.floor(Number(x.seats) || 0)) })); // 0 = no limit
     if (new Set(clean.map((x) => x.name)).size < clean.length) return setNote({ kind: "error", text: t("sameName") });
     save({ tables: clean }, t("tablesSaved"));
   }
@@ -144,12 +185,16 @@ export function TablesCard() {
       <ul className="space-y-3">
         {list.map((x, i) => (
           <li key={i} className="rounded-2xl border border-stone-200 p-3 flex gap-3 items-start">
-            <span className="w-16 shrink-0 pt-1"><TableShape table={x} small><b className="text-sm">{x.name}</b></TableShape></span>
+            <span className="w-20 shrink-0 pt-1"><TableArt table={x}><b className="rounded bg-white/90 px-1 text-sm">{x.name}</b></TableArt></span>
             <div className="flex-1 min-w-0 space-y-2">
               <div className="flex gap-2">
                 <input className="inp flex-1 min-w-0" maxLength={12} aria-label={t("tableName")} placeholder={t("tableName")} value={x.name} onChange={(e) => change(i, { name: e.target.value })} />
-                <label className="flex items-center gap-1.5 shrink-0"><span className="text-sm text-stone-600">{t("seats")}</span>
-                  <input className="inp w-20 px-2 text-center" type="number" inputMode="numeric" min={0} value={x.seats} onChange={(e) => change(i, { seats: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
+                <label className="flex items-center gap-2"><span className="font-medium">{t("seats")}</span>
+                  <input className="inp w-20 px-2 text-center disabled:bg-stone-100" type="number" inputMode="numeric" min={1} disabled={!x.seats} value={x.seats || ""} placeholder="∞"
+                    onChange={(e) => change(i, { seats: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} /></label>
+                <label className="flex items-center gap-2 min-h-11 cursor-pointer"><input type="checkbox" className="size-5 accent-brand" checked={!x.seats} onChange={(e) => change(i, { seats: e.target.checked ? 0 : 4 })} />{t("noLimit")}</label>
               </div>
               <div className="flex gap-2 items-center">
                 <div className="seg flex-1" role="group" aria-label={t("shape")}>

@@ -72,14 +72,14 @@ export async function flushQueue(): Promise<Record<string, number>> {
 // ---- Dine-in orders still running at tables. Shared by every phone, so they need the internet. ----
 /** Running table orders, oldest first. `error` = could not reach the server. */
 export async function loadOpenOrders(): Promise<{ orders: OpenOrder[]; error?: string }> {
-  const { data, error } = await supabase.from("open_orders").select("id, table_name, part, name, items, created_at").order("created_at");
+  const { data, error } = await supabase.from("open_orders").select("id, table_name, part, name, guests, items, created_at").order("created_at");
   return { orders: (data ?? []) as OpenOrder[], error: error?.message };
 }
 /** Saves a table order (or removes it when it has no items). Returns an error message, or nothing. */
 // ponytail: last save wins if two phones change the same order at the same moment; fine for one counter + a waiter.
 export async function keepOpenOrder(o: OpenOrder): Promise<string | undefined> {
   const { error } = o.items.length
-    ? await supabase.from("open_orders").upsert({ id: o.id, table_name: o.table_name, part: o.part, name: o.name || null, items: o.items, updated_at: new Date().toISOString() })
+    ? await supabase.from("open_orders").upsert({ id: o.id, table_name: o.table_name, part: o.part, name: o.name || null, guests: Math.max(1, o.guests ?? 1), items: o.items, updated_at: new Date().toISOString() })
     : await supabase.from("open_orders").delete().eq("id", o.id);
   return error?.message;
 }

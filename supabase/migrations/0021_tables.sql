@@ -5,6 +5,7 @@ create table open_orders (
   table_name text not null,          -- as named in Settings, e.g. "4"
   part text not null default 'A',    -- A, B, C… : different customers at one table
   name text,                         -- main customer's name, when the shop asks for it
+  guests int not null default 1,     -- how many people in this party
   items jsonb not null default '[]',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
