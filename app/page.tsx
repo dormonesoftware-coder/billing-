@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Banknote, Check, Eye, EyeOff, MessageCircle, Pencil, Printer, ReceiptText, Search, ShoppingBag, Smartphone, Split, Trash2, TrendingUp, Utensils, X, type LucideIcon } from "lucide-react";
+import { Armchair, ArrowRight, Banknote, Check, Eye, EyeOff, MessageCircle, Pencil, Printer, ReceiptText, Save, Search, ShoppingBag, Smartphone, Split, Trash2, TrendingUp, Utensils, X, type LucideIcon } from "lucide-react";
 import { billMoney, chargesGst, gramsForRupees, lineAmount, makeLine, matches, qtyByUnit, qtyLabel, rs, type Bill, type Line, type OrderType, type Product } from "@/lib/bill";
-import { cachedMenu, cachedTopSellers, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
+import { cachedMenu, cachedTopSellers, keepOpenOrder, loadMenu, loadRange, loadTopSellers, localDay, saveBill, SHOP } from "@/lib/db";
+import { tableLabel, type OpenOrder } from "@/lib/tables";
 import { nameIn, useLang } from "@/lib/i18n";
 import { isLocked, useShopApp } from "@/lib/lock";
 import { usePrefs } from "@/lib/prefs";
 import { EDIT_KEY, Food, Modal, Receipt, Rupee, UpiQr, useSections, whatsappLink } from "./ui";
 import { PdfButton } from "./invoice";
 import { usePrint } from "./printer";
+import { TablePicker } from "./tables";
 
 
 export default function Billing() {
@@ -27,6 +29,9 @@ export default function Billing() {
   const [active, setActive] = useState(""); // section under the sticky bar
   const [method, setMethod] = useState<"cash" | "upi" | "split">("cash");
   const [saving, setSaving] = useState(false);
+  const [table, setTable] = useState<OpenOrder | null>(null); // dine-in: the table (and customer) this bill is for
+  const [picking, setPicking] = useState(false); // table chooser open
+  const [tableErr, setTableErr] = useState(false);
   const [undo, setUndo] = useState<{ p: Product; before: Line[]; after: Line[] } | null>(null); // item just taken off with a tile's −
   useEffect(() => {
     if (!undo) return;
@@ -37,14 +42,41 @@ export default function Billing() {
   const bar = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const today = useToday();
-  const { hideTop } = usePrefs(), app = useShopApp();
+  const { hideTop, tables = [], payFirst } = usePrefs(), app = useShopApp();
+  const running = table && !payFirst ? table : null; // a table order kept open until it is paid: saved as it changes
+  useEffect(() => {
+    if (!running) return;
+    const timer = setTimeout(() => keepOpenOrder({ ...running, items: cart }).then((e) => setTableErr(!!e)), 400);
+    return () => clearTimeout(timer);
+  }, [cart, running]);
+  /** Saves the table order now (leaving it, or switching to another one). */
+  const keepNow = () => { if (running) keepOpenOrder({ ...running, items: cart }).then((e) => setTableErr(!!e)); };
   const secret = isLocked(app, "navReport") || isLocked(app, "navHistory"); // sales are private, so not here either
   useEffect(() => { // "/" jumps to the search box on a computer keyboard
     const key = (e: KeyboardEvent) => { if (e.key === "/" && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); search.current?.focus(); } };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  const pickOrder = (o: OrderType) => { setOrderType(o); localStorage.setItem("order-type", o); }; // the counter's usual choice stays
+  const pickOrder = (o: OrderType) => {
+    setOrderType(o); localStorage.setItem("order-type", o); // the counter's usual choice stays
+    if (o === "dine_in" && tables.length && !editing) setPicking(true);
+    if (o === "takeaway" && table) { if (running) { keepNow(); setCart([]); } setTable(null); }
+  };
+  function pickTable(o: OpenOrder) {
+    setPicking(false); setTableErr(false);
+    if (!payFirst) {
+      if (running) { keepNow(); setCart(o.items); } // the other table's order stays saved
+      else setCart([...o.items, ...cart]);        // items tapped before choosing a table join this order
+    }
+    setTable(o);
+  }
+  /** Post-bill: the order stays on its table; the counter is free for the next one. */
+  async function leaveTable() {
+    if (!running) return;
+    const e = await keepOpenOrder({ ...running, items: cart });
+    if (e) return setTableErr(true);
+    setTable(null); setCart([]); setShowCart(false);
+  }
 
   useEffect(() => {
     Promise.resolve(cachedMenu()).then((m) => m.length && setMenu(m));
@@ -62,7 +94,10 @@ export default function Billing() {
       Promise.resolve().then(() => { setEditing(b); setCart(items); if (b.order_type) setOrderType(b.order_type); });
     }
   }, []);
-  const stopEditing = () => { setEditing(null); setCart([]); setShowCart(false); };
+  const stopEditing = () => {
+    if (running) keepOpenOrder({ ...running, items: [] }); // Clear on a table order cancels it: the table is free again
+    setEditing(null); setCart([]); setShowCart(false); setTable(null);
+  };
 
   const [query, setQuery] = useState("");
   const found = menu.filter((p) => matches(query, p));
@@ -116,7 +151,10 @@ export default function Billing() {
   }
 
   async function finish(cash: number, upi: number, phone: string) {
-    const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, gst: money.tax, cash, upi, customer_phone: phone, order_type: orderType, items: cart, ...(editing && { replaces: editing.id }) };
+    const at = orderType === "dine_in" ? table : null;
+    setTable(null); // stops the order being saved again; the server closes it with this bill
+    const bill: Bill = { id: crypto.randomUUID(), created_at: new Date().toISOString(), total, gst: money.tax, cash, upi, customer_phone: phone, order_type: orderType, items: cart,
+      ...(editing && { replaces: editing.id }), ...(at && { table_name: tableLabel(at.table_name, at.part, at.name) }), ...(at && running && { open_order: at.id }) };
     bill.bill_no = await saveBill(bill);
     setPaying(false); setMethod("cash");
     setDone(bill);
@@ -208,7 +246,7 @@ export default function Billing() {
           <div className="text-sm text-stone-500">{new Date().toLocaleDateString(lang === "mr" ? "mr-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" })}</div>
         </div>
       </header>
-      <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] [--bar:7rem] md:[--bar:5rem] overflow-y-auto overflow-x-hidden px-3 md:px-6 ${cart.length ? "pb-24" : "pb-6"} lg:pb-6`}>
+      <section ref={scroller} onScroll={spy} className={`relative flex-1 [container-type:size] [--bar:7rem] md:[--bar:5rem] overflow-y-auto overflow-x-hidden px-3 md:px-6 ${cart.length || orderType === "dine_in" ? "pb-24" : "pb-6"} lg:pb-6`}>
         {!query && !secret && <div className="pt-3 md:pt-5"><TodayStrip {...today} /></div>}
         <div ref={bar} className="sticky top-0 z-[2] bg-canvas py-3">
           {/* Sections as picture cards. Four fit a phone side by side; more scroll. */}
@@ -249,11 +287,17 @@ export default function Billing() {
       )}
 
       {/* Phones and small tablets: bar with the running total; tapping it opens the bill. */}
-      {cart.length > 0 && !showCart && (
+      {!cart.length && !table && orderType === "dine_in" && tables.length > 0 && !editing && !showCart && (
+        <button onClick={() => setPicking(true)}
+          className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center justify-center gap-2.5 rounded-2xl bg-action text-on-action px-5 py-4 shadow-xl text-lg font-semibold active:scale-[0.98] transition">
+          <Armchair className="size-5" aria-hidden />{t("pickTable")}
+        </button>
+      )}
+      {(cart.length > 0 || table) && !showCart && (
         <button onClick={() => setShowCart(true)}
           className="rise lg:hidden fixed inset-x-3 md:left-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[5] flex items-center gap-3 rounded-2xl bg-action text-on-action px-5 py-3.5 shadow-xl active:scale-[0.98] transition">
           <span className="text-2xl font-semibold"><Rupee />{total}</span>
-          <span className="opacity-85">{count} {t("itemsN")}</span>
+          <span className="opacity-85 truncate">{table ? `${t("table")} ${tableLabel(table.table_name, table.part)}` : `${count} ${t("itemsN")}`}</span>
           <span className="ml-auto flex items-center gap-1.5 text-lg font-semibold">{t("viewBill")}<ArrowRight className="size-5" aria-hidden /></span>
         </button>
       )}
@@ -277,6 +321,14 @@ export default function Billing() {
               <button key={o} aria-pressed={orderType === o} onClick={() => pickOrder(o)}>{o === "dine_in" ? <Utensils className="size-4" aria-hidden /> : <ShoppingBag className="size-4" aria-hidden />}{t(o)}</button>
             ))}
           </div>
+          {orderType === "dine_in" && tables.length > 0 && !editing && (
+            <button className={`mt-2 w-full min-h-12 rounded-xl border-2 px-3 flex items-center gap-2 text-left active:scale-[0.98] transition ${table ? "border-amber-500 bg-amber-50" : "border-dashed border-stone-300 text-stone-600"}`} onClick={() => setPicking(true)}>
+              <Armchair className="size-5 shrink-0" aria-hidden />
+              {table ? <b className="flex-1 min-w-0 truncate text-lg">{t("table")} {tableLabel(table.table_name, table.part, table.name)}</b> : <span className="flex-1 font-semibold">{t("pickTable")}</span>}
+              {table && <span className="text-sm font-semibold text-brand underline underline-offset-2">{t("changeTable")}</span>}
+            </button>
+          )}
+          {tableErr && <p role="alert" className="mt-2 text-sm text-red-700">{t("orderNotSaved")}</p>}
         </div>
         <ul className="flex-1 overflow-y-auto px-5 divide-y divide-stone-100">
           {cart.map((l, i) => {
@@ -332,6 +384,7 @@ export default function Billing() {
               </button>
             ))}
           </div>
+          {running && <button className="btn w-full h-14 text-lg flex items-center justify-center gap-2.5 border-2 border-brand text-brand" disabled={!cart.length} onClick={leaveTable}><Save className="size-5" aria-hidden />{t("keepOpen")}</button>}
           <button className="btn btn-primary w-full h-15 text-lg flex items-center justify-center gap-2.5" disabled={!cart.length || saving} onClick={saveAndPrint}><Printer className="size-5" aria-hidden />{t("saveAndPrint")}</button>
           <button className="block w-full text-center text-sm text-stone-500 underline disabled:opacity-40" disabled={!cart.length} onClick={() => setPaying("cash")}>{t("moreOptions")}</button>
         </div>
@@ -350,6 +403,7 @@ export default function Billing() {
       {adjusting && (
         <QtySheet p={adjusting} qty={inCart.get(adjusting.id) ?? 0} rate={cart.find((l) => l.product_id === adjusting.id)?.rate ?? adjusting.price} onSet={(q) => setItemQty(adjusting, q)} onClose={() => setAdjusting(null)} />
       )}
+      {picking && <TablePicker onPick={pickTable} onClose={() => setPicking(false)} />}
       {paying && <PaySheet total={total} initial={paying} onClose={() => setPaying(false)} onPaid={finish} />}
     </div>
   );
@@ -627,7 +681,7 @@ function Done({ bill, onNew }: { bill: Bill; onNew: () => void }) {
       <div className="rise">
         <p className="label">{t("bill")} #{bill.bill_no ?? `(${t("syncPending")})`}</p>
         <p className="text-6xl font-semibold"><Rupee />{bill.total}</p>
-        <p className="text-stone-500 mt-1">{bill.items.length} {t("itemsN")} · {bill.upi ? (bill.cash ? `${t("cash")} + UPI` : "UPI") : t("cash")}{bill.order_type && ` · ${t(bill.order_type)}`}</p>
+        <p className="text-stone-500 mt-1">{bill.items.length} {t("itemsN")} · {bill.upi ? (bill.cash ? `${t("cash")} + UPI` : "UPI") : t("cash")}{bill.table_name ? ` · ${t("table")} ${bill.table_name}` : bill.order_type && ` · ${t(bill.order_type)}`}</p>
       </div>
       {!bill.bill_no && <p className="alert bg-yellow-50 border-yellow-300 text-yellow-800">{t("savedOffline")}</p>}
       {note}

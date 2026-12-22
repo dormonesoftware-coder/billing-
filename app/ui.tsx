@@ -235,6 +235,7 @@ export function Receipt({ bill, ref }: { bill: Bill; ref?: React.Ref<HTMLDivElem
         <b>{t("bill")} #{bill.bill_no ?? bill.id.slice(0, 6)}{bill.order_type && ` · ${t(bill.order_type)}`}</b>
         <span>{d.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "2-digit" })} {d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span>
       </div>
+      {bill.table_name && <div style={{ fontWeight: 700, fontSize: 15 }}>{t("table")} {bill.table_name}</div>}
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <tbody>
           {bill.items.map((l, i) => (

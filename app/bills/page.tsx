@@ -95,6 +95,7 @@ export default function Bills() {
               <span className="flex flex-wrap items-center gap-1 text-sm text-stone-500">
                 {new Date(b.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                 {b.order_type && <span className="rounded-full bg-stone-100 px-2">{t(b.order_type)}</span>}
+                {b.table_name && <span className="rounded-full bg-amber-100 px-2">{t("table")} {b.table_name}</span>}
                 {b.status === "pending" && <span className="rounded-full bg-yellow-200 text-yellow-900 px-2">{t("syncPending")}</span>}
                 {b.status === "void" && <span className="rounded-full bg-red-100 text-red-700 px-2">{t("cancelled")}: {b.void_reason}</span>}
               </span>

@@ -17,6 +17,8 @@ export type Bill = {
   gst?: number;   // GST added on top, ₹ with paise (0 = none charged)
   gstRows?: GstRow[]; // server report summary: GST by rate
   order_type?: OrderType | null;
+  table_name?: string | null; // dine-in table, e.g. "4-B · Ramesh"
+  open_order?: string;        // the table's running order this bill pays: the server closes it
 };
 
 /** qty = plates/pieces, or grams for 250g items. Rounded to whole rupee. */

@@ -2,10 +2,12 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "./db";
 import type { Key, Lang } from "./i18n";
+import type { Table } from "./tables";
 import { applyTheme } from "./theme";
 
 /** The owner's own choices. Kept with their login (Supabase user_metadata), so every device signed in to it follows; cached here for a quick, offline start. */
-export type Prefs = { names?: Partial<Record<Lang, Partial<Record<Key, string>>>>; hideTop?: boolean; theme?: string; printer?: string /* its Wi-Fi address */; helper?: string /* shop computer running the print helper */ };
+export type Prefs = { names?: Partial<Record<Lang, Partial<Record<Key, string>>>>; hideTop?: boolean; theme?: string; printer?: string /* its Wi-Fi address */; helper?: string /* shop computer running the print helper */;
+  tables?: Table[]; payFirst?: boolean /* dine-in billed and printed at once, not at the end */; askName?: boolean /* ask the customer's name for a table order */ };
 const KEY = "prefs", NONE: Prefs = {};
 let now: Prefs | null = null;
 const listeners = new Set<() => void>();

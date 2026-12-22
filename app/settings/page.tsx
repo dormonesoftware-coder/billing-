@@ -11,6 +11,7 @@ import { savePrefs, usePrefs } from "@/lib/prefs";
 import { THEMES, applyTheme, shades } from "@/lib/theme";
 import { Alert, Field, PasswordInput, resetLink } from "../login";
 import { PrinterCard } from "../printer";
+import { TablesCard } from "../tables";
 import { ICONS } from "../icons";
 import { AskPass, LocksCard, Switch } from "../lock";
 import { LINKS, Logo, NavIcon } from "../ui";
@@ -33,6 +34,7 @@ export default function Settings() {
       <TopSwitch />
       <PasswordCard />
       <PrinterCard />
+      <TablesCard />
       <GstSwitch key={shopRev} onNeedGstin={() => setWantGst(true)} />
       <ShopForm wantGst={wantGst} onSaved={() => { setWantGst(false); setShopRev((n) => n + 1); }} />
       {install && (
