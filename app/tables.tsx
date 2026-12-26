@@ -174,11 +174,11 @@ export function TablePicker({ onPick, onClose, page }: { onPick: (o: OpenOrder) 
             </button>
             {here.length > 0 && (
               <div className="mt-1.5 space-y-1.5">
-                {here.length > 1 && here.map((o) => (
-                  <button key={o.id} disabled={!!opening} onClick={() => open(o)} className="w-full min-h-11 rounded-xl bg-white border border-amber-400 px-2 flex items-center gap-1.5 text-left active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand">
+                {here.map((o) => (
+                  <button key={o.id} disabled={!!opening} onClick={() => open(o)} className="w-full min-h-11 rounded-xl bg-white border border-amber-400 px-2 py-1 flex items-center gap-1.5 text-left active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={`/tables/p${partyColour(o.part)}.webp`} alt="" className="w-7 shrink-0" />
-                    <span className="flex-1 min-w-0 truncate font-semibold">{o.part}{o.name ? ` · ${o.name}` : ""}</span>
+                    <span className="flex-1 min-w-0 leading-tight font-semibold">{o.part}{o.name && <span className="block text-sm break-words">{o.name}</span>}</span>
                     <b><Rupee />{total(o)}</b>
                   </button>
                 ))}
