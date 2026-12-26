@@ -86,7 +86,7 @@ export async function keepOpenOrder(o: OpenOrder): Promise<string | undefined> {
 
 /** Menu from Supabase, falling back to the last copy so billing works offline. */
 export async function loadMenu(includeHidden = false): Promise<Product[]> {
-  let q = supabase.from("products").select("*").order("sort");
+  let q = supabase.from("products").select("*").order("sort").order("id");
   if (!includeHidden) q = q.eq("active", true);
   const { data, error } = await q;
   if (!error && data) {
