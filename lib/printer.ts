@@ -38,6 +38,16 @@ async function sendWifi(ip: string, helper: string, bytes: Uint8Array<ArrayBuffe
   throw new Error("helper");
 }
 
+/** Android only: the RawBT app prints to a Wi-Fi printer with no computer (a web page cannot reach port 9100 itself).
+ *  Chosen on each device. Chrome opens the Play Store when the app is missing. */
+export const viaApp = () => typeof localStorage !== "undefined" && localStorage.getItem("printApp") === "1";
+export const setViaApp = (on: boolean) => { if (on) localStorage.setItem("printApp", "1"); else localStorage.removeItem("printApp"); };
+export function appLink(bytes: Uint8Array) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return `intent:base64,${btoa(s)}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+}
+
 /** Asks which printer to use (needs a tap). The browser remembers it; any older choice is dropped.
  *  "none" = the list was closed without choosing. "nolist" = this window cannot show the list (it refuses at once, faster than any person). */
 export async function choosePrinter(): Promise<"ok" | "none" | "nolist"> {
@@ -107,11 +117,13 @@ async function picture(receipt: HTMLElement) {
 let queue: Promise<unknown> = Promise.resolve(); // one bill at a time
 /** True (or the helper's address) = printed on the Wi-Fi printer, or sent to the Bluetooth one. False = no printer set, so the normal print screen opened. Throws when it did not print. */
 export async function printReceipt(receipt: HTMLElement, wifi?: string, helper = ""): Promise<string | boolean> {
+  const app = !wifi && viaApp();
   const ip = canWifi() && wifiAddress(wifi ?? "");
   const port = ip ? undefined : await savedPrinter();
-  if (!ip && !port) { window.print(); return false; }
+  if (!app && !ip && !port) { window.print(); return false; }
   const job = queue.then(async () => {
     const p = await picture(receipt), bytes = escpos(p.data, p.width, p.height);
+    if (app) { location.href = appLink(bytes); return true; } // ponytail: RawBT reports its own errors on screen, the page hears nothing
     return ip ? await sendWifi(ip, helper, bytes) || true : (await send(port!, bytes), true);
   });
   queue = job.catch(() => {});
@@ -129,6 +141,7 @@ export function selfCheck() {
   ok([...b.slice(two, two + 8)].join() === "29,118,48,0,2,0,4,0", "second strip header");
   ok(b[two + 8 + 3 * 2] === 0 && b[two + 8 + 3 * 2 + 1] === 0x40, "dot in the second strip");
   ok([...b.slice(two + 8 + 8)].join() === "29,86,66,0", "no empty paper, ends with a cut");
+  ok(appLink(new Uint8Array([27, 64, 255])) === "intent:base64,G0D/#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;", "link for the print app");
   ok(wifiAddress(" http://192.168.1.50/ ") === "192.168.1.50" && wifiAddress("10.0.0.7") === "10.0.0.7", "shop addresses");
   ok(["8.8.8.8", "172.32.0.1", "192.168.1.999", "192.168.1", "evil.com", ""].every((x) => !wifiAddress(x)), "anything else is refused");
   console.log("printer selfCheck ok");
