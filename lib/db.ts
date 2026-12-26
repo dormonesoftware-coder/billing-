@@ -96,6 +96,16 @@ export async function loadMenu(includeHidden = false): Promise<Product[]> {
   return cachedMenu();
 }
 
+/** Saves the items' order: 1, 2, 3… inside each section. Only items whose number changed are sent. Returns an error message, or nothing. */
+export async function saveOrder(items: Product[]): Promise<string | undefined> {
+  const count: Record<string, number> = {};
+  const changed = items.map((p) => ({ p, sort: (count[p.category] = (count[p.category] ?? 0) + 1) })).filter(({ p, sort }) => p.sort !== sort);
+  const done = await Promise.all(changed.map(({ p, sort }) => supabase.from("products").update({ sort }).eq("id", p.id)));
+  const error = done.find((r) => r.error)?.error?.message;
+  if (!error) for (const { p, sort } of changed) p.sort = sort; // on a failure the next try sends them all again
+  return error;
+}
+
 const CKEY = "sections-cache";
 const FIRST: Section[] = [{ id: "nashta", name_en: "Snacks", name_mr: "नाश्ता" }, { id: "farsan", name_en: "Farsan", name_mr: "फरसाण" }, { id: "mithai", name_en: "Sweets", name_mr: "मिठाई" }];
 export const cachedSections = (): Section[] => JSON.parse(localStorage.getItem(CKEY) ?? "null") ?? FIRST;

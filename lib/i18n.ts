@@ -116,6 +116,7 @@ const S = {
   navSettings: ["Settings", "सेटिंग्ज"],
   names: ["Names", "नावे"],
   namesNote: ["The name under the logo and the words under the menu icons. Leave a box empty to use the original word.", "लोगोखालील नाव आणि मेनू आयकॉनखालील शब्द. मूळ शब्द हवा असेल तर रकाना रिकामा ठेवा."],
+  itemOrder: ["Item order", "पदार्थांचा क्रम"], itemOrderNote: ["Type a number to move an item there, or tap the arrows. The other items move by themselves.", "पदार्थ हलवण्यासाठी नंबर लिहा किंवा बाण दाबा. बाकीचे पदार्थ आपोआप सरकतील."], itemNumber: ["number", "नंबर"], moveUp: ["Move up", "वर न्या"], moveDown: ["Move down", "खाली न्या"], saveOrderBtn: ["Save order", "क्रम सेव्ह करा"], orderDone: ["Saved. The billing screen now shows this order.", "सेव्ह झाले. आता बिलिंगमध्ये हाच क्रम दिसेल."], cancel: ["Cancel", "रद्द करा"],
   showTop: ["Show most sold items", "सर्वाधिक विकले गेलेले पदार्थ दाखवा"],
   showTopNote: ["At the top of the billing screen", "बिलिंग स्क्रीनवर सर्वात वर"],
   changeIcons: ["Change icons", "चिन्हे बदला"],

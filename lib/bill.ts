@@ -31,6 +31,13 @@ export const gramsForRupees = (rate: number, rupees: number) => Math.round((rupe
 export const qtyLabel = (unit: Unit, qty: number) =>
   unit === "250g" ? (qty >= 1000 ? `${qty / 1000} kg` : `${qty} g`) : `× ${qty}`;
 
+/** Puts an item at a place (0 = first) inside its own section; the rest keep their order. */
+export function moveItem<T extends { id: number; category: string }>(items: T[], id: number, to: number): T[] {
+  const it = items.find((p) => p.id === id)!, mates = items.filter((p) => p.category === it.category && p.id !== id);
+  mates.splice(Math.max(0, to), 0, it);
+  return items.map((p) => (p.category === it.category ? mates.shift()! : p));
+}
+
 export const makeLine = (p: Product, qty: number): Line => ({
   product_id: p.id, name: p.name_en, name_mr: p.name_mr, unit: p.unit, qty, rate: p.price, amount: lineAmount(p.unit, p.price, qty), gst_rate: Number(p.gst_rate ?? 0),
 });
@@ -174,6 +181,9 @@ export function selfCheck() {
   eq(r.upi, 80, "report upi");
   eq(r.pending, 1, "report pending count");
   eq(r.items[0].name, "Bhel", "report sorted by amount");
+  const two = [[1, "a"], [2, "a"], [9, "b"], [3, "a"]].map(([id, category]) => ({ id: id as number, category: category as string }));
+  eq(moveItem(two, 3, 0).map((p) => p.id).join(), "3,1,9,2", "item moved to first in its section");
+  eq(moveItem(two, 1, 99).map((p) => p.id).join(), "2,3,9,1", "too big a number = last");
   eq(r.items[0].qty, 450, "report merges same item");
   eq(r.items[0].amount, 162, "report merged amount");
   const q = qtyByUnit([line("Misal", "plate", 2, 180), line("Pav", "piece", 3, 30), line("Bhel", "250g", 350, 126), line("Pedha", "250g", 400, 288)]);

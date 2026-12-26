@@ -10,6 +10,7 @@ import { isCompanyPass, saveApp, useShopApp } from "@/lib/lock";
 import { savePrefs, usePrefs } from "@/lib/prefs";
 import { THEMES, applyTheme, shades } from "@/lib/theme";
 import { Alert, Field, PasswordInput, resetLink } from "../login";
+import { OrderCard } from "../order";
 import { PrinterCard } from "../printer";
 import { TablesCard } from "../tables";
 import { ICONS } from "../icons";
@@ -31,6 +32,7 @@ export default function Settings() {
       <IconsCard />
       <LocksCard />
       <ThemeCard />
+      <OrderCard />
       <TopSwitch />
       <PasswordCard />
       <PrinterCard />
