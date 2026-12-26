@@ -24,6 +24,8 @@ export type Trouble = "helper" | "off" | "paper" | "cover" | "unsure";
 async function sendWifi(ip: string, helper: string, bytes: Uint8Array<ArrayBuffer>) {
   const at = [...(/Windows/.test(navigator.userAgent) ? ["127.0.0.1"] : []), ...(wifiAddress(helper) ? [wifiAddress(helper)] : [])];
   for (const host of at) {
+    // Knock first, with nothing to print: an address on another Wi-Fi never answers, and that must not look like "maybe printed".
+    if (!await fetch(`http://${host}:9123/`, { signal: AbortSignal.timeout(15_000), ...(host === "127.0.0.1" ? {} : { targetAddressSpace: "local" }) } as RequestInit).catch(() => null)) continue;
     const r = await fetch(`http://${host}:9123/print?to=${ip}`, {
       method: "POST", body: bytes, headers: { "Content-Type": "application/octet-stream" }, signal: AbortSignal.timeout(40_000),
       ...(host === "127.0.0.1" ? {} : { targetAddressSpace: "local" }),
