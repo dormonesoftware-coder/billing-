@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { Food, Logo } from "./ui";
 import { useEffect, useId, useState } from "react";
 import { SHOP, supabase } from "@/lib/db";
+import { native } from "@/lib/native";
 import { setLang, useLang, type Key } from "@/lib/i18n";
 
 // Supabase only allows redirects listed in Auth → URL Configuration (site/**).
@@ -132,7 +133,7 @@ export function Login() {
 
   async function google() {
     setErr("");
-    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back() } });
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: native() ? `${back()}app-login.html?n=${native()!.startLogin()}` : back() } });
     if (error) setErr(`${t("googleFailed")} (${error.message})`);
   }
 

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Bill } from "@/lib/bill";
 import { useLang, type Key } from "@/lib/i18n";
 import { savePrefs, usePrefs } from "@/lib/prefs";
-import { APP_FILE, canPrintDirect, canWifi, choosePrinter, forgetPrinter, printReceipt, savedPrinter, setViaApp, viaApp, wifiAddress, type Trouble } from "@/lib/printer";
+import { APP_FILE, isAndroid, native, nativeChoose, nativePrinter } from "@/lib/native";
+import { canPrintDirect, canWifi, choosePrinter, forgetPrinter, printReceipt, savedPrinter, setViaApp, viaApp, wifiAddress, type Trouble } from "@/lib/printer";
 import { Receipt } from "./ui";
 
 const WHY: Record<Trouble, Key> = { helper: "printerHelper", off: "printerOff", paper: "printerPaper", cover: "printerCover", unsure: "printerUnsure" };
@@ -19,7 +20,7 @@ export function usePrint() {
   const printTo = useCallback(async (ip?: string) => {
     if (!receipt.current) return false;
     last.current = ip;
-    if ((ip && canWifi()) || await savedPrinter()) setState("busy");
+    if (native() || (ip && canWifi()) || await savedPrinter()) setState("busy");
     try {
       const sent = await printReceipt(receipt.current, ip, helper); setState(sent ? "sent" : "");
       if (typeof sent === "string" && sent !== helper) savePrefs({ helper: sent }); // phones find the shop computer by this
@@ -27,7 +28,7 @@ export function usePrint() {
     } catch (e) { console.error("print", e); const m = (e as Error).message; setState(m in WHY ? m as Trouble : "off"); return false; }
   }, [helper]);
   /** The printer chosen on this device (print app or Bluetooth) comes before the shop's Wi-Fi one. */
-  const print = useCallback(async () => printTo(viaApp() || await savedPrinter() ? undefined : wifi), [printTo, wifi]);
+  const print = useCallback(async () => printTo(native() || viaApp() || await savedPrinter() ? undefined : wifi), [printTo, wifi]);
   const bad = state in WHY;
   const note = state && (
     <div role={bad ? "alert" : "status"} className={`alert text-lg ${bad ? "bg-red-50 border-red-200 text-red-800" : "bg-green-50 border-green-200 text-green-800"}`}>
@@ -58,12 +59,14 @@ export function PrinterCard() {
   const [wifiOk, setWifiOk] = useState(true);
   const [android, setAndroid] = useState(false); // tablets call themselves plain Linux
   const [app, setApp] = useState(false);
-  const ready = app || bt || (!!wifi && wifiOk);
+  const [inside, setInside] = useState(false); // opened in our own Android app
+  const [name, setName] = useState(""); // its printer
+  const ready = inside ? !!name : app || bt || (!!wifi && wifiOk);
   const [err, setErr] = useState("");
   const [can, setCan] = useState(true);
   const [own, setOwn] = useState(false); // phone or tablet: Bluetooth needs no computer, so it comes first
   const look = () => savedPrinter().then((p) => setBt(!!p));
-  useEffect(() => { Promise.resolve().then(() => { setCan(canPrintDirect()); setWifiOk(canWifi()); setOwn(!/Windows/.test(navigator.userAgent)); setAndroid(/Linux/.test(navigator.userAgent)); setApp(viaApp()); }); look(); }, []);
+  useEffect(() => { Promise.resolve().then(() => { setCan(canPrintDirect()); setWifiOk(canWifi()); setOwn(!/Windows/.test(navigator.userAgent)); setAndroid(isAndroid()); setInside(!!native()); if (native()) setName(nativePrinter()); setApp(viaApp()); }); look(); }, []);
   /** Prints first and keeps the address only if the printer took it. */
   async function saveWifi() {
     setErr("");
@@ -95,6 +98,15 @@ export function PrinterCard() {
         </form>
   );
   const pickApp = (on: boolean) => { setErr(""); setViaApp(on); setApp(on); if (on) printTo(); };
+  const insidePart = (
+    <div className="space-y-3">
+      <p className="text-lg">{name ? <>{t("printerNow")} <b>{name}</b></> : t("insideHint")}</p>
+      <div className="flex flex-wrap gap-2">
+        {name && <button className="btn btn-primary flex-1 min-h-16 text-xl" onClick={() => printTo()}>{t("testPrint")}</button>}
+        <button className={`btn flex-1 min-h-16 text-xl ${name ? "" : "btn-primary"}`} onClick={async () => { await nativeChoose(); setName(nativePrinter()); }}>{t(name ? "changePrinter" : "insideConnect")}</button>
+      </div>
+    </div>
+  );
   const appPart = (
     <div className="space-y-3">
       {!app && <ol className="list-decimal pl-6 text-lg space-y-1"><li>{t("appStep1")}</li><li>{t("appStep2")}</li><li>{t("appStep3")}</li></ol>}
@@ -121,8 +133,8 @@ export function PrinterCard() {
       <div className="px-4 pb-4 space-y-3">
         {note}
         {err && <p role="alert" className="alert text-lg bg-red-50 border-red-200 text-red-800">{err}</p>}
-        {!can && !wifiOk && <p className="text-lg">{t("printerBrowser")}</p>}
-        {own ? <>
+        {!inside && !can && !wifiOk && <p className="text-lg">{t("printerBrowser")}</p>}
+        {inside ? insidePart : own ? <>
           {android ? appPart : can && btPart}
           {android && can && !app && <details className="border-t border-stone-200 pt-3 space-y-3"><summary className="cursor-pointer text-lg font-bold">{t("chromeBt")}</summary>{btPart}</details>}
           {wifiOk && !app && <details className="border-t border-stone-200 pt-3 space-y-3"><summary className="cursor-pointer text-lg font-bold">{t("viaComputer")}</summary>{wifiPart}</details>}

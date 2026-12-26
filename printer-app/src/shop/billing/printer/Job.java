@@ -8,14 +8,15 @@ import java.io.OutputStream;
 /** Sends one bill over an open connection and waits for the printer to say it finished. The same talk as print-helper/helper.mjs.
  *  No Android in here, so it can be tested on a computer (printer-app/test). */
 final class Job {
-  enum Result { OK, SENT, PAPER, COVER, UNSURE }
-  // SENT = the printer never answers questions over this connection, but took everything
+  enum Result { OK, SENT, PAPER, COVER, UNSURE, OFF }
+  // SENT = the printer never answers questions over this connection, but took everything. OFF = nothing was sent
 
-  static Result send(InputStream in, OutputStream out, byte[] bill, long statusMs, long doneMs, long quietMs) throws IOException, InterruptedException {
+  static Result send(InputStream in, OutputStream out, byte[] bill, boolean mustAnswer, long statusMs, long doneMs, long quietMs) throws IOException, InterruptedException {
     while (in.available() > 0) in.read(); // leftovers
     out.write(new byte[] {0x10, 4, 2, 0x10, 4, 4}); out.flush(); // cover? paper?
     byte[] s = listen(in, statusMs, 2, null);
     boolean talks = s.length >= 2;
+    if (!talks && mustAnswer) return Result.OFF; // it answered on this line before, so the line is dead
     if (talks && (s[1] & 0x60) != 0) return Result.PAPER;
     if (talks && (s[0] & 0x04) != 0) return Result.COVER;
     byte[] id = String.valueOf(1000 + (int) (Math.random() * 9000)).getBytes("US-ASCII");

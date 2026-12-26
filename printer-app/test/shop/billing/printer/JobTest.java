@@ -6,7 +6,7 @@ import java.util.Arrays;
 /** A pretend printer on the other end. Run by printer-app/build.sh. */
 public class JobTest {
   static byte[] got;
-  static Job.Result talk(int[] status, boolean answers, byte[] bill) throws Exception {
+  static Job.Result talk(int[] status, boolean answers, byte[] bill, boolean... must) throws Exception {
     PipedOutputStream out = new PipedOutputStream(); PipedInputStream printer = new PipedInputStream(out, 200_000);
     PipedOutputStream back = new PipedOutputStream(); PipedInputStream in = new PipedInputStream(back);
     ByteArrayOutputStream all = new ByteArrayOutputStream();
@@ -18,7 +18,7 @@ public class JobTest {
       Thread.sleep(700);
     } catch (Exception e) { /* closed */ } });
     t.setDaemon(true); t.start();
-    Job.Result r = Job.send(in, out, bill, 200, 400, 200);
+    Job.Result r = Job.send(in, out, bill, must.length > 0, 200, 400, 200);
     got = all.toByteArray();
     return r;
   }
@@ -32,6 +32,8 @@ public class JobTest {
     is(talk(new int[] {0x12, 0x12}, false, bill), Job.Result.UNSURE);
     is(talk(null, false, bill), Job.Result.SENT); // a printer that never talks back
     is(Arrays.equals(Arrays.copyOf(got, bill.length), bill), true);
+    is(talk(null, false, bill, true), Job.Result.OFF); is(got.length, 0); // a line that went dead: nothing sent
+    is(talk(new int[] {0x12, 0x12}, true, bill, true), Job.Result.OK);
     System.out.println("printer app test ok");
   }
 }

@@ -1,5 +1,7 @@
 /** Prints straight to an 80 mm receipt printer (ESC/POS) over the shop's Wi-Fi or Bluetooth, with no print screen.
  *  Chrome and Edge only. The bill goes as a picture, because these printers have no Marathi letters. */
+import { APP_FILE, base64, native, nativePrint } from "./native.ts";
+
 type Port = { open(o: { baudRate: number }): Promise<void>; close(): Promise<void>; forget(): Promise<void>; readonly writable: WritableStream<Uint8Array> | null };
 type Serial = { getPorts(): Promise<Port[]>; requestPort(): Promise<Port> };
 const serial = () => (typeof navigator === "undefined" ? undefined : (navigator as Navigator & { serial?: Serial }).serial);
@@ -38,16 +40,12 @@ async function sendWifi(ip: string, helper: string, bytes: Uint8Array<ArrayBuffe
   throw new Error("helper");
 }
 
-export const APP_FILE = "/billing-printer.apk";
 /** Android only: our own printer app (printer-app/) prints by Bluetooth or Wi-Fi with no computer, where Chrome cannot.
  *  Chosen on each device. Chrome downloads the app when it is missing. */
 export const viaApp = () => typeof localStorage !== "undefined" && localStorage.getItem("printApp") === "1";
 export const setViaApp = (on: boolean) => { if (on) localStorage.setItem("printApp", "1"); else localStorage.removeItem("printApp"); };
-export function appLink(bytes: Uint8Array) {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return `intent:base64,${btoa(s)}#Intent;scheme=billprint;package=shop.billing.printer;S.browser_fallback_url=${encodeURIComponent((typeof location === "undefined" ? "" : location.origin) + APP_FILE)};end;`;
-}
+export const appLink = (bytes: Uint8Array) =>
+  `intent:base64,${base64(bytes)}#Intent;scheme=billprint;package=shop.billing.printer;S.browser_fallback_url=${encodeURIComponent((typeof location === "undefined" ? "" : location.origin) + APP_FILE)};end;`;
 
 /** Asks which printer to use (needs a tap). The browser remembers it; any older choice is dropped.
  *  "none" = the list was closed without choosing. "nolist" = this window cannot show the list (it refuses at once, faster than any person). */
@@ -118,6 +116,11 @@ async function picture(receipt: HTMLElement) {
 let queue: Promise<unknown> = Promise.resolve(); // one bill at a time
 /** True (or the helper's address) = printed on the Wi-Fi printer, or sent to the Bluetooth one. False = no printer set, so the normal print screen opened. Throws when it did not print. */
 export async function printReceipt(receipt: HTMLElement, wifi?: string, helper = ""): Promise<string | boolean> {
+  if (native()) {
+    const p = await picture(receipt), r = await nativePrint(escpos(p.data, p.width, p.height));
+    if (r !== "ok") throw new Error(r);
+    return true;
+  }
   const app = !wifi && viaApp();
   const ip = canWifi() && wifiAddress(wifi ?? "");
   const port = ip ? undefined : await savedPrinter();
@@ -142,7 +145,7 @@ export function selfCheck() {
   ok([...b.slice(two, two + 8)].join() === "29,118,48,0,2,0,4,0", "second strip header");
   ok(b[two + 8 + 3 * 2] === 0 && b[two + 8 + 3 * 2 + 1] === 0x40, "dot in the second strip");
   ok([...b.slice(two + 8 + 8)].join() === "29,86,66,0", "no empty paper, ends with a cut");
-  ok(appLink(new Uint8Array([27, 64, 255])) === "intent:base64,G0D/#Intent;scheme=billprint;package=shop.billing.printer;S.browser_fallback_url=%2Fbilling-printer.apk;end;", "link for the print app");
+  ok(appLink(new Uint8Array([27, 64, 255])) === "intent:base64,G0D/#Intent;scheme=billprint;package=shop.billing.printer;S.browser_fallback_url=%2Fbilling.apk;end;", "link for the print app");
   ok(wifiAddress(" http://192.168.1.50/ ") === "192.168.1.50" && wifiAddress("10.0.0.7") === "10.0.0.7", "shop addresses");
   ok(["8.8.8.8", "172.32.0.1", "192.168.1.999", "192.168.1", "evil.com", ""].every((x) => !wifiAddress(x)), "anything else is refused");
   console.log("printer selfCheck ok");

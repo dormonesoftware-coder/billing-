@@ -1,4 +1,5 @@
 "use client";
+import { native } from "@/lib/native";
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Phone, Plus, Printer, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -401,10 +402,13 @@ function PersonPage({ s, marks, pays, due, adv, start, onMark, onEdit, onPay, on
     `${t("earnedMonth")}: ${inr(shown.got)}`, `${t("paidMonth")}: ${inr(shown.gave)}`, ...(shown.lent ? [`${t("advanceMonth")}: ${inr(shown.lent)}`] : []), ...(adv ? [`${t("advanceTaken")}: ${inr(adv)}`] : []),
     `${t(due > 0 ? "toPay" : due < 0 ? "extraAdvance" : "settled")}${due !== 0 ? `: ${inr(Math.abs(due))}` : ""}`];
   function print() {
+    const title = `${t("paySlip")} ${s.name} ${label}`;
+    const html = `<pre style="font:16px/1.6 sans-serif;white-space:pre-wrap">${lines.join("\n").replace(/\*/g, "").replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</pre>`;
+    if (native()) return native()!.paper(title, html);
     const w = window.open("", "_blank");
     if (!w) return;
-    w.document.title = `${t("paySlip")} ${s.name} ${label}`;
-    w.document.body.innerHTML = `<pre style="font:16px/1.6 sans-serif;white-space:pre-wrap">${lines.join("\n").replace(/\*/g, "").replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</pre>`;
+    w.document.title = title;
+    w.document.body.innerHTML = html;
     w.print();
   }
   const rows: [Key, (x: ReturnType<typeof sum>) => React.ReactNode][] = [

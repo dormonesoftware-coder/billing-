@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Billing</title>
+<!-- Google sign-in started in the Billing app ends here, in Chrome, and is handed back to that app only (package=). Nothing is sent or kept. -->
+<body style="font:20px sans-serif;text-align:center;padding:20vh 24px;background:#f6f5f3">
+<p id="t">Signed in. Go back to the Billing app.<br>लॉगिन झाले. बिलिंग ॲपमध्ये परत जा.</p>
+<a id="go" style="display:inline-block;background:#163832;color:#fff;padding:18px 36px;border-radius:14px;text-decoration:none;font-weight:bold">Open Billing  बिलिंग उघडा</a>
+<script>
+const n = new URLSearchParams(location.search).get("n") || "";
+const link = "intent:" + encodeURIComponent(n) + ":" + encodeURIComponent(location.hash.slice(1) || location.search.slice(1)) + "#Intent;scheme=billinglogin;package=shop.billing.printer;end;";
+document.getElementById("go").href = link;
+history.replaceState(null, "", location.pathname); // no tokens left in the address
+location.href = link;
+</script>

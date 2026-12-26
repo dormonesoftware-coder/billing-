@@ -1,4 +1,5 @@
 "use client";
+import { base64, native } from "@/lib/native";
 import { FileText } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -158,7 +159,9 @@ export function PdfButton({ bill, className = "btn" }: { bill: Bill; className?:
       pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, w, h);
       const name = `${SHOP.name.replace(/[^\w]+/g, "-")}-bill-${bill.bill_no ?? bill.id.slice(0, 6)}.pdf`;
       const file = new File([pdf.output("blob")], name, { type: "application/pdf" });
-      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      if (native()) {
+        if (!native()!.share(name, file.type, base64(new Uint8Array(await file.arrayBuffer())))) throw new Error("share");
+      } else if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: name }).catch(() => {}); // closing the share sheet is fine
       } else {
         const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: name });

@@ -6,6 +6,7 @@ import { GSTIN_RE, type Shop } from "@/lib/bill";
 import { SHOP, saveShop, supabase } from "@/lib/db";
 import { useLang, type Key } from "@/lib/i18n";
 import { useInstall } from "@/lib/install";
+import { APP_FILE, APP_VERSION, isAndroid, native } from "@/lib/native";
 import { isCompanyPass, saveApp, useShopApp } from "@/lib/lock";
 import { savePrefs, usePrefs } from "@/lib/prefs";
 import { THEMES, applyTheme, shades } from "@/lib/theme";
@@ -25,9 +26,18 @@ export default function Settings() {
   const router = useRouter();
   const [wantGst, setWantGst] = useState(false); // GST On was tapped but the GSTIN is missing
   const [shopRev, setShopRev] = useState(0);     // bumped when shop details are saved, so the switch re-reads them
+  const [apk, setApk] = useState<"" | "install" | "update">(""); // our Android app: missing, or older than the newest
+  useEffect(() => { Promise.resolve().then(() => setApk(native() ? (native()!.version() < APP_VERSION ? "update" : "") : isAndroid() ? "install" : "")); }, []);
   return (
     <div className="flex-1 py-4 px-[max(0.75rem,calc(50%-23.25rem))] overflow-y-auto space-y-4 w-full">
       <h1 className="text-xl font-semibold">{t("navSettings")}</h1>
+      {apk && (
+        <div className="card p-4 space-y-3 border-2 border-brand">
+          <div><h2 className="text-lg font-semibold">{t(apk === "update" ? "apkUpdate" : "apkTitle")}</h2><p className="text-stone-600">{t("apkNote")}</p></div>
+          <a className="btn btn-primary flex items-center justify-center w-full min-h-16 text-xl" href={APP_FILE}>{t("apkGet")}</a>
+          <ol className="list-decimal pl-6 space-y-1"><li>{t("apkStep1")}</li><li>{t("apkStep2")}</li><li>{t("apkStep3")}</li></ol>
+        </div>
+      )}
       <NamesCard key={lang} />
       <IconsCard />
       <LocksCard />
@@ -39,7 +49,7 @@ export default function Settings() {
       <TablesCard />
       <GstSwitch key={shopRev} onNeedGstin={() => setWantGst(true)} />
       <ShopForm wantGst={wantGst} onSaved={() => { setWantGst(false); setShopRev((n) => n + 1); }} />
-      {install && (
+      {install && !apk && (
         <div className="card p-4 flex flex-wrap items-center gap-3">
           <span className="flex-1 min-w-52"><b className="block text-lg font-semibold">{t("installApp")}</b>{t("installNote")}</span>
           <button className="btn btn-primary flex-1 sm:flex-none" onClick={install}>{t("installNow")}</button>

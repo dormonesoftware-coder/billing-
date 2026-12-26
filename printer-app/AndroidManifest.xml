@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="shop.billing.printer" android:versionCode="1" android:versionName="1.0">
-  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="shop.billing.printer" android:versionCode="2" android:versionName="2.0">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
   <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
   <application android:label="@string/app" android:icon="@mipmap/icon" android:allowBackup="false">
-    <!-- configChanges: turning the tablet must not restart a print -->
+    <!-- configChanges: turning the tablet must not restart a bill or a print -->
+    <activity android:name=".App" android:exported="true" android:launchMode="singleTask" android:theme="@android:style/Theme.Material.NoActionBar"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|locale|layoutDirection|fontScale|navigation">
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+      <!-- Google sign-in comes back here from Chrome (public/app-login.html) -->
+      <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="billinglogin" /></intent-filter>
+    </activity>
     <activity android:name=".Main" android:exported="true" android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|locale|layoutDirection|fontScale">
-      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+      <!-- bills from the billing website opened in Chrome -->
       <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="billprint" /></intent-filter>
     </activity>
   </application>
