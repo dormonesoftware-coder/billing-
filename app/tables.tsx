@@ -41,7 +41,7 @@ export function TableArt({ table, orders = [], children }: { table: Table; order
   );
 }
 
-/** Pick the table (and, when others already sit there, which customer) for a dine-in order. */
+/** Pick the table for a dine-in order. A busy table opens its order at once; only a table shared by several parties asks whose. */
 /** Tables page → Billing hand-over of the table order to open (this tab only). */
 export const TABLE_KEY = "open-table";
 
@@ -49,6 +49,8 @@ export function TablePicker({ onPick, onClose, page }: { onPick: (o: OpenOrder) 
   const { t } = useLang();
   const { tables = [], payFirst, askName } = usePrefs();
   const [orders, setOrders] = useState<OpenOrder[]>([]);
+  const [loaded, setLoaded] = useState(false); // until then a busy table would look free
+  const [opening, setOpening] = useState("");  // order being opened
   const [err, setErr] = useState("");
   const [at, setAt] = useState<string | null>(null);      // table tapped that already has customers
   const [sitting, setSitting] = useState<string | null>(null); // table a new party is sitting down at
@@ -56,11 +58,14 @@ export function TablePicker({ onPick, onClose, page }: { onPick: (o: OpenOrder) 
   const [guests, setGuests] = useState(1);
   useEffect(() => {
     if (payFirst) return;
-    const load = () => loadOpenOrders().then(({ orders, error }) => { setOrders(orders); setErr(error ? t("ordersNotLoaded") : ""); });
+    const load = () => loadOpenOrders().then(({ orders, error }) => { if (!error) { setOrders(orders); setLoaded(true); } setErr(error ? t("ordersNotLoaded") : ""); });
     load();
     const timer = setInterval(load, 5000); // a waiter's phone may add orders meanwhile
     return () => clearInterval(timer);
   }, [payFirst, t]);
+
+  // Next keeps a page's state after leaving it: start clean next time, not with the last card still open or old orders shown.
+  useEffect(() => () => { setAt(null); setSitting(null); setOpening(""); setLoaded(false); }, []);
 
   // Tables from Settings, plus any table still running an order after it was renamed or removed.
   const all: Table[] = [...tables, ...[...new Set(orders.map((o) => o.table_name))].filter((n) => !tables.some((x) => x.name === n)).map((name) => ({ name, seats: 0, shape: "square" as Shape }))];
@@ -68,6 +73,16 @@ export function TablePicker({ onPick, onClose, page }: { onPick: (o: OpenOrder) 
   const start = (table: string, who = "", n = 1) => onPick({ id: crypto.randomUUID(), table_name: table, part: payFirst ? "" : nextPart(orders, table), name: who.trim() || null, guests: n, items: [] });
   // Pay-first keeps no running orders, so only the name (if asked) is needed there.
   const fresh = (table: string) => (payFirst && !askName ? start(table) : (setSitting(table), setName(""), setGuests(1)));
+  /** Opens a running order with its latest items: another phone may have just added some, or taken the payment. */
+  async function open(o: OpenOrder) {
+    setOpening(o.id);
+    const { orders: now, error } = await loadOpenOrders();
+    setOpening("");
+    if (error) return onPick(o);
+    setOrders(now);
+    const latest = now.find((x) => x.id === o.id);
+    if (latest) onPick(latest); else setAt(null); // paid meanwhile: back to the tables
+  }
   const total = (o: OpenOrder) => o.items.reduce((s, l) => s + l.amount, 0);
   const free = (table: string) => placesLeft(find(table), orders);
   const back = () => (page ? (setAt(null), setSitting(null)) : onClose()); // on the Tables page a step closes back to the tables
@@ -122,7 +137,7 @@ export function TablePicker({ onPick, onClose, page }: { onPick: (o: OpenOrder) 
         <ul className="space-y-2">
           {here.map((o) => (
             <li key={o.id}>
-              <button className="w-full min-h-16 rounded-2xl border-2 border-amber-500 bg-amber-50 px-3 py-2 flex items-center gap-3 text-left active:scale-[0.98] transition" onClick={() => onPick(o)}>
+              <button className="w-full min-h-16 rounded-2xl border-2 border-amber-500 bg-amber-50 px-3 py-2 flex items-center gap-3 text-left active:scale-[0.98] transition disabled:opacity-60" disabled={!!opening} onClick={() => open(o)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/tables/p${partyColour(o.part)}.webp`} alt="" className="w-12 shrink-0" />
                 <span className="flex-1 min-w-0"><b className="block text-lg truncate">{tableLabel(at, o.part, o.name)}</b><span className="text-sm text-stone-600">{o.guests ?? 1} {t("people")} · {o.items.length} {t("itemsN")} · {t("addToOrder")}</span></span>
@@ -141,20 +156,36 @@ export function TablePicker({ onPick, onClose, page }: { onPick: (o: OpenOrder) 
     <>
       {err && <Alert kind="error">{err}</Alert>}
       {!all.length && <p className="text-lg">{t("noTables")}</p>}
-      <div className={`grid ${page ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3" : "grid-cols-2 min-[420px]:grid-cols-3 gap-2"}`}>
+      <div className={`grid ${page ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3" : "grid-cols-2 min-[420px]:grid-cols-3 gap-2"} items-start`}>
         {all.map((x) => {
           const here = orders.filter((o) => o.table_name === x.name), full = placesLeft(x, orders) <= 0;
-          const pill = here.length ? (full ? "bg-red-600 text-white" : "bg-amber-500 text-white") : "bg-green-600 text-white";
+          const ready = payFirst || loaded, busy = here.some((o) => o.id === opening);
+          const pill = !ready ? "bg-stone-500 text-white" : here.length ? (full ? "bg-red-600 text-white" : "bg-amber-500 text-white") : "bg-green-600 text-white";
           return (
-            <button key={x.name} className={`rounded-2xl p-1.5 border-2 active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand ${here.length ? "border-amber-400 bg-amber-50" : "border-transparent"}`}
-              onClick={() => (here.length ? setAt(x.name) : fresh(x.name))}>
+            <div key={x.name} className={`rounded-2xl p-1.5 border-2 ${here.length ? "border-amber-400 bg-amber-50" : "border-transparent"} ${busy ? "animate-pulse" : ""}`}>
+            <button className="block w-full rounded-xl active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand" disabled={!ready || !!opening}
+              onClick={() => (here.length > 1 ? setAt(x.name) : here.length ? open(here[0]) : fresh(x.name))}>
               <TableArt table={x} orders={orders}>
                 <span className="rounded-xl bg-white/85 px-1.5 py-0.5 shadow">
                   <b className="block text-lg">{x.name}</b>
-                  {!payFirst && <span className={`block rounded-full px-1.5 text-[0.6875rem] font-bold whitespace-nowrap ${pill}`}>{here.length ? <>{full ? `${t("full")} · ` : ""}<Rupee />{here.reduce((s, o) => s + total(o), 0)}</> : t("free")}</span>}
+                  {!payFirst && <span className={`block rounded-full px-1.5 text-[0.6875rem] font-bold whitespace-nowrap ${pill}`}>{here.length ? <>{full ? `${t("full")} · ` : ""}<Rupee />{here.reduce((s, o) => s + total(o), 0)}</> : ready ? t("free") : "…"}</span>}
                 </span>
               </TableArt>
             </button>
+            {here.length > 0 && (
+              <div className="mt-1.5 space-y-1.5">
+                {here.length > 1 && here.map((o) => (
+                  <button key={o.id} disabled={!!opening} onClick={() => open(o)} className="w-full min-h-11 rounded-xl bg-white border border-amber-400 px-2 flex items-center gap-1.5 text-left active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/tables/p${partyColour(o.part)}.webp`} alt="" className="w-7 shrink-0" />
+                    <span className="flex-1 min-w-0 truncate font-semibold">{o.part}{o.name ? ` · ${o.name}` : ""}</span>
+                    <b><Rupee />{total(o)}</b>
+                  </button>
+                ))}
+                {!full && <button disabled={!!opening} onClick={() => fresh(x.name)} aria-label={`${t("table")} ${x.name}: ${t("newCustomer")}`} className="w-full min-h-11 rounded-xl border border-dashed border-stone-400 bg-white/70 px-1 flex items-center justify-center gap-1.5 text-sm font-semibold active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand"><UserPlus className="size-4 shrink-0" aria-hidden />{t("newCustomer")}</button>}
+              </div>
+            )}
+            </div>
           );
         })}
       </div>

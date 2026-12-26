@@ -51,11 +51,17 @@ export default function Billing() {
   const today = useToday();
   const { hideTop, tables = [], payFirst } = usePrefs(), app = useShopApp();
   const running = table && !payFirst ? table : null; // a table order kept open until it is paid: saved as it changes
+  const unsaved = useRef<(() => void) | null>(null);
+  const kept = useRef<Line[] | null>(null); // the cart as last loaded or saved: coming back to this page must not save an old copy again
   useEffect(() => {
-    if (!running) return;
-    const timer = setTimeout(() => keepOpenOrder({ ...running, items: cart }).then((e) => setTableErr(!!e)), 400);
+    unsaved.current = null;
+    if (!running || cart === kept.current) return;
+    const save = () => { unsaved.current = null; kept.current = cart; keepOpenOrder({ ...running, items: cart }).then((e) => { if (e) kept.current = null; setTableErr(!!e); }); };
+    unsaved.current = save;
+    const timer = setTimeout(save, 400);
     return () => clearTimeout(timer);
   }, [cart, running]);
+  useEffect(() => () => unsaved.current?.(), []); // going to another page right after tapping an item still saves it
   /** Saves the table order now (leaving it, or switching to another one). */
   const keepNow = () => { if (running) keepOpenOrder({ ...running, items: cart }).then((e) => setTableErr(!!e)); };
   const secret = isLocked(app, "navReport") || isLocked(app, "navHistory"); // sales are private, so not here either
@@ -75,9 +81,10 @@ export default function Billing() {
     setSaved({ label: `${t("table")} ${tableLabel(o.table_name, o.part, o.name)}`, added: added.length ? `${t("newWord")}: ${added.join(", ")}` : t("nothingNew") });
   };
   function pickTable(o: OpenOrder) {
+    if (running?.id === o.id) return setPicking(false); // already open here
     setPicking(false); setTableErr(false);
     if (!payFirst) {
-      if (running) { keepNow(); announce(running, cart); setCart(o.items); } // the other table's order stays saved
+      if (running) { keepNow(); announce(running, cart); kept.current = o.items; setCart(o.items); } // the other table's order stays saved
       else setCart([...o.items, ...cart]);        // items tapped before choosing a table join this order
     }
     setTable(o); setBefore(o.items);
@@ -102,7 +109,7 @@ export default function Billing() {
     sessionStorage.removeItem(TABLE_KEY);
     if (picked) {
       const o: OpenOrder = JSON.parse(picked);
-      Promise.resolve().then(() => { const items = o.items.map((l) => ({ ...l, qty: Number(l.qty) })); setOrderType("dine_in"); setTable(o); setCart(items); setBefore(items); });
+      Promise.resolve().then(() => { const items = o.items.map((l) => ({ ...l, qty: Number(l.qty) })); setOrderType("dine_in"); setTable(o); kept.current = items; setCart(items); setBefore(items); });
     }
     const raw = sessionStorage.getItem(EDIT_KEY);
     sessionStorage.removeItem(EDIT_KEY);
