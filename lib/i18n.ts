@@ -335,7 +335,7 @@ const S = {
   revenueGraph: ["Revenue", "कमाई"],
   tables: ["Tables", "टेबल"],
   tablesNote: ["Add as many tables as you have. Give each a shape and the most people it takes, or no limit.", "तुमच्याकडे जितके टेबल आहेत तितके जोडा. प्रत्येकाला आकार आणि जास्तीत जास्त किती लोक बसतील ते द्या, किंवा मर्यादा नाही."],
-  addTable: ["Add table", "टेबल जोडा"], tableName: ["Table name", "टेबलचे नाव"], seats: ["Max people", "जास्तीत जास्त लोक"], noLimit: ["No limit", "मर्यादा नाही"], people: ["people", "लोक"], howMany: ["How many people?", "किती लोक?"], placesLeftN: ["Places left", "शिल्लक जागा"], full: ["Full", "भरले"], tableFull: ["This table is full. Choose another table.", "हे टेबल भरले आहे. दुसरे टेबल निवडा."], shape: ["Shape", "आकार"],
+  addTable: ["Add table", "टेबल जोडा"], tableName: ["Table name", "टेबलचे नाव"], seats: ["Max people", "जास्तीत जास्त लोक"], noLimit: ["No limit", "मर्यादा नाही"], people: ["people", "लोक"], howMany: ["How many people?", "किती लोक?"], moreThan8: ["More than 8", "8 पेक्षा जास्त"], person: ["person", "व्यक्ती"], placesLeftN: ["Places left", "शिल्लक जागा"], full: ["Full", "भरले"], tableFull: ["This table is full. Choose another table.", "हे टेबल भरले आहे. दुसरे टेबल निवडा."], shape: ["Shape", "आकार"],
   shapeSquare: ["Square", "चौकोनी"], shapeRect: ["Rectangle", "आयताकृती"], shapeCircle: ["Round", "गोल"],
   removeTable: ["Remove table", "टेबल काढा"], saveTables: ["Save tables", "टेबल सेव्ह करा"], tablesSaved: ["Tables saved", "टेबल सेव्ह झाले"],
   sameName: ["Two tables have the same name. Give each its own name.", "दोन टेबलचे नाव सारखे आहे. प्रत्येकाला वेगळे नाव द्या."],

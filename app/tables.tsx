@@ -78,19 +78,39 @@ export function TablePicker({ onPick, onClose, page }: { onPick: (o: OpenOrder) 
       <Modal title={`${t("table")} ${sitting}${part && `-${part}`} · ${t("newCustomer")}`} onClose={back}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); start(sitting, name, guests); }}>
           {!payFirst && (
-            <div className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/tables/p${partyColour(part)}.webp`} alt="" className="w-14" />
-              <span className="flex-1 leading-tight"><b className="block text-lg">{t("howMany")}</b><span className="text-sm text-stone-600">{left === Infinity ? t("noLimit") : `${t("placesLeftN")}: ${left}`}</span></span>
-              <span className="flex items-center rounded-full bg-stone-100">
-                <button type="button" className="size-12 rounded-full text-2xl font-bold disabled:opacity-30" aria-label={t("less")} disabled={guests <= 1} onClick={() => setGuests(guests - 1)}>−</button>
-                <span className="min-w-8 text-center text-2xl font-bold tabular-nums" aria-live="polite">{guests}</span>
-                <button type="button" className="size-12 rounded-full bg-brand text-white text-2xl font-bold disabled:opacity-30" aria-label={t("more")} disabled={guests >= left} onClick={() => setGuests(guests + 1)}>+</button>
-              </span>
-            </div>
+            <>
+              {/* The table as it will be, so a wrong number is seen before starting */}
+              <div className="mx-auto w-44">
+                <TableArt table={find(sitting)} orders={[...orders, { id: "new", table_name: sitting, part, guests, items: [] }]}>
+                  <b className="rounded-xl bg-white/85 px-2.5 py-0.5 text-lg shadow">{sitting}</b>
+                </TableArt>
+              </div>
+              <div className="text-center leading-tight"><b className="block text-2xl">{t("howMany")}</b><span className="text-stone-600">{left === Infinity ? t("noLimit") : `${t("placesLeftN")}: ${left}`}</span></div>
+              <div className="grid grid-cols-4 gap-2" role="group" aria-label={t("howMany")}>
+                {Array.from({ length: Math.min(left, 8) }, (_, i) => i + 1).map((n) => (
+                  <button key={n} type="button" aria-pressed={guests === n} aria-label={`${n} ${t(n === 1 ? "person" : "people")}`} onClick={() => setGuests(n)}
+                    className={`rounded-2xl border-2 p-1.5 flex flex-col items-center active:scale-95 transition focus-visible:outline-3 focus-visible:outline-brand ${guests === n ? "border-brand bg-brand text-white shadow-lg" : "border-stone-200 bg-stone-50"}`}>
+                    <span className="h-14 w-full rounded-xl bg-white flex flex-wrap content-center justify-center gap-0.5" aria-hidden>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {Array.from({ length: n }, (_, i) => <img key={i} src={`/tables/p${partyColour(part)}.webp`} alt="" draggable={false} className={n === 1 ? "w-11" : n <= 4 ? "w-7" : "w-[1.125rem]"} />)}
+                    </span>
+                    <b className="text-3xl leading-tight tabular-nums">{n}</b>
+                  </button>
+                ))}
+              </div>
+              {left > 8 && (guests <= 8
+                ? <button type="button" className="btn w-full h-14 text-lg" onClick={() => setGuests(9)}>{t("moreThan8")}</button>
+                : (
+                  <div className="flex items-center justify-between rounded-full border-2 border-brand p-1">
+                    <button type="button" className="size-14 rounded-full bg-stone-100 text-3xl font-bold" aria-label={t("less")} onClick={() => setGuests(guests - 1)}>−</button>
+                    <b className="text-3xl tabular-nums" aria-live="polite">{guests}</b>
+                    <button type="button" className="size-14 rounded-full bg-brand text-white text-3xl font-bold disabled:opacity-30" aria-label={t("more")} disabled={guests >= left} onClick={() => setGuests(guests + 1)}>+</button>
+                  </div>
+                ))}
+            </>
           )}
-          {askName && <input className="inp text-lg" autoFocus maxLength={30} aria-label={t("customerName")} placeholder={t("customerName")} value={name} onChange={(e) => setName(e.target.value)} />}
-          <button className="btn btn-primary w-full h-14 text-lg">{t("startOrder")}</button>
+          {askName && <input className="inp text-lg" autoFocus={payFirst /* else the keyboard would cover the numbers */} maxLength={30} aria-label={t("customerName")} placeholder={t("customerName")} value={name} onChange={(e) => setName(e.target.value)} />}
+          <button className="btn btn-primary w-full h-16 text-xl">{t("startOrder")}{!payFirst && ` · ${guests} ${t(guests === 1 ? "person" : "people")}`}</button>
         </form>
       </Modal>
     );
