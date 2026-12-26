@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Bill } from "@/lib/bill";
 import { useLang, type Key } from "@/lib/i18n";
 import { savePrefs, usePrefs } from "@/lib/prefs";
-import { canPrintDirect, canWifi, choosePrinter, forgetPrinter, printReceipt, savedPrinter, setViaApp, viaApp, wifiAddress, type Trouble } from "@/lib/printer";
+import { APP_FILE, canPrintDirect, canWifi, choosePrinter, forgetPrinter, printReceipt, savedPrinter, setViaApp, viaApp, wifiAddress, type Trouble } from "@/lib/printer";
 import { Receipt } from "./ui";
 
 const WHY: Record<Trouble, Key> = { helper: "printerHelper", off: "printerOff", paper: "printerPaper", cover: "printerCover", unsure: "printerUnsure" };
@@ -96,11 +96,11 @@ export function PrinterCard() {
   );
   const pickApp = (on: boolean) => { setErr(""); setViaApp(on); setApp(on); if (on) printTo(); };
   const appPart = (
-    <div className="border-t border-stone-200 pt-3 space-y-3">
-      <h3 className="text-lg font-bold">{t("appPrinter")}</h3>
+    <div className="space-y-3">
       {!app && <ol className="list-decimal pl-6 text-lg space-y-1"><li>{t("appStep1")}</li><li>{t("appStep2")}</li><li>{t("appStep3")}</li></ol>}
+      {!app && <a className="btn flex items-center justify-center w-full min-h-16 text-xl" href={APP_FILE} download>{t("getPrinterApp")}</a>}
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary flex-1 min-h-16 text-xl" onClick={() => pickApp(true)}>{t(app ? "testPrint" : "connectWifi")}</button>
+        <button className="btn btn-primary flex-1 min-h-16 text-xl" onClick={() => pickApp(true)}>{t(app ? "testPrint" : "connectPrinter")}</button>
         {app && <button className="btn flex-1 text-red-700" onClick={() => pickApp(false)}>{t("remove")}</button>}
       </div>
     </div>
@@ -110,7 +110,7 @@ export function PrinterCard() {
       {!bt && <ol className="list-decimal pl-6 text-lg space-y-1"><li>{t("printerStep1")}</li><li>{t("printerStep2")}</li><li>{t("printerStep3")}</li></ol>}
       <div className="flex flex-wrap gap-2">
         {bt && <button className="btn btn-primary flex-1" onClick={() => printTo()}>{t("testPrint")}</button>}
-        <button className={`btn flex-1 ${bt ? "" : "btn-primary min-h-16 text-xl"}`} onClick={choose}>{t(bt ? "changePrinter" : "connectPrinter")}</button>
+        <button className={`btn flex-1 ${bt ? "" : "btn-primary min-h-16 text-xl"}`} onClick={choose}>{t(bt ? "changePrinter" : "connectBt")}</button>
         {bt && <button className="btn flex-1 text-red-700" onClick={() => forgetPrinter().then(look)}>{t("remove")}</button>}
       </div>
     </div>
@@ -123,8 +123,8 @@ export function PrinterCard() {
         {err && <p role="alert" className="alert text-lg bg-red-50 border-red-200 text-red-800">{err}</p>}
         {!can && !wifiOk && <p className="text-lg">{t("printerBrowser")}</p>}
         {own ? <>
-          {can && !app && btPart}
-          {android && appPart}
+          {android ? appPart : can && btPart}
+          {android && can && !app && <details className="border-t border-stone-200 pt-3 space-y-3"><summary className="cursor-pointer text-lg font-bold">{t("chromeBt")}</summary>{btPart}</details>}
           {wifiOk && !app && <details className="border-t border-stone-200 pt-3 space-y-3"><summary className="cursor-pointer text-lg font-bold">{t("viaComputer")}</summary>{wifiPart}</details>}
         </> : <>
           {wifiOk && wifiPart}
